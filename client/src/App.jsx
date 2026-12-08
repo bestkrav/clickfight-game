@@ -5,6 +5,11 @@ import {
   loadLocalVideoDisplay,
   saveLocalVideoDisplay,
 } from './videoDisplay.js';
+import {
+  preloadAllGameVideos,
+  preloadVideoUrls,
+  extractStoryVideoUrls,
+} from './videoCache.js';
 import SplashLoading from './components/SplashLoading.jsx';
 import MainMenu from './components/MainMenu.jsx';
 import Screen1Home from './components/Screen1Home.jsx';
@@ -59,6 +64,8 @@ export default function App() {
         }));
         if (sessionData.lobby) setLobby(sessionData.lobby);
         if (sessionData.votes) setVotes(sessionData.votes);
+        // Immediately begin background Blob preloading of all game videos while Splash/Menu is shown
+        preloadAllGameVideos(storiesData, settingsData);
       })
       .catch((err) => console.error('Failed initial load:', err));
     return () => {
@@ -73,8 +80,14 @@ export default function App() {
     };
     const onLobbyUpdate = (nextLobby) => setLobby(nextLobby);
     const onVotesUpdate = (nextVotes) => setVotes(nextVotes);
-    const onStoriesUpdate = (nextStories) => setStories(nextStories);
-    const onSettingsUpdate = (nextSettings) => setSettings((prev) => ({ ...prev, ...nextSettings }));
+    const onStoriesUpdate = (nextStories) => {
+      setStories(nextStories);
+      preloadAllGameVideos(nextStories);
+    };
+    const onSettingsUpdate = (nextSettings) => {
+      setSettings((prev) => ({ ...prev, ...nextSettings }));
+      preloadAllGameVideos([], nextSettings);
+    };
 
     socket.on('session:state', onSessionState);
     socket.on('lobby:update', onLobbyUpdate);
@@ -124,6 +137,7 @@ export default function App() {
 
   const handleSelectStory = useCallback(
     (story) => {
+      preloadVideoUrls(extractStoryVideoUrls(story), { prioritize: true });
       transitionTo('prologue', () => {
         setSelectedStoryId(story.id);
       });

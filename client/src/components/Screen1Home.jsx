@@ -1,6 +1,7 @@
 import React from 'react';
 import { Settings, Maximize2, ArrowRight } from 'lucide-react';
 import { BrandBackground, BrandLogo } from './BrandingMedia.jsx';
+import { resolveVideoUrl } from '../videoCache.js';
 
 export default function Screen1Home({
   stories,
@@ -65,11 +66,12 @@ export default function Screen1Home({
         <section className="pb-16">
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-x-7 gap-y-9">
             {stories.map((story) => {
-              const coverVideo =
+              const rawCoverVideo =
                 story.prologueVideoUrl ||
                 story.scenes?.[0]?.mainVideo ||
                 story.scenes?.[0]?.actionVideoUrl ||
                 '';
+              const coverVideo = resolveVideoUrl(rawCoverVideo);
 
               return (
                 <button

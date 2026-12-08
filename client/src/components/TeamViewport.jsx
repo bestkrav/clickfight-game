@@ -1,4 +1,5 @@
-import React, { useEffect, useRef, useState, useCallback } from 'react';
+import React, { useEffect, useRef, useState, useCallback, useMemo } from 'react';
+import { resolveVideoUrl, isVideoCached } from '../videoCache.js';
 
 export default function TeamViewport({
   team,
@@ -64,7 +65,17 @@ export default function TeamViewport({
 
   const activeVideoUrl = phase === 'main' ? mainVideoUrl : phase === 'outcome' ? outcomeVideoUrl : '';
 
-  // Collect immediate upcoming videos for this team so transitions never stall
+  // Resolve to instant in-RAM Blob URLs when available (memoized per scene/run so playback never resets mid-clip)
+  const resolvedMainSrc = useMemo(
+    () => resolveVideoUrl(mainVideoUrl),
+    [mainVideoUrl, scene?.id, runNonce]
+  );
+  const resolvedOutcomeSrc = useMemo(
+    () => resolveVideoUrl(outcomeVideoUrl),
+    [outcomeVideoUrl, scene?.id, runNonce]
+  );
+
+  // Secondary hidden <video preload="auto"> fallback ONLY for upcoming clips not yet cached as Blobs
   const preloadUrls = Array.from(
     new Set(
       [
@@ -77,7 +88,7 @@ export default function TeamViewport({
         sceneIndex + 1 < totalScenes ? scenes[sceneIndex + 1]?.failureVideo || '' : '',
         sceneIndex + 1 < totalScenes ? scenes[sceneIndex + 1]?.choice1Video || '' : '',
         sceneIndex + 1 < totalScenes ? scenes[sceneIndex + 1]?.choice2Video || '' : '',
-      ].filter((u) => u && u !== activeVideoUrl)
+      ].filter((u) => u && u !== activeVideoUrl && !isVideoCached(u))
     )
   );
 
@@ -430,11 +441,11 @@ export default function TeamViewport({
       className="relative w-full h-full bg-black overflow-hidden select-none"
     >
       {/* ===================== SINGLE MAIN VIDEO + INTERMEDIATE OUTCOME VIDEO ===================== */}
-      {mainVideoUrl && (
+      {resolvedMainSrc && (
         <video
           key={`main-${scene.id}-${runNonce}`}
           ref={mainVideoRef}
-          src={mainVideoUrl}
+          src={resolvedMainSrc}
           preload="auto"
           playsInline
           muted={muted}
@@ -449,11 +460,11 @@ export default function TeamViewport({
         />
       )}
 
-      {outcomeVideoUrl && (
+      {resolvedOutcomeSrc && (
         <video
           key={`outcome-${scene.id}-${outcomeVideoUrl}-${runNonce}`}
           ref={outcomeVideoRef}
-          src={outcomeVideoUrl}
+          src={resolvedOutcomeSrc}
           preload="auto"
           playsInline
           muted={muted}

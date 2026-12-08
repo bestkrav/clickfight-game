@@ -11,6 +11,12 @@ import TeamViewport from './TeamViewport.jsx';
 import Screen5WinnerOverlay from './Screen5WinnerOverlay.jsx';
 import { socket, api } from '../api.js';
 import { DEFAULT_VIDEO_DISPLAY, getVideoDisplayStyle } from '../videoDisplay.js';
+import {
+  isVideoCached,
+  subscribeCacheProgress,
+  preloadVideoUrls,
+  extractStoryVideoUrls,
+} from '../videoCache.js';
 
 export default function Screen4SplitGame({
   story,
@@ -25,7 +31,13 @@ export default function Screen4SplitGame({
   const [manualAudioTeam, setManualAudioTeam] = useState(null); // null = smart auto | 'click' | 'fight'
   const [showSimulator, setShowSimulator] = useState(false); // Hidden by default; toggle with 'D'
   const [showDisplayControls, setShowDisplayControls] = useState(false);
+  const [cacheProgress, setCacheProgress] = useState({ loaded: 0, total: 0, ready: false, pct: 0 });
   const [gameKey, setGameKey] = useState(1);
+
+  useEffect(() => {
+    preloadVideoUrls(extractStoryVideoUrls(story), { prioritize: true });
+    return subscribeCacheProgress(setCacheProgress);
+  }, [story]);
   const [simCommand, setSimCommand] = useState(null);
   const [teamStatuses, setTeamStatuses] = useState({ click: null, fight: null });
 
@@ -384,11 +396,13 @@ export default function Screen4SplitGame({
       data-audio-mode={manualAudioTeam ? 'manual' : 'auto'}
       className="fixed inset-0 bg-black overflow-hidden"
     >
-      {/* Story-Wide Hidden Preloader Pool */}
+      {/* Fallback Hidden Preloader ONLY for story videos not yet cached as Blob URLs */}
       <div className="hidden" aria-hidden="true">
-        {allStoryVideoUrls.map((url) => (
-          <video key={url} src={url} preload="auto" muted playsInline />
-        ))}
+        {allStoryVideoUrls
+          .filter((url) => !isVideoCached(url))
+          .map((url) => (
+            <video key={url} src={url} preload="auto" muted playsInline />
+          ))}
       </div>
 
       {/* ===================== PURE EDGE-TO-EDGE SPLIT-SCREEN ARENA ===================== */}
@@ -584,6 +598,18 @@ export default function Screen4SplitGame({
               >
                 גודל וידאו
               </button>
+              {cacheProgress.total > 0 && (
+                <span
+                  data-testid="sim-cache-status"
+                  className={`px-2 py-1 rounded-lg text-[10px] font-bold tabular-nums ${
+                    cacheProgress.ready
+                      ? 'bg-emerald-500/20 text-emerald-300'
+                      : 'bg-white/10 text-white/75'
+                  }`}
+                >
+                  מטמון {cacheProgress.loaded}/{cacheProgress.total}
+                </span>
+              )}
               <button
                 onClick={() => setMasterMuted((m) => !m)}
                 className="p-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-white"
