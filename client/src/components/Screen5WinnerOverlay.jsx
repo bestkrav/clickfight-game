@@ -1,5 +1,4 @@
-import React, { useEffect, useRef, useState, useMemo } from 'react';
-import { resolveVideoUrl } from '../videoCache.js';
+import React, { useEffect, useRef, useState } from 'react';
 
 export default function Screen5WinnerOverlay({
   winner,
@@ -142,19 +141,10 @@ export default function Screen5WinnerOverlay({
     };
   }, [stage, teamColor]);
 
-  // Which video loops behind the celebration overlay (resolved to cached Blob URLs if preloaded)
+  // Which video loops behind the celebration overlay
   const celebrationLoopSrc = hasFinalVictoryVideo
     ? story.finalVictoryVideo
     : story.winnerVideoUrl || '';
-
-  const resolvedEndingSrc = useMemo(
-    () => resolveVideoUrl(story.winnerVideoUrl),
-    [story.winnerVideoUrl]
-  );
-  const resolvedLoopSrc = useMemo(
-    () => resolveVideoUrl(celebrationLoopSrc),
-    [celebrationLoopSrc]
-  );
 
   return (
     <div
@@ -167,7 +157,7 @@ export default function Screen5WinnerOverlay({
       {hasFinalVictoryVideo && hasEndingVideo && (
         <video
           ref={endingVideoRef}
-          src={resolvedEndingSrc}
+          src={story.winnerVideoUrl}
           preload="auto"
           playsInline
           muted={muted}
@@ -181,10 +171,10 @@ export default function Screen5WinnerOverlay({
       )}
 
       {/* Stage 2 (or default): Looping Background Video (finalVictoryVideo if present, else winnerVideoUrl) */}
-      {resolvedLoopSrc && (
+      {celebrationLoopSrc && (
         <video
           ref={loopVideoRef}
-          src={resolvedLoopSrc}
+          src={celebrationLoopSrc}
           preload="auto"
           loop
           playsInline

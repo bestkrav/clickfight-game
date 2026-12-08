@@ -11,6 +11,75 @@ export const DATA_DIR = path.join(ROOT_DIR, 'data');
 export const UPLOADS_DIR = path.join(ROOT_DIR, 'uploads');
 const STORIES_FILE = path.join(DATA_DIR, 'stories.json');
 const SETTINGS_FILE = path.join(DATA_DIR, 'settings.json');
+const RELEASE_MANIFEST_FILE = path.join(__dirname, 'releaseAssets.json');
+
+/**
+ * Automatically routes `/uploads/...` URLs to GitHub Releases CDN when running on Render
+ * (where Render sets `process.env.RENDER === 'true'`), or when `USE_GITHUB_RELEASES=true`.
+ * Locally, `/uploads/...` continues serving directly from disk with zero external traffic.
+ */
+export function isUsingReleaseCdn() {
+  return process.env.RENDER === 'true' || process.env.USE_GITHUB_RELEASES === 'true';
+}
+
+let cachedManifest = null;
+function loadReleaseManifest() {
+  if (cachedManifest) return cachedManifest;
+  try {
+    if (fs.existsSync(RELEASE_MANIFEST_FILE)) {
+      cachedManifest = JSON.parse(fs.readFileSync(RELEASE_MANIFEST_FILE, 'utf-8'));
+      return cachedManifest;
+    }
+  } catch {}
+  return { baseUrl: '', assets: {} };
+}
+
+export function toPublicMediaUrl(url) {
+  if (!url || typeof url !== 'string') return url || '';
+  if (!isUsingReleaseCdn()) return url;
+  const manifest = loadReleaseManifest();
+  if (manifest.assets && manifest.assets[url]) {
+    return manifest.assets[url];
+  }
+  return url;
+}
+
+export function toPortableMediaUrl(url) {
+  if (!url || typeof url !== 'string') return url || '';
+  const manifest = loadReleaseManifest();
+  if (manifest.assets) {
+    for (const [localPath, remoteUrl] of Object.entries(manifest.assets)) {
+      if (url === remoteUrl) return localPath;
+    }
+  }
+  return url;
+}
+
+export function mapStoryMediaUrls(story, mapper) {
+  if (!story) return story;
+  return {
+    ...story,
+    prologueVideoUrl: mapper(story.prologueVideoUrl),
+    winnerVideoUrl: mapper(story.winnerVideoUrl),
+    finalVictoryVideo: mapper(story.finalVictoryVideo),
+    scenes: (story.scenes || []).map((sc) => ({
+      ...sc,
+      mainVideo: mapper(sc.mainVideo),
+      failureVideo: mapper(sc.failureVideo),
+      choice1Video: mapper(sc.choice1Video),
+      choice2Video: mapper(sc.choice2Video),
+    })),
+  };
+}
+
+export function mapSettingsMediaUrls(settings, mapper) {
+  if (!settings) return settings;
+  return {
+    ...settings,
+    customLogoUrl: settings.customLogoUrl ? mapper(settings.customLogoUrl) : '',
+    customBackgroundUrl: settings.customBackgroundUrl ? mapper(settings.customBackgroundUrl) : '',
+  };
+}
 
 export function ensureDirectories() {
   fs.mkdirSync(DATA_DIR, { recursive: true });
@@ -185,7 +254,7 @@ export function loadStories() {
 
 export function saveStories(stories) {
   ensureDirectories();
-  const normalized = stories.map(normalizeStory);
+  const normalized = stories.map((s) => mapStoryMediaUrls(normalizeStory(s), toPortableMediaUrl));
   fs.writeFileSync(STORIES_FILE, JSON.stringify(normalized, null, 2), 'utf-8');
   return normalized;
 }
@@ -258,7 +327,8 @@ export function loadSettings() {
 
 export function saveSettings(updates) {
   ensureDirectories();
-  const next = { ...loadSettings(), ...updates };
+  const portable = mapSettingsMediaUrls(updates || {}, toPortableMediaUrl);
+  const next = { ...loadSettings(), ...portable };
   fs.writeFileSync(SETTINGS_FILE, JSON.stringify(next, null, 2), 'utf-8');
   return next;
 }

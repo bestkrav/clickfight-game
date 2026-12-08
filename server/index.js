@@ -16,6 +16,10 @@ import {
   deleteStory,
   loadSettings,
   saveSettings,
+  isUsingReleaseCdn,
+  toPublicMediaUrl,
+  mapStoryMediaUrls,
+  mapSettingsMediaUrls,
 } from './store.js';
 import { GameManager } from './gameManager.js';
 
@@ -35,6 +39,17 @@ const gameManager = new GameManager();
 app.use(cors());
 app.use(express.json({ limit: '10mb' }));
 app.use(express.urlencoded({ extended: true }));
+
+// On Render (or USE_GITHUB_RELEASES=true), redirect any /uploads/* video request present in the GitHub Release straight to the CDN
+app.use('/uploads', (req, res, next) => {
+  if (isUsingReleaseCdn()) {
+    const publicUrl = toPublicMediaUrl(`/uploads${req.path}`);
+    if (publicUrl && publicUrl.startsWith('http')) {
+      return res.redirect(302, publicUrl);
+    }
+  }
+  return next();
+});
 
 // Serve local uploaded videos with instant byte-range support
 app.use(
@@ -81,11 +96,11 @@ app.get('/api/health', (_req, res) => {
 // Settings API
 // ========================
 app.get('/api/settings', (_req, res) => {
-  res.json(loadSettings());
+  res.json(mapSettingsMediaUrls(loadSettings(), toPublicMediaUrl));
 });
 
 app.put('/api/settings', (req, res) => {
-  const updated = saveSettings(req.body || {});
+  const updated = mapSettingsMediaUrls(saveSettings(req.body || {}), toPublicMediaUrl);
   io.emit('settings:update', updated);
   res.json(updated);
 });
@@ -94,32 +109,33 @@ app.put('/api/settings', (req, res) => {
 // Stories CRUD API
 // ========================
 app.get('/api/stories', (_req, res) => {
-  res.json(loadStories());
+  res.json(loadStories().map((s) => mapStoryMediaUrls(s, toPublicMediaUrl)));
 });
 
 app.get('/api/stories/:id', (req, res) => {
   const story = getStoryById(req.params.id);
   if (!story) return res.status(404).json({ error: 'Story not found' });
-  res.json(story);
+  res.json(mapStoryMediaUrls(story, toPublicMediaUrl));
 });
 
 app.post('/api/stories', (req, res) => {
-  const created = createStory(req.body || {});
-  io.emit('stories:update', loadStories());
+  const created = mapStoryMediaUrls(createStory(req.body || {}), toPublicMediaUrl);
+  io.emit('stories:update', loadStories().map((s) => mapStoryMediaUrls(s, toPublicMediaUrl)));
   res.status(201).json(created);
 });
 
 app.put('/api/stories/:id', (req, res) => {
   const updated = updateStory(req.params.id, req.body || {});
   if (!updated) return res.status(404).json({ error: 'Story not found' });
-  io.emit('stories:update', loadStories());
-  res.json(updated);
+  const mapped = mapStoryMediaUrls(updated, toPublicMediaUrl);
+  io.emit('stories:update', loadStories().map((s) => mapStoryMediaUrls(s, toPublicMediaUrl)));
+  res.json(mapped);
 });
 
 app.delete('/api/stories/:id', (req, res) => {
   const deleted = deleteStory(req.params.id);
   if (!deleted) return res.status(404).json({ error: 'Story not found' });
-  io.emit('stories:update', loadStories());
+  io.emit('stories:update', loadStories().map((s) => mapStoryMediaUrls(s, toPublicMediaUrl)));
   res.json({ ok: true });
 });
 

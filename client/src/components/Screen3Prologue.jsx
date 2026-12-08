@@ -1,7 +1,6 @@
-import React, { useEffect, useRef, useState, useCallback, useMemo } from 'react';
+import React, { useEffect, useRef, useState, useCallback } from 'react';
 import { ArrowRight, Play, Pause } from 'lucide-react';
 import { getVideoDisplayStyle } from '../videoDisplay.js';
-import { resolveVideoUrl } from '../videoCache.js';
 
 export default function Screen3Prologue({ story, settings, onBack, onComplete }) {
   const videoRef = useRef(null);
@@ -11,11 +10,7 @@ export default function Screen3Prologue({ story, settings, onBack, onComplete })
   const [isPlaying, setIsPlaying] = useState(true);
   const [showControls, setShowControls] = useState(false);
 
-  const prologueSrc = useMemo(
-    () => resolveVideoUrl(story.prologueVideoUrl),
-    [story.prologueVideoUrl]
-  );
-  const hasVideo = Boolean(prologueSrc);
+  const hasVideo = Boolean(story.prologueVideoUrl);
 
   const triggerComplete = useCallback(() => {
     if (completedRef.current) return;
@@ -102,7 +97,7 @@ export default function Screen3Prologue({ story, settings, onBack, onComplete })
       {hasVideo ? (
         <video
           ref={videoRef}
-          src={prologueSrc}
+          src={story.prologueVideoUrl}
           playsInline
           style={getVideoDisplayStyle(settings)}
           onEnded={triggerComplete}
