@@ -4,6 +4,7 @@ import { api } from '../api.js';
 import { BrandBackground } from './BrandingMedia.jsx';
 
 export default function Screen2Lobby({
+  story,
   settings,
   lobby,
   onBack,
@@ -12,6 +13,8 @@ export default function Screen2Lobby({
 }) {
   const [showSimulator, setShowSimulator] = useState(false);
   const [simLoading, setSimLoading] = useState(false);
+  const firstSceneMainUrl =
+    story?.scenes?.[0]?.mainVideo || story?.scenes?.[0]?.actionVideoUrl || '';
 
   // Hidden keyboard shortcut 'D' toggles simulator silently
   useEffect(() => {
@@ -113,6 +116,32 @@ export default function Screen2Lobby({
           <Play className="w-9 h-9 sm:w-10 sm:h-10 fill-[#130b33] translate-x-[-2px]" />
         </button>
       </main>
+
+      {/* Targeted Preload: warm up Scene 0 mainVideo while waiting in the Lobby */}
+      {firstSceneMainUrl && (
+        <div
+          aria-hidden="true"
+          style={{
+            position: 'fixed',
+            width: 2,
+            height: 2,
+            opacity: 0.001,
+            pointerEvents: 'none',
+            overflow: 'hidden',
+            left: -9999,
+            top: -9999,
+          }}
+        >
+          <video
+            src={firstSceneMainUrl}
+            preload="auto"
+            muted
+            playsInline
+            width={2}
+            height={2}
+          />
+        </div>
+      )}
 
       {/* Hidden Dev Simulator (Toggled ONLY via 'D' key) */}
       {showSimulator && (

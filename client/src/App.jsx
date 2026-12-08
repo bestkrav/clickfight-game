@@ -209,6 +209,7 @@ export default function App() {
   } else if (screen === 'lobby' && selectedStory) {
     content = (
       <Screen2Lobby
+        story={selectedStory}
         settings={settings}
         lobby={lobby}
         onBack={handleOpenStories}

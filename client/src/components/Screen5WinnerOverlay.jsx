@@ -10,6 +10,7 @@ export default function Screen5WinnerOverlay({
   const endingVideoRef = useRef(null);
   const loopVideoRef = useRef(null);
   const canvasRef = useRef(null);
+  const hideEndingTimerRef = useRef(null);
 
   const isClick = winner === 'click';
   const teamLabel = isClick ? 'קליק' : 'פייט';
@@ -17,14 +18,36 @@ export default function Screen5WinnerOverlay({
 
   const hasEndingVideo = Boolean(story.winnerVideoUrl);
   const hasFinalVictoryVideo = Boolean(story.finalVictoryVideo);
+  const twoStageVictory = hasFinalVictoryVideo && hasEndingVideo;
+  const celebrationLoopSrc = hasFinalVictoryVideo
+    ? story.finalVictoryVideo
+    : story.winnerVideoUrl || '';
 
-  // When finalVictoryVideo is uploaded AND winnerVideoUrl exists:
   // Stage 1 ('ending'): play winnerVideoUrl clean full-screen (no confetti, no text overlay).
   // Stage 2 ('celebration'): play finalVictoryVideo in a seamless loop with confetti + winner text.
-  // When finalVictoryVideo is NOT uploaded: go straight to 'celebration' (current behavior).
-  const [stage, setStage] = useState(
-    hasFinalVictoryVideo && hasEndingVideo ? 'ending' : 'celebration'
-  );
+  const [stage, setStage] = useState(twoStageVictory ? 'ending' : 'celebration');
+
+  // Double-buffered readiness flags so neither initial entry nor Stage 1 -> Stage 2 ever flashes black:
+  // - entryReady: keeps overlay transparent until the first video paints a frame (frozen game frame stays underneath)
+  // - loopReady: keeps endingVideo's last frame visible at z-10 until loopVideo fires onPlaying/onCanPlay on z-20
+  // - endingHidden: hides endingVideo cleanly after loopVideo finishes fading in over it
+  const initialHasVideo = twoStageVictory ? hasEndingVideo : Boolean(celebrationLoopSrc);
+  const [entryReady, setEntryReady] = useState(!initialHasVideo);
+  const [loopReady, setLoopReady] = useState(!twoStageVictory && !celebrationLoopSrc);
+  const [endingHidden, setEndingHidden] = useState(!twoStageVictory);
+
+  useEffect(() => {
+    return () => {
+      if (hideEndingTimerRef.current) clearTimeout(hideEndingTimerRef.current);
+    };
+  }, []);
+
+  // Safety fallback so overlay always reveals even if a video fails to fire onCanPlay
+  useEffect(() => {
+    if (entryReady) return;
+    const id = setTimeout(() => setEntryReady(true), 1600);
+    return () => clearTimeout(id);
+  }, [entryReady]);
 
   // Drive playback for current victory stage
   useEffect(() => {
@@ -39,16 +62,52 @@ export default function Screen5WinnerOverlay({
         endingEl.muted = true;
         endingEl.play().catch(() => {});
       });
-    } else if (stage === 'celebration' && loopEl) {
-      endingEl?.pause();
-      loopEl.currentTime = 0;
-      loopEl.muted = muted;
-      loopEl.play().catch(() => {
-        loopEl.muted = true;
-        loopEl.play().catch(() => {});
-      });
+    } else if (stage === 'celebration') {
+      // Keep endingEl paused on its frozen final frame while loopEl starts playing on top
+      if (endingEl) {
+        try {
+          endingEl.pause();
+        } catch {}
+        endingEl.muted = true;
+      }
+
+      if (loopEl) {
+        if (loopEl.readyState >= 3 && !twoStageVictory) {
+          setEntryReady(true);
+          setLoopReady(true);
+        }
+        loopEl.currentTime = 0;
+        loopEl.muted = muted;
+        loopEl.play().catch(() => {
+          loopEl.muted = true;
+          loopEl.play().catch(() => {});
+        });
+
+        // Safety fallback in case loopVideo takes too long or fails to emit playing
+        const fallbackId = setTimeout(() => {
+          setEntryReady(true);
+          setLoopReady(true);
+          setEndingHidden(true);
+        }, 1600);
+        return () => clearTimeout(fallbackId);
+      } else {
+        setEntryReady(true);
+        setLoopReady(true);
+        setEndingHidden(true);
+      }
     }
-  }, [stage, muted, story.winnerVideoUrl, story.finalVictoryVideo]);
+  }, [stage, muted, story.winnerVideoUrl, story.finalVictoryVideo, twoStageVictory]);
+
+  const handleLoopReveal = () => {
+    setEntryReady(true);
+    setLoopReady(true);
+    if (twoStageVictory && !endingHidden) {
+      if (hideEndingTimerRef.current) clearTimeout(hideEndingTimerRef.current);
+      hideEndingTimerRef.current = setTimeout(() => {
+        setEndingHidden(true);
+      }, 260);
+    }
+  };
 
   // Silent host shortcut (Enter) to skip ending video straight to finalVictoryVideo celebration if needed
   useEffect(() => {
@@ -62,9 +121,10 @@ export default function Screen5WinnerOverlay({
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [stage]);
 
-  // Smooth Canvas Confetti Burst Animation (runs ONLY during 'celebration' stage)
+  // Smooth Canvas Confetti Burst Animation (runs ONLY during 'celebration' stage once visible)
+  const showCelebration = stage === 'celebration' && (loopReady || !celebrationLoopSrc);
   useEffect(() => {
-    if (stage !== 'celebration') return;
+    if (!showCelebration) return;
     const canvas = canvasRef.current;
     if (!canvas) return;
     const ctx = canvas.getContext('2d');
@@ -139,68 +199,81 @@ export default function Screen5WinnerOverlay({
       clearTimeout(t2);
       window.removeEventListener('resize', resize);
     };
-  }, [stage, teamColor]);
-
-  // Which video loops behind the celebration overlay
-  const celebrationLoopSrc = hasFinalVictoryVideo
-    ? story.finalVictoryVideo
-    : story.winnerVideoUrl || '';
+  }, [showCelebration, teamColor]);
 
   return (
     <div
       dir="rtl"
       data-testid="screen-winner"
       data-victory-stage={stage}
-      className="absolute inset-0 z-50 flex flex-col items-center justify-center overflow-hidden bg-black animate-fade-in"
+      className={`absolute inset-0 z-50 flex flex-col items-center justify-center overflow-hidden bg-black transition-opacity duration-200 ${
+        entryReady ? 'opacity-100' : 'opacity-0 pointer-events-none'
+      }`}
     >
-      {/* Stage 1: Clean Full-Screen Ending Video (only used when finalVictoryVideo is also uploaded) */}
-      {hasFinalVictoryVideo && hasEndingVideo && (
+      {/* Stage 1: Clean Full-Screen Ending Video — stays frozen at z-10 until Stage 2 loopVideo is playing on top */}
+      {twoStageVictory && (
         <video
           ref={endingVideoRef}
           src={story.winnerVideoUrl}
           preload="auto"
           playsInline
-          muted={muted}
+          muted={stage !== 'ending' || muted}
           style={videoDisplayStyle}
           data-testid="victory-ending-video"
+          onCanPlay={() => setEntryReady(true)}
+          onPlaying={() => setEntryReady(true)}
           onEnded={() => setStage('celebration')}
-          className={`absolute inset-0 w-full h-full transition-opacity duration-300 ${
-            stage === 'ending' ? 'opacity-100 z-10' : 'opacity-0 z-0 pointer-events-none'
+          className={`absolute inset-0 w-full h-full transition-opacity duration-200 ${
+            endingHidden ? 'opacity-0 z-0 pointer-events-none' : 'opacity-100 z-10'
           }`}
         />
       )}
 
-      {/* Stage 2 (or default): Looping Background Video (finalVictoryVideo if present, else winnerVideoUrl) */}
+      {/* Stage 2 (or default): Looping Background Video preloaded underneath & revealed on top once playing */}
       {celebrationLoopSrc && (
-        <video
-          ref={loopVideoRef}
-          src={celebrationLoopSrc}
-          preload="auto"
-          loop
-          playsInline
-          muted={muted}
-          style={videoDisplayStyle}
-          data-testid="victory-loop-video"
-          className={`absolute inset-0 w-full h-full transition-opacity duration-300 ${
-            stage === 'celebration' ? 'opacity-80 z-10' : 'opacity-0 z-0 pointer-events-none'
+        <div
+          className={`absolute inset-0 bg-black transition-opacity duration-200 ${
+            stage === 'celebration' && loopReady
+              ? 'opacity-100 z-20'
+              : 'opacity-0 z-20 pointer-events-none'
           }`}
-        />
+        >
+          <video
+            ref={loopVideoRef}
+            src={celebrationLoopSrc}
+            preload="auto"
+            loop
+            playsInline
+            muted={stage !== 'celebration' || muted}
+            style={videoDisplayStyle}
+            data-testid="victory-loop-video"
+            onCanPlay={(e) => {
+              if (stage === 'celebration' && (!twoStageVictory || !e.currentTarget.paused)) {
+                handleLoopReveal();
+              }
+            }}
+            onPlaying={() => {
+              if (stage === 'celebration') handleLoopReveal();
+            }}
+            className="w-full h-full opacity-80"
+          />
+        </div>
       )}
 
       {/* Celebration Overlay: Vignette + Confetti Burst + Winning Team Name + Home Button */}
-      {stage === 'celebration' && (
+      {showCelebration && (
         <>
           <div
-            className="pointer-events-none absolute inset-0 z-10"
+            className="pointer-events-none absolute inset-0 z-30"
             style={{
               background:
                 'radial-gradient(ellipse 70% 60% at 50% 48%, rgba(45,6,71,0.38) 0%, rgba(11,9,32,0.9) 100%)',
             }}
           />
 
-          <canvas ref={canvasRef} className="pointer-events-none absolute inset-0 z-20" />
+          <canvas ref={canvasRef} className="pointer-events-none absolute inset-0 z-40" />
 
-          <div className="relative z-30 flex flex-col items-center text-center px-6 animate-slide-up">
+          <div className="relative z-50 flex flex-col items-center text-center px-6 animate-slide-up">
             <h1
               data-testid="winner-headline"
               className="text-6xl sm:text-8xl md:text-9xl font-display font-black tracking-tight leading-none text-white clean-shadow"

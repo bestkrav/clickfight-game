@@ -234,9 +234,10 @@ export default function Screen4SplitGame({
       tryFlush();
     };
 
-    if (videoEl.readyState >= 4) {
+    if (videoEl.readyState >= 3) {
       Promise.resolve().then(markReady);
     } else {
+      videoEl.addEventListener('canplay', markReady, { once: true });
       videoEl.addEventListener('canplaythrough', markReady, { once: true });
     }
 
@@ -255,6 +256,7 @@ export default function Screen4SplitGame({
     return () => {
       entry.cancelled = true;
       clearTimeout(fallbackTimer);
+      videoEl.removeEventListener('canplay', markReady);
       videoEl.removeEventListener('canplaythrough', markReady);
       if (syncBarrierRef.current[team] === entry) {
         syncBarrierRef.current[team] = null;

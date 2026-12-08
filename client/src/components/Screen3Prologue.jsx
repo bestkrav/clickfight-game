@@ -8,9 +8,12 @@ export default function Screen3Prologue({ story, settings, onBack, onComplete })
   const completedRef = useRef(false);
 
   const [isPlaying, setIsPlaying] = useState(true);
+  const [videoReady, setVideoReady] = useState(false);
   const [showControls, setShowControls] = useState(false);
 
   const hasVideo = Boolean(story.prologueVideoUrl);
+  const firstSceneMainUrl =
+    story.scenes?.[0]?.mainVideo || story.scenes?.[0]?.actionVideoUrl || '';
 
   const triggerComplete = useCallback(() => {
     if (completedRef.current) return;
@@ -20,8 +23,11 @@ export default function Screen3Prologue({ story, settings, onBack, onComplete })
 
   useEffect(() => {
     completedRef.current = false;
+    setVideoReady(false);
     const video = videoRef.current;
     if (!hasVideo || !video) return;
+
+    const safetyId = setTimeout(() => setVideoReady(true), 1800);
     video.currentTime = 0;
     video
       .play()
@@ -33,6 +39,8 @@ export default function Screen3Prologue({ story, settings, onBack, onComplete })
           .then(() => setIsPlaying(true))
           .catch(() => setIsPlaying(false));
       });
+
+    return () => clearTimeout(safetyId);
   }, [hasVideo, story.prologueVideoUrl]);
 
   // Fallback auto-advance if story has no prologue video uploaded
@@ -93,20 +101,54 @@ export default function Screen3Prologue({ story, settings, onBack, onComplete })
       data-testid="screen-prologue"
       className="fixed inset-0 bg-black flex items-center justify-center overflow-hidden select-none"
     >
-      {/* Pure Fullscreen Video on Pure Black (#000000) */}
+      {/* Pure Fullscreen Video on Pure Black (#000000), smoothly revealed onCanPlay / onPlaying */}
       {hasVideo ? (
         <video
           ref={videoRef}
           src={story.prologueVideoUrl}
+          preload="auto"
           playsInline
           style={getVideoDisplayStyle(settings)}
+          onCanPlay={() => setVideoReady(true)}
+          onPlaying={() => {
+            setVideoReady(true);
+            setIsPlaying(true);
+          }}
           onEnded={triggerComplete}
           onPlay={() => setIsPlaying(true)}
           onPause={() => setIsPlaying(false)}
-          className="w-full h-full"
+          className={`w-full h-full transition-opacity duration-200 ${
+            videoReady ? 'opacity-100' : 'opacity-0'
+          }`}
         />
       ) : (
         <div className="w-full h-full bg-black" />
+      )}
+
+      {/* Targeted Preload: warm up Scene 0 mainVideo while prologue plays */}
+      {firstSceneMainUrl && firstSceneMainUrl !== story.prologueVideoUrl && (
+        <div
+          aria-hidden="true"
+          style={{
+            position: 'fixed',
+            width: 2,
+            height: 2,
+            opacity: 0.001,
+            pointerEvents: 'none',
+            overflow: 'hidden',
+            left: -9999,
+            top: -9999,
+          }}
+        >
+          <video
+            src={firstSceneMainUrl}
+            preload="auto"
+            muted
+            playsInline
+            width={2}
+            height={2}
+          />
+        </div>
       )}
 
       {/* Hover-Only Minimal Icon Controls: Back Arrow & Play/Pause */}
