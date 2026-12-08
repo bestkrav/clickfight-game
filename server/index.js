@@ -1,0 +1,453 @@
+import express from 'express';
+import http from 'http';
+import { Server as SocketIOServer } from 'socket.io';
+import cors from 'cors';
+import multer from 'multer';
+import path from 'path';
+import fs from 'fs';
+import {
+  ROOT_DIR,
+  UPLOADS_DIR,
+  ensureDirectories,
+  loadStories,
+  getStoryById,
+  createStory,
+  updateStory,
+  deleteStory,
+  loadSettings,
+  saveSettings,
+} from './store.js';
+import { GameManager } from './gameManager.js';
+
+ensureDirectories();
+
+const app = express();
+const server = http.createServer(app);
+const io = new SocketIOServer(server, {
+  cors: {
+    origin: '*',
+    methods: ['GET', 'POST', 'PUT', 'DELETE'],
+  },
+});
+
+const gameManager = new GameManager();
+
+app.use(cors());
+app.use(express.json({ limit: '10mb' }));
+app.use(express.urlencoded({ extended: true }));
+
+// Serve local uploaded videos with instant byte-range support
+app.use(
+  '/uploads',
+  express.static(UPLOADS_DIR, {
+    acceptRanges: true,
+    etag: true,
+    maxAge: '1h',
+  })
+);
+
+// Multer local disk storage for video uploads
+const storage = multer.diskStorage({
+  destination: (_req, _file, cb) => {
+    ensureDirectories();
+    cb(null, UPLOADS_DIR);
+  },
+  filename: (_req, file, cb) => {
+    const ext = path.extname(file.originalname || '.mp4') || '.mp4';
+    const base = path
+      .basename(file.originalname || 'video', ext)
+      .replace(/[^a-zA-Z0-9_-]/g, '_')
+      .slice(0, 40);
+    const unique = `${Date.now()}-${Math.round(Math.random() * 1e6)}`;
+    cb(null, `${unique}-${base || 'clip'}${ext}`);
+  },
+});
+
+const upload = multer({
+  storage,
+  limits: {
+    fileSize: 500 * 1024 * 1024, // 500MB for high-res local projector videos
+  },
+});
+
+// ========================
+// Health Check
+// ========================
+app.get('/api/health', (_req, res) => {
+  res.json({ ok: true, service: 'clickfight-server', timestamp: new Date().toISOString() });
+});
+
+// ========================
+// Settings API
+// ========================
+app.get('/api/settings', (_req, res) => {
+  res.json(loadSettings());
+});
+
+app.put('/api/settings', (req, res) => {
+  const updated = saveSettings(req.body || {});
+  io.emit('settings:update', updated);
+  res.json(updated);
+});
+
+// ========================
+// Stories CRUD API
+// ========================
+app.get('/api/stories', (_req, res) => {
+  res.json(loadStories());
+});
+
+app.get('/api/stories/:id', (req, res) => {
+  const story = getStoryById(req.params.id);
+  if (!story) return res.status(404).json({ error: 'Story not found' });
+  res.json(story);
+});
+
+app.post('/api/stories', (req, res) => {
+  const created = createStory(req.body || {});
+  io.emit('stories:update', loadStories());
+  res.status(201).json(created);
+});
+
+app.put('/api/stories/:id', (req, res) => {
+  const updated = updateStory(req.params.id, req.body || {});
+  if (!updated) return res.status(404).json({ error: 'Story not found' });
+  io.emit('stories:update', loadStories());
+  res.json(updated);
+});
+
+app.delete('/api/stories/:id', (req, res) => {
+  const deleted = deleteStory(req.params.id);
+  if (!deleted) return res.status(404).json({ error: 'Story not found' });
+  io.emit('stories:update', loadStories());
+  res.json({ ok: true });
+});
+
+// ========================
+// Local Video Upload API
+// ========================
+app.post('/api/upload', upload.single('video'), (req, res) => {
+  if (!req.file) {
+    return res.status(400).json({ error: 'No video file uploaded' });
+  }
+  const url = `/uploads/${req.file.filename}`;
+  res.status(201).json({
+    ok: true,
+    url,
+    filename: req.file.filename,
+    originalName: req.file.originalname,
+    size: req.file.size,
+  });
+});
+
+// ========================
+// Telephony / IVR Webhook Endpoints
+// ========================
+function handleIvrJoin(req, res) {
+  const callerId = req.body?.callerId || req.body?.phone || req.query?.callerId || req.query?.ApiPhone;
+  const result = gameManager.joinCaller(callerId);
+
+  io.emit('lobby:update', result.lobby);
+  if (result.event) {
+    io.emit('ivr:event', result.event);
+  }
+
+  res.json({
+    ok: true,
+    callerId: result.callerId,
+    team: result.team,
+    teamName: result.teamNameHe,
+    alreadyJoined: result.alreadyJoined,
+    counts: result.lobby,
+  });
+}
+
+app.post('/api/ivr/join', handleIvrJoin);
+app.get('/api/ivr/join', handleIvrJoin);
+
+function handleIvrVote(req, res) {
+  const callerId = req.body?.callerId || req.body?.phone || req.query?.callerId || req.query?.ApiPhone;
+  const choice = req.body?.choice ?? req.query?.choice ?? req.query?.digit;
+  const forceTeam = req.body?.team || req.query?.team || null;
+
+  const result = gameManager.recordVote({ callerId, choice, forceTeam });
+  if (result.error) {
+    return res.status(400).json({ ok: false, error: result.error });
+  }
+
+  if (result.joinedNow) {
+    io.emit('lobby:update', result.lobby);
+  }
+  io.emit('votes:update', result.votes);
+  if (result.event) {
+    io.emit('ivr:event', result.event);
+  }
+
+  res.json({
+    ok: true,
+    callerId: result.callerId,
+    team: result.team,
+    teamName: result.teamNameHe,
+    choice: result.choice,
+    votes: result.votes,
+  });
+}
+
+app.post('/api/ivr/vote', handleIvrVote);
+app.get('/api/ivr/vote', handleIvrVote);
+
+// ========================
+// Yemot HaMashiach (ימות המשיח) Real Phone IVR Endpoint
+// Supports both GET and POST (type=api in ext.ini)
+// ========================
+function formatLogTime() {
+  return new Date().toTimeString().slice(0, 8);
+}
+
+function sendYemotText(res, text, metaLabel) {
+  console.log(`[YEMOT ${formatLogTime()}] ↳ RESPONSE (${metaLabel}): ${text}`);
+  res.set('Content-Type', 'text/plain; charset=utf-8');
+  return res.status(200).send(text);
+}
+
+function handleYemot(req, res) {
+  const params = { ...(req.query || {}), ...(req.body || {}) };
+  const apiPhone = String(params.ApiPhone || params.phone || params.callerId || '').trim();
+  const apiCallId = String(params.ApiCallId || params.callId || '').trim();
+  const hangupRaw = String(params.hangup || params.ApiHangup || '').trim().toLowerCase();
+  const isHangup = hangupRaw === 'yes' || hangupRaw === 'true' || hangupRaw === '1';
+
+  const callerId = apiPhone || apiCallId || `yemot-${Date.now()}`;
+  const sessionKey = apiCallId || callerId;
+
+  console.log(
+    `\n[YEMOT ${formatLogTime()}] 📞 ${req.method} /api/yemot | Phone: ${apiPhone || 'N/A'} | CallId: ${apiCallId || 'N/A'} | Params: ${JSON.stringify(params)}`
+  );
+
+  // 1. Handle Hangup cleanly (remove caller from active lobby)
+  if (isHangup) {
+    const removed = gameManager.removeCaller(callerId, apiCallId);
+    if (removed.removed) {
+      io.emit('lobby:update', removed.lobby);
+      if (removed.event) io.emit('ivr:event', removed.event);
+    }
+    console.log(
+      `[YEMOT ${formatLogTime()}] 📴 HANGUP | Phone: ${apiPhone || callerId} | Removed: ${removed.removed} | Lobby: Click=${removed.lobby.click}, Fight=${removed.lobby.fight}`
+    );
+    return sendYemotText(res, 'ok', 'hangup');
+  }
+
+  // Retrieve or initialize Yemot call session
+  let session = gameManager.yemotSessions.get(sessionKey);
+  const existingTeam = session?.team || gameManager.getCallerTeam(callerId);
+  const isReturningDial = !session && Boolean(existingTeam);
+
+  if (!session) {
+    session = {
+      callId: apiCallId,
+      phone: apiPhone,
+      team: existingTeam || null,
+      voteStep: 1,
+    };
+    gameManager.yemotSessions.set(sessionKey, session);
+  } else if (!session.team && existingTeam) {
+    session.team = existingTeam;
+  }
+
+  // If a caller who is already assigned to a team re-dials on a new CallId with no vote key yet
+  if (isReturningDial && !params.v1 && !params.vote && !params.choice && !params.digit && !params.key) {
+    const teamHe = session.team === 'click' ? 'קליק' : 'פייט';
+    console.log(
+      `[YEMOT ${formatLogTime()}] 🔁 RETURNING CALLER | Phone: ${apiPhone || callerId} | Team: ${teamHe} (${session.team})`
+    );
+    const welcomeBackPrompt = `read=t-ברוכים השבים לקבוצת ${teamHe}.t-בזמן ההצבעה על המסך הקישו 1 או 2=v1,yes,1,1,60,No,yes,no,,1.2,1,Ok`;
+    return sendYemotText(res, welcomeBackPrompt, 'returning-caller-wait-vote');
+  }
+
+  // 2. Team Selection Phase (Click = 1, Fight = 2)
+  if (!session.team) {
+    const rawTeamKey = String(
+      params.team ?? params.teamChoice ?? params.digit ?? params.key ?? ''
+    ).trim();
+
+    if (rawTeamKey === '1' || rawTeamKey === '2') {
+      const chosenTeam = rawTeamKey === '1' ? 'click' : 'fight';
+      const joined = gameManager.joinSpecificTeam(callerId, chosenTeam);
+      session.team = chosenTeam;
+      session.voteStep = 1;
+      gameManager.yemotSessions.set(sessionKey, session);
+
+      io.emit('lobby:update', joined.lobby);
+      if (joined.event) io.emit('ivr:event', joined.event);
+
+      console.log(
+        `[YEMOT ${formatLogTime()}] 👥 TEAM JOIN | Phone: ${apiPhone || callerId} | Key: ${rawTeamKey} -> ${joined.teamNameHe} (${chosenTeam}) | Lobby: Click=${joined.lobby.click}, Fight=${joined.lobby.fight}`
+      );
+
+      // Confirm team & keep caller live on the line waiting for real-time votes (v1)
+      const prompt = `read=t-הצטרפתם לקבוצת ${joined.teamNameHe} בהצלחה.t-בזמן ההצבעה על המסך הקישו 1 או 2=v1,yes,1,1,60,No,yes,no,,1.2,1,Ok`;
+      return sendYemotText(res, prompt, 'team-joined-wait-vote');
+    }
+
+    // First contact on the line (or invalid key): greet and ask to pick Click (1) or Fight (2)
+    console.log(
+      `[YEMOT ${formatLogTime()}] 🎙️  WELCOME | Phone: ${apiPhone || callerId} | Prompting for team (1=קליק, 2=פייט)`
+    );
+    const welcomePrompt =
+      'read=t-ברוכים הבאים לקליקפייט.t-להצטרפות לקבוצת קליק הקישו 1 להצטרפות לקבוצת פייט הקישו 2=team,no,1,1,15,No,yes,no,,1.2,5';
+    return sendYemotText(res, welcomePrompt, 'welcome-choose-team');
+  }
+
+  // 3. Active Gameplay Voting Phase (Real-time DTMF key presses -> Screen4SplitGame)
+  const expectedVoteKey = `v${session.voteStep}`;
+  const rawVote = String(
+    params[expectedVoteKey] ?? params.vote ?? params.choice ?? params.digit ?? params.key ?? ''
+  ).trim();
+
+  // Advance variable name so Yemot always waits cleanly for the next DTMF press
+  session.voteStep += 1;
+  const nextVoteKey = `v${session.voteStep}`;
+  gameManager.yemotSessions.set(sessionKey, session);
+
+  if (rawVote === '1' || rawVote === '2') {
+    const choiceNum = Number(rawVote);
+    const voted = gameManager.recordVote({
+      callerId,
+      choice: choiceNum,
+      forceTeam: session.team,
+    });
+
+    if (voted.ok) {
+      if (voted.joinedNow) io.emit('lobby:update', voted.lobby);
+      io.emit('votes:update', voted.votes);
+      if (voted.event) io.emit('ivr:event', voted.event);
+
+      const teamStats = voted.votes[session.team];
+      console.log(
+        `[YEMOT ${formatLogTime()}] 🗳️  LIVE VOTE | Phone: ${apiPhone || callerId} | Team: ${voted.teamNameHe} (${session.team}) | Key: ${choiceNum} | Round Tally: C1=${teamStats.choice1} (${teamStats.pct1}%), C2=${teamStats.choice2} (${teamStats.pct2}%)`
+      );
+    }
+
+    const confirmPrompt = `read=t-בחירה ${choiceNum} נקלטה=${nextVoteKey},yes,1,1,60,No,yes,no,,1.2,1,Ok`;
+    return sendYemotText(res, confirmPrompt, 'vote-recorded');
+  }
+
+  // Quiet timeout / keep-alive while watching video (ReadNone=Ok -> s-1 silence then wait 60s)
+  console.log(
+    `[YEMOT ${formatLogTime()}] ⏳ KEEP-ALIVE | Phone: ${apiPhone || callerId} | Team: ${session.team} | Raw: "${rawVote || 'None'}" | Next key: ${nextVoteKey}`
+  );
+  const keepAlivePrompt = `read=s-1=${nextVoteKey},yes,1,1,60,No,yes,no,,1.2,1,Ok`;
+  return sendYemotText(res, keepAlivePrompt, 'keep-alive');
+}
+
+app.get('/api/yemot', handleYemot);
+app.post('/api/yemot', handleYemot);
+
+// ========================
+// Session & Simulator Controls
+// ========================
+app.get('/api/session', (_req, res) => {
+  res.json(gameManager.getFullState());
+});
+
+app.post('/api/session/reset', (_req, res) => {
+  gameManager.resetSession();
+  const state = gameManager.getFullState();
+  io.emit('session:state', state);
+  res.json({ ok: true, ...state });
+});
+
+app.post('/api/session/reset-team-votes', (req, res) => {
+  const { team } = req.body || {};
+  const votes = gameManager.resetTeamVotes(team);
+  if (!votes) return res.status(400).json({ ok: false, error: 'Invalid team' });
+  io.emit('votes:update', votes);
+  res.json({ ok: true, votes });
+});
+
+app.post('/api/simulator/vote', (req, res) => {
+  const { team, choice, count = 1 } = req.body || {};
+  const times = Math.max(1, Math.min(25, Number(count) || 1));
+  let lastResult = null;
+  for (let i = 0; i < times; i++) {
+    lastResult = gameManager.recordVote({
+      callerId: `sim-${team}-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+      choice,
+      forceTeam: team,
+    });
+    if (lastResult.error) {
+      return res.status(400).json({ ok: false, error: lastResult.error });
+    }
+  }
+  io.emit('votes:update', lastResult.votes);
+  if (lastResult.event) {
+    io.emit('ivr:event', lastResult.event);
+  }
+  res.json({ ok: true, votes: lastResult.votes });
+});
+
+// ========================
+// Socket.io Real-time Channel
+// ========================
+io.on('connection', (socket) => {
+  socket.emit('session:state', gameManager.getFullState());
+
+  socket.on('team:resetVotes', ({ team, sceneIndex } = {}) => {
+    const votes = gameManager.resetTeamVotes(team, sceneIndex);
+    if (votes) {
+      io.emit('votes:update', votes);
+    }
+  });
+
+  socket.on('team:closeVoting', ({ team } = {}) => {
+    const votes = gameManager.closeTeamVoting(team);
+    if (votes) {
+      io.emit('votes:update', votes);
+    }
+  });
+
+  socket.on('simulator:vote', ({ team, choice }) => {
+    const result = gameManager.recordVote({
+      callerId: `sim-${team}-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+      choice,
+      forceTeam: team,
+    });
+    if (!result.error) {
+      io.emit('votes:update', result.votes);
+      if (result.event) io.emit('ivr:event', result.event);
+    }
+  });
+
+  socket.on('simulator:join', ({ count = 1 } = {}) => {
+    const times = Math.max(1, Math.min(20, Number(count) || 1));
+    let last;
+    for (let i = 0; i < times; i++) {
+      last = gameManager.joinCaller(`05${Math.floor(10000000 + Math.random() * 89999999)}`);
+      if (last.event) io.emit('ivr:event', last.event);
+    }
+    if (last) {
+      io.emit('lobby:update', last.lobby);
+    }
+  });
+
+  socket.on('session:reset', () => {
+    gameManager.resetSession();
+    io.emit('session:state', gameManager.getFullState());
+  });
+});
+
+// Serve production frontend if built
+const clientDist = path.join(ROOT_DIR, 'client', 'dist');
+if (fs.existsSync(clientDist)) {
+  app.use(express.static(clientDist));
+  app.get('*', (req, res, next) => {
+    if (req.path.startsWith('/api') || req.path.startsWith('/uploads')) return next();
+    res.sendFile(path.join(clientDist, 'index.html'));
+  });
+}
+
+const PORT = Number(process.env.PORT) || 3001;
+server.listen(PORT, () => {
+  console.log(`ClickFight server listening on http://localhost:${PORT}`);
+  console.log(`Serving local videos from: ${UPLOADS_DIR}`);
+});

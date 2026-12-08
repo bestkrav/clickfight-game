@@ -1,0 +1,53 @@
+[
+  {
+    "id": "demo-heist-01",
+    "title": "שוד הכספת: מבצע חצות",
+    "defaultVoteDuration": 15,
+    "prologueVideoUrl": "/uploads/1796676615446-260212-____________.mp4",
+    "winnerVideoUrl": "/uploads/1796676968463-955709-__________.mp4",
+    "createdAt": "2026-12-03T16:08:39.869Z",
+    "updatedAt": "2026-12-07T20:59:20.442Z",
+    "scenes": [
+      {
+        "id": "scene-1",
+        "title": "דלת ראשית",
+        "mainVideo": "/uploads/1796674948041-315867-_________1_mp4_____________.mp4",
+        "timerDuration": 10,
+        "mode": "direct_failure",
+        "choice1Label": "להקיש קוד",
+        "choice2Label": "לחכות שייפתח",
+        "correctChoice": 1,
+        "failureVideo": "/uploads/1796676811720-828897-_________1_____________.mp4",
+        "choice1Video": "",
+        "choice2Video": ""
+      },
+      {
+        "id": "scene-2",
+        "title": "פרוזדור הלייזרים",
+        "mainVideo": "/uploads/1796676829368-600110-_________2____________.mp4",
+        "timerDuration": 10,
+        "mode": "short_long",
+        "choice1Label": "הורדת השאלטר",
+        "choice2Label": "זחילה מתחת הלייזרים",
+        "correctChoice": 2,
+        "failureVideo": "",
+        "choice1Video": "/uploads/1796675052755-432061-_________2__________________.mp4",
+        "choice2Video": "/uploads/1796675063063-132325-_________2____________________.mp4"
+      },
+      {
+        "id": "scene-3",
+        "title": "הקודן",
+        "mainVideo": "/uploads/1796675076504-292812-__________.mp4",
+        "timerDuration": 10,
+        "mode": "direct_failure",
+        "choice1Label": "לנטרל עם מכשיר",
+        "choice2Label": "להקיש קוד",
+        "correctChoice": 1,
+        "failureVideo": "/uploads/1796676993856-184627-____________.mp4",
+        "choice1Video": "",
+        "choice2Video": ""
+      }
+    ],
+    "finalVictoryVideo": "/uploads/1796676650300-912171-_______________________.mp4"
+  }
+]

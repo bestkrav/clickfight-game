@@ -1,0 +1,19 @@
+{
+  "name": "clickfight",
+  "version": "1.1.0",
+  "description": "ClickFight (קליקפייט) - Interactive split-screen live audience game",
+  "private": true,
+  "engines": {
+    "node": ">=18.0.0"
+  },
+  "scripts": {
+    "dev": "concurrently -n SERVER,CLIENT -c cyan,magenta \"npm --prefix server run dev\" \"npm --prefix client run dev\"",
+    "start": "node server/index.js",
+    "build": "npm --prefix server install && npm --prefix client install && npm --prefix client run build",
+    "generate-demo": "node server/generateDemoVideos.js",
+    "install:all": "npm install && npm --prefix server install && npm --prefix client install"
+  },
+  "devDependencies": {
+    "concurrently": "^9.1.2"
+  }
+}
