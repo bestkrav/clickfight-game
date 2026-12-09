@@ -6,6 +6,11 @@ import {
   saveLocalVideoDisplay,
 } from './videoDisplay.js';
 import SplashLoading from './components/SplashLoading.jsx';
+import TransitionLoader, {
+  isImageAssetUrl,
+  preloadAndDecodeImage,
+  ensureLobbyFontsReady,
+} from './components/TransitionLoader.jsx';
 import MainMenu from './components/MainMenu.jsx';
 import Screen1Home from './components/Screen1Home.jsx';
 import Screen3Prologue from './components/Screen3Prologue.jsx';
@@ -18,11 +23,21 @@ const INITIAL_VOTES = {
   fight: { choice1: 0, choice2: 0, total: 0, pct1: 50, pct2: 50, round: 1 },
 };
 
+const ASSET_GATED_SCREENS = new Set(['stories', 'lobby', 'prologue', 'game']);
+
 export default function App() {
   // Screens: 'menu' -> 'stories' -> 'prologue' -> 'lobby' -> 'game' (4 + 5 Winner) | 'admin'
   const [showSplash, setShowSplash] = useState(true);
   const [screen, setScreen] = useState('menu');
   const [isTransitioning, setIsTransitioning] = useState(false);
+
+  // Reusable asset-gated transition loading screen state
+  const [loader, setLoader] = useState({
+    active: false,
+    fadingOut: false,
+    progress: 0,
+    targetScreen: '',
+  });
 
   const [stories, setStories] = useState([]);
   const [selectedStoryId, setSelectedStoryId] = useState(null);
@@ -43,7 +58,33 @@ export default function App() {
   const [votes, setVotes] = useState(INITIAL_VOTES);
 
   const transitionTimerRef = useRef(null);
+  const loaderTimersRef = useRef([]);
+  const transitionSeqRef = useRef(0);
+  const mountedScreenReadyRef = useRef(null);
+
+  const storiesRef = useRef(stories);
+  const settingsRef = useRef(settings);
+  const selectedStoryIdRef = useRef(selectedStoryId);
+  storiesRef.current = stories;
+  settingsRef.current = settings;
+  selectedStoryIdRef.current = selectedStoryId;
+
   const selectedStory = stories.find((s) => s.id === selectedStoryId) || stories[0] || null;
+  const holdMediaPlayback = loader.active && !loader.fadingOut;
+
+  const clearLoaderTimers = useCallback(() => {
+    loaderTimersRef.current.forEach((id) => clearTimeout(id));
+    loaderTimersRef.current = [];
+  }, []);
+
+  const scheduleLoaderTimer = useCallback((fn, ms) => {
+    const id = setTimeout(() => {
+      loaderTimersRef.current = loaderTimersRef.current.filter((t) => t !== id);
+      fn();
+    }, ms);
+    loaderTimersRef.current.push(id);
+    return id;
+  }, []);
 
   useEffect(() => {
     let mounted = true;
@@ -95,21 +136,191 @@ export default function App() {
   useEffect(() => {
     return () => {
       if (transitionTimerRef.current) clearTimeout(transitionTimerRef.current);
+      clearLoaderTimers();
     };
+  }, [clearLoaderTimers]);
+
+  // Invoked by Screen3Prologue / Screen4SplitGame once their initial video(s) reach readyState >= 3 (canplay)
+  const handleMountedScreenReady = useCallback(() => {
+    const resolve = mountedScreenReadyRef.current;
+    if (resolve) {
+      mountedScreenReadyRef.current = null;
+      resolve();
+    }
   }, []);
 
-  // Smooth Fade + Subtle Scale Screen Transition (~0.5s ease-out)
-  const transitionTo = useCallback((nextScreen, beforeSwitch) => {
-    if (transitionTimerRef.current) clearTimeout(transitionTimerRef.current);
-    setIsTransitioning(true);
-    transitionTimerRef.current = setTimeout(() => {
-      beforeSwitch?.();
-      setScreen(nextScreen);
-      requestAnimationFrame(() => {
-        setIsTransitioning(false);
-      });
-    }, 240);
+  const handleMountedScreenProgress = useCallback((pct) => {
+    setLoader((prev) =>
+      prev.active && !prev.fadingOut
+        ? { ...prev, progress: Math.max(prev.progress, Math.min(94, pct)) }
+        : prev
+    );
   }, []);
+
+  // Unified transition controller:
+  // - Major asset-heavy screens ('stories', 'lobby', 'prologue', 'game') show TransitionLoader
+  //   and only reveal the target screen once its required images/fonts/videos are ready.
+  // - Lightweight screens ('menu', 'admin') use the quick fade+scale transition.
+  const transitionTo = useCallback(
+    (nextScreen, beforeSwitch, options = {}) => {
+      if (transitionTimerRef.current) clearTimeout(transitionTimerRef.current);
+      clearLoaderTimers();
+      mountedScreenReadyRef.current = null;
+      const seq = ++transitionSeqRef.current;
+
+      if (!ASSET_GATED_SCREENS.has(nextScreen)) {
+        setLoader({ active: false, fadingOut: false, progress: 0, targetScreen: '' });
+        setIsTransitioning(true);
+        transitionTimerRef.current = setTimeout(() => {
+          if (seq !== transitionSeqRef.current) return;
+          beforeSwitch?.();
+          setScreen(nextScreen);
+          requestAnimationFrame(() => {
+            setIsTransitioning(false);
+          });
+        }, 220);
+        return;
+      }
+
+      // Show clean TransitionLoader immediately
+      setIsTransitioning(false);
+      setLoader({
+        active: true,
+        fadingOut: false,
+        progress: 14,
+        targetScreen: nextScreen,
+      });
+
+      const finishReveal = () => {
+        if (seq !== transitionSeqRef.current) return;
+        setLoader((prev) => ({ ...prev, progress: 100 }));
+        scheduleLoaderTimer(() => {
+          if (seq !== transitionSeqRef.current) return;
+          // Flipping fadingOut=true releases holdMediaPlayback immediately so video starts at 0.00s as overlay lifts
+          setLoader((prev) => ({ ...prev, fadingOut: true }));
+        }, 120);
+        scheduleLoaderTimer(() => {
+          if (seq !== transitionSeqRef.current) return;
+          setLoader({ active: false, fadingOut: false, progress: 0, targetScreen: '' });
+        }, 560);
+      };
+
+      const bumpProgress = (targetPct) => {
+        if (seq !== transitionSeqRef.current) return;
+        setLoader((prev) =>
+          prev.active && !prev.fadingOut
+            ? { ...prev, progress: Math.max(prev.progress, Math.min(94, targetPct)) }
+            : prev
+        );
+      };
+
+      // Allow loader overlay to cover cleanly before mounting target screen underneath
+      scheduleLoaderTimer(() => {
+        if (seq !== transitionSeqRef.current) return;
+
+        const currentStories = storiesRef.current;
+        const currentSettings = settingsRef.current;
+        const targetStory =
+          options.story ||
+          currentStories.find((s) => s.id === selectedStoryIdRef.current) ||
+          currentStories[0] ||
+          null;
+
+        const minDisplayPromise = new Promise((r) => scheduleLoaderTimer(r, 320));
+
+        // 1. STORIES SCREEN: preload & decode() all story coverImageUrl images before reveal
+        if (nextScreen === 'stories') {
+          beforeSwitch?.();
+          setScreen('stories');
+
+          const imageUrls = Array.from(
+            new Set(
+              [
+                ...currentStories.map((s) => s.coverImageUrl),
+                currentSettings.customBackgroundUrl,
+                currentSettings.customLogoUrl,
+              ].filter(isImageAssetUrl)
+            )
+          );
+
+          if (imageUrls.length === 0) {
+            bumpProgress(88);
+            minDisplayPromise.then(finishReveal);
+            return;
+          }
+
+          let doneCount = 0;
+          const tasks = imageUrls.map((url) =>
+            preloadAndDecodeImage(url, 3500).then(() => {
+              doneCount += 1;
+              bumpProgress(22 + Math.round((doneCount / imageUrls.length) * 70));
+            })
+          );
+
+          Promise.race([
+            Promise.all([Promise.all(tasks), minDisplayPromise]),
+            new Promise((r) => scheduleLoaderTimer(r, 4000)),
+          ]).then(finishReveal);
+          return;
+        }
+
+        // 2. PHONE LOBBY SCREEN: preload & decode() lobbyImageUrl + ensure Orbitron/Karantina lobby fonts ready
+        if (nextScreen === 'lobby') {
+          beforeSwitch?.();
+          setScreen('lobby');
+
+          const imageUrls = Array.from(
+            new Set(
+              [
+                targetStory?.lobbyImageUrl,
+                !targetStory?.lobbyImageUrl ? currentSettings.customBackgroundUrl : '',
+              ].filter(isImageAssetUrl)
+            )
+          );
+
+          const totalSteps = imageUrls.length + 1; // +1 for lobby fonts
+          let doneCount = 0;
+          const stepDone = () => {
+            doneCount += 1;
+            bumpProgress(24 + Math.round((doneCount / totalSteps) * 68));
+          };
+
+          const imageTasks = imageUrls.map((url) =>
+            preloadAndDecodeImage(url, 3500).then(stepDone)
+          );
+          const fontTask = ensureLobbyFontsReady(2500).then(stepDone);
+
+          Promise.race([
+            Promise.all([Promise.all([...imageTasks, fontTask]), minDisplayPromise]),
+            new Promise((r) => scheduleLoaderTimer(r, 4000)),
+          ]).then(finishReveal);
+          return;
+        }
+
+        // 3. PROLOGUE / GAMEPLAY: mount underneath with holdPlayback=true, wait for mounted video(s) readyState >= 3 (canplay)
+        if (nextScreen === 'prologue' || nextScreen === 'game') {
+          const videoReadyPromise = new Promise((resolve) => {
+            mountedScreenReadyRef.current = resolve;
+          });
+
+          beforeSwitch?.();
+          setScreen(nextScreen);
+          bumpProgress(32);
+
+          // Safety cap so a broken/unreachable video URL never traps the loading overlay
+          const maxWaitMs = nextScreen === 'game' ? 6500 : 5500;
+          Promise.race([
+            Promise.all([videoReadyPromise, minDisplayPromise]),
+            new Promise((r) => scheduleLoaderTimer(r, maxWaitMs)),
+          ]).then(() => {
+            mountedScreenReadyRef.current = null;
+            finishReveal();
+          });
+        }
+      }, 140);
+    },
+    [clearLoaderTimers, scheduleLoaderTimer]
+  );
 
   const handleToggleFullscreen = useCallback(() => {
     if (!document.fullscreenElement) {
@@ -123,7 +334,8 @@ export default function App() {
   useEffect(() => {
     const onKeyDown = (e) => {
       const key = (e.key || '').toLowerCase();
-      const isCtrlShiftF = (e.ctrlKey || e.metaKey) && e.shiftKey && (key === 'f' || e.code === 'KeyF');
+      const isCtrlShiftF =
+        (e.ctrlKey || e.metaKey) && e.shiftKey && (key === 'f' || e.code === 'KeyF');
       if (isCtrlShiftF) {
         e.preventDefault();
         handleToggleFullscreen();
@@ -138,7 +350,13 @@ export default function App() {
           target.tagName === 'SELECT' ||
           target.isContentEditable);
 
-      if (!isEditable && !e.ctrlKey && !e.metaKey && !e.altKey && (key === 'f' || key === 'כ' || e.code === 'KeyF')) {
+      if (
+        !isEditable &&
+        !e.ctrlKey &&
+        !e.metaKey &&
+        !e.altKey &&
+        (key === 'f' || key === 'כ' || e.code === 'KeyF')
+      ) {
         e.preventDefault();
         handleToggleFullscreen();
       }
@@ -153,9 +371,13 @@ export default function App() {
 
   const handleSelectStory = useCallback(
     (story) => {
-      transitionTo('prologue', () => {
-        setSelectedStoryId(story.id);
-      });
+      transitionTo(
+        'prologue',
+        () => {
+          setSelectedStoryId(story.id);
+        },
+        { story }
+      );
     },
     [transitionTo]
   );
@@ -229,6 +451,8 @@ export default function App() {
       <Screen3Prologue
         story={selectedStory}
         settings={settings}
+        holdPlayback={holdMediaPlayback}
+        onReady={handleMountedScreenReady}
         onBack={handleOpenStories}
         onComplete={handlePrologueComplete}
       />
@@ -250,6 +474,9 @@ export default function App() {
         story={selectedStory}
         settings={settings}
         votes={votes}
+        holdPlayback={holdMediaPlayback}
+        onReady={handleMountedScreenReady}
+        onLoadProgress={handleMountedScreenProgress}
         onVideoDisplayChange={handleVideoDisplayUpdate}
         onBackToHome={handleBackToMenu}
       />
@@ -267,17 +494,25 @@ export default function App() {
 
   return (
     <div className="min-h-screen bg-[#0e0a26] overflow-x-hidden">
-      {/* Smooth Fade + Subtle Scale View Wrapper (~0.5s ease-out) */}
+      {/* Smooth View Wrapper */}
       <div
         key={screen}
         className={`min-h-screen transition-all duration-500 ease-out will-change-transform ${
           isTransitioning
             ? 'opacity-0 scale-[0.985] pointer-events-none'
-            : 'opacity-100 scale-100 animate-page-enter'
+            : 'opacity-100 scale-100'
         }`}
       >
         {content}
       </div>
+
+      {/* Reusable Asset-Gated Screen Transition Loader (Matches SplashLoading 1:1) */}
+      <TransitionLoader
+        visible={loader.active}
+        fadingOut={loader.fadingOut}
+        progress={loader.progress}
+        targetScreen={loader.targetScreen}
+      />
 
       {/* Initial Splash / Loading Screen preloads critical UI assets & fades out smoothly over MainMenu */}
       {showSplash && (

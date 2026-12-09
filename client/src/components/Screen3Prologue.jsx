@@ -2,12 +2,22 @@ import React, { useEffect, useRef, useState, useCallback } from 'react';
 import { ArrowRight, Play, Pause } from 'lucide-react';
 import { getVideoDisplayStyle } from '../videoDisplay.js';
 
-export default function Screen3Prologue({ story, settings, onBack, onComplete }) {
+export default function Screen3Prologue({
+  story,
+  settings,
+  holdPlayback = false,
+  onReady,
+  onBack,
+  onComplete,
+}) {
   const videoRef = useRef(null);
   const hideTimerRef = useRef(null);
   const completedRef = useRef(false);
+  const readyReportedRef = useRef(false);
+  const onReadyRef = useRef(onReady);
+  onReadyRef.current = onReady;
 
-  const [isPlaying, setIsPlaying] = useState(true);
+  const [isPlaying, setIsPlaying] = useState(!holdPlayback);
   const [videoReady, setVideoReady] = useState(false);
   const [showControls, setShowControls] = useState(false);
 
@@ -15,20 +25,55 @@ export default function Screen3Prologue({ story, settings, onBack, onComplete })
   const firstSceneMainUrl =
     story.scenes?.[0]?.mainVideo || story.scenes?.[0]?.actionVideoUrl || '';
 
+  const reportReady = useCallback(() => {
+    setVideoReady(true);
+    if (!readyReportedRef.current) {
+      readyReportedRef.current = true;
+      onReadyRef.current?.();
+    }
+  }, []);
+
   const triggerComplete = useCallback(() => {
     if (completedRef.current) return;
     completedRef.current = true;
     onComplete?.();
   }, [onComplete]);
 
+  // Reset readiness tracking when prologue video source changes
   useEffect(() => {
     completedRef.current = false;
+    readyReportedRef.current = false;
     setVideoReady(false);
+
+    if (!hasVideo) {
+      reportReady();
+      return;
+    }
+
+    const video = videoRef.current;
+    if (video && video.readyState >= 3) {
+      reportReady();
+    }
+  }, [hasVideo, story.prologueVideoUrl, reportReady]);
+
+  // Start playback ONLY once the transition loader lifts (holdPlayback === false)
+  // while keeping video decoded on Frame 0 behind the loader
+  useEffect(() => {
     const video = videoRef.current;
     if (!hasVideo || !video) return;
 
+    if (holdPlayback) {
+      try {
+        video.pause();
+        video.currentTime = 0;
+      } catch {}
+      return;
+    }
+
     const safetyId = setTimeout(() => setVideoReady(true), 1800);
-    video.currentTime = 0;
+    try {
+      video.currentTime = 0;
+    } catch {}
     video
       .play()
       .then(() => setIsPlaying(true))
@@ -41,17 +86,18 @@ export default function Screen3Prologue({ story, settings, onBack, onComplete })
       });
 
     return () => clearTimeout(safetyId);
-  }, [hasVideo, story.prologueVideoUrl]);
+  }, [hasVideo, story.prologueVideoUrl, holdPlayback]);
 
   // Fallback auto-advance if story has no prologue video uploaded
   useEffect(() => {
-    if (hasVideo) return;
+    if (hasVideo || holdPlayback) return;
     const id = setTimeout(() => triggerComplete(), 2500);
     return () => clearTimeout(id);
-  }, [hasVideo, triggerComplete]);
+  }, [hasVideo, holdPlayback, triggerComplete]);
 
   // Silent keyboard controls (Space = play/pause, Enter/ArrowLeft = skip to lobby)
   useEffect(() => {
+    if (holdPlayback) return;
     const onKeyDown = (e) => {
       if (e.code === 'Space') {
         e.preventDefault();
@@ -64,7 +110,7 @@ export default function Screen3Prologue({ story, settings, onBack, onComplete })
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [triggerComplete, onBack]);
+  }, [holdPlayback, triggerComplete, onBack]);
 
   const togglePlayPause = () => {
     const v = videoRef.current;
@@ -101,7 +147,7 @@ export default function Screen3Prologue({ story, settings, onBack, onComplete })
       data-testid="screen-prologue"
       className="fixed inset-0 bg-black flex items-center justify-center overflow-hidden select-none"
     >
-      {/* Pure Fullscreen Video on Pure Black (#000000), smoothly revealed onCanPlay / onPlaying */}
+      {/* Pure Fullscreen Video on Pure Black (#000000), decoded before reveal */}
       {hasVideo ? (
         <video
           ref={videoRef}
@@ -109,11 +155,15 @@ export default function Screen3Prologue({ story, settings, onBack, onComplete })
           preload="auto"
           playsInline
           style={getVideoDisplayStyle(settings)}
-          onCanPlay={() => setVideoReady(true)}
+          onCanPlay={(e) => {
+            if (e.currentTarget.readyState >= 3) reportReady();
+          }}
+          onCanPlayThrough={reportReady}
           onPlaying={() => {
-            setVideoReady(true);
+            reportReady();
             setIsPlaying(true);
           }}
+          onError={reportReady}
           onEnded={triggerComplete}
           onPlay={() => setIsPlaying(true)}
           onPause={() => setIsPlaying(false)}
@@ -171,7 +221,7 @@ export default function Screen3Prologue({ story, settings, onBack, onComplete })
       {hasVideo && (
         <div
           className={`fixed inset-0 z-10 flex items-center justify-center pointer-events-none transition-opacity duration-300 ${
-            showControls || !isPlaying ? 'opacity-100' : 'opacity-0'
+            showControls || (!isPlaying && !holdPlayback) ? 'opacity-100' : 'opacity-0'
           }`}
         >
           <button

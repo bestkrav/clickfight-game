@@ -16,6 +16,9 @@ export default function Screen4SplitGame({
   story,
   settings,
   votes,
+  holdPlayback = false,
+  onReady,
+  onLoadProgress,
   onVideoDisplayChange,
   onBackToHome,
 }) {
@@ -31,11 +34,11 @@ export default function Screen4SplitGame({
 
   // Configurable opening team-side intro ("קליק" on left, "פייט" on right)
   const teamIntroDurationSec = Math.max(0, Number(settings?.teamIntroDuration ?? 4));
-  const [showTeamIntro, setShowTeamIntro] = useState(teamIntroDurationSec > 0);
+  const [showTeamIntro, setShowTeamIntro] = useState(teamIntroDurationSec > 0 && !holdPlayback);
   const [teamIntroExiting, setTeamIntroExiting] = useState(false);
 
   useEffect(() => {
-    if (winner || teamIntroDurationSec <= 0) {
+    if (winner || teamIntroDurationSec <= 0 || holdPlayback) {
       setShowTeamIntro(false);
       setTeamIntroExiting(false);
       return;
@@ -50,7 +53,27 @@ export default function Screen4SplitGame({
       clearTimeout(fadeTimer);
       clearTimeout(hideTimer);
     };
-  }, [gameKey, winner, teamIntroDurationSec]);
+  }, [gameKey, winner, teamIntroDurationSec, holdPlayback]);
+
+  const holdPlaybackRef = useRef(holdPlayback);
+  holdPlaybackRef.current = holdPlayback;
+  const onReadyRef = useRef(onReady);
+  onReadyRef.current = onReady;
+  const onLoadProgressRef = useRef(onLoadProgress);
+  onLoadProgressRef.current = onLoadProgress;
+  const initialReadyReportedRef = useRef(false);
+
+  const firstSceneHasVideo = Boolean(
+    story?.scenes?.[0]?.mainVideo || story?.scenes?.[0]?.actionVideoUrl
+  );
+
+  // If Scene 0 has no mainVideo uploaded, report ready immediately so the transition loader lifts
+  useEffect(() => {
+    if (!firstSceneHasVideo && !initialReadyReportedRef.current) {
+      initialReadyReportedRef.current = true;
+      onReadyRef.current?.();
+    }
+  }, [firstSceneHasVideo]);
 
   // Live volume controls initialized from persisted settings.json
   const [duckingVol, setDuckingVol] = useState(() => Number(settings?.duckingVolume ?? 0.35));
@@ -175,56 +198,42 @@ export default function Screen4SplitGame({
   const audioStateRef = useRef(audioState);
   audioStateRef.current = audioState;
 
-  /**
-   * Lockstep Synchronization Coordinator:
-   * Waits for canplaythrough on both videos when starting together, resets currentTime = 0,
-   * applies exact Smart Audio volume/mute state, and calls .play() in the same requestAnimationFrame.
-   */
-  const handleRequestSyncPlay = useCallback((team, { syncKey, videoEl, forcePairSync }) => {
-    const otherTeam = team === 'click' ? 'fight' : 'click';
-    const entry = {
-      team,
-      syncKey,
-      videoEl,
-      ready: false,
-      started: false,
-      cancelled: false,
-      forcePairSync,
-    };
-    syncBarrierRef.current[team] = entry;
+  const applyAudioAndPlay = useCallback((item) => {
+    if (!item?.videoEl) return;
+    const st = audioStateRef.current;
+    const isClickTeam = item.team === 'click';
+    const shouldMute = isClickTeam ? st.clickMuted : st.fightMuted;
+    const targetVol = isClickTeam ? st.clickVolume : st.fightVolume;
 
-    const applyAudioAndPlay = (item) => {
-      if (!item?.videoEl) return;
-      const st = audioStateRef.current;
-      const isClickTeam = item.team === 'click';
-      const shouldMute = isClickTeam ? st.clickMuted : st.fightMuted;
-      const targetVol = isClickTeam ? st.clickVolume : st.fightVolume;
+    try {
+      item.videoEl.currentTime = 0;
+    } catch {}
+    item.videoEl.muted = shouldMute;
+    item.videoEl.volume = shouldMute ? 0 : targetVol;
 
-      try {
-        item.videoEl.currentTime = 0;
-      } catch {}
-      item.videoEl.muted = shouldMute;
-      item.videoEl.volume = shouldMute ? 0 : targetVol;
+    const p = item.videoEl.play();
+    if (p && typeof p.catch === 'function') {
+      p.catch(() => {
+        item.videoEl.muted = true;
+        item.videoEl.play().catch(() => {});
+      });
+    }
+  }, []);
 
-      const p = item.videoEl.play();
-      if (p && typeof p.catch === 'function') {
-        p.catch(() => {
-          item.videoEl.muted = true;
-          item.videoEl.play().catch(() => {});
-        });
-      }
-    };
-
-    const safeStartSingle = (item) => {
+  const startSingleEntry = useCallback(
+    (item) => {
       if (!item || item.started || item.cancelled) return;
       item.started = true;
       requestAnimationFrame(() => {
         if (item.cancelled) return;
         applyAudioAndPlay(item);
       });
-    };
+    },
+    [applyAudioAndPlay]
+  );
 
-    const safeStartPair = (a, b) => {
+  const startPairEntries = useCallback(
+    (a, b) => {
       if (!a || !b || a.started || b.started || a.cancelled || b.cancelled) return;
       a.started = true;
       b.started = true;
@@ -233,59 +242,120 @@ export default function Screen4SplitGame({
         applyAudioAndPlay(a);
         applyAudioAndPlay(b);
       });
-    };
+    },
+    [applyAudioAndPlay]
+  );
 
-    const tryFlush = () => {
-      if (entry.cancelled || entry.started || !entry.ready) return;
-      const other = syncBarrierRef.current[otherTeam];
-      const samePendingVideo =
-        other && !other.cancelled && !other.started && other.syncKey === entry.syncKey;
+  // Release any Scene 0 lockstep videos waiting behind the TransitionLoader the instant holdPlayback clears
+  useEffect(() => {
+    if (holdPlayback) return;
+    const c = syncBarrierRef.current.click;
+    const f = syncBarrierRef.current.fight;
+    const bothPendingSame =
+      c && f && !c.cancelled && !f.cancelled && !c.started && !f.started && c.syncKey === f.syncKey;
 
-      if (entry.forcePairSync || samePendingVideo) {
-        if (samePendingVideo && other.ready) {
-          safeStartPair(entry, other);
-        }
-        return;
-      }
-
-      safeStartSingle(entry);
-    };
-
-    const markReady = () => {
-      if (entry.cancelled || entry.ready) return;
-      entry.ready = true;
-      tryFlush();
-    };
-
-    if (videoEl.readyState >= 3) {
-      Promise.resolve().then(markReady);
-    } else {
-      videoEl.addEventListener('canplay', markReady, { once: true });
-      videoEl.addEventListener('canplaythrough', markReady, { once: true });
+    if (bothPendingSame && c.ready && f.ready) {
+      startPairEntries(c, f);
+      return;
     }
+    if (c && !c.cancelled && !c.started && c.ready && !c.forcePairSync) {
+      startSingleEntry(c);
+    }
+    if (f && !f.cancelled && !f.started && f.ready && !f.forcePairSync) {
+      startSingleEntry(f);
+    }
+  }, [holdPlayback, startPairEntries, startSingleEntry]);
 
-    const fallbackTimer = setTimeout(() => {
-      if (entry.cancelled || entry.started) return;
-      entry.ready = true;
-      const other = syncBarrierRef.current[otherTeam];
-      if (other && !other.cancelled && !other.started && other.syncKey === entry.syncKey) {
-        other.ready = true;
-        safeStartPair(entry, other);
+  /**
+   * Lockstep Synchronization Coordinator:
+   * Waits for readyState >= 3 (canplay) on both videos when starting together, notifies the TransitionLoader
+   * when Scene 0 is decoded for both teams, resets currentTime = 0, applies exact Smart Audio volume/mute,
+   * and calls .play() in the same requestAnimationFrame once the screen is revealed.
+   */
+  const handleRequestSyncPlay = useCallback(
+    (team, { syncKey, videoEl, forcePairSync }) => {
+      const otherTeam = team === 'click' ? 'fight' : 'click';
+      const entry = {
+        team,
+        syncKey,
+        videoEl,
+        ready: false,
+        started: false,
+        cancelled: false,
+        forcePairSync,
+      };
+      syncBarrierRef.current[team] = entry;
+
+      const tryFlush = () => {
+        if (entry.cancelled || entry.started || !entry.ready) return;
+        const other = syncBarrierRef.current[otherTeam];
+        const samePendingVideo =
+          other && !other.cancelled && !other.started && other.syncKey === entry.syncKey;
+
+        if (entry.forcePairSync || samePendingVideo) {
+          if (samePendingVideo && other.ready) {
+            if (entry.forcePairSync && !initialReadyReportedRef.current) {
+              initialReadyReportedRef.current = true;
+              onLoadProgressRef.current?.(94);
+              onReadyRef.current?.();
+            }
+            if (holdPlaybackRef.current) return;
+            startPairEntries(entry, other);
+          } else if (entry.forcePairSync && !initialReadyReportedRef.current) {
+            onLoadProgressRef.current?.(62);
+          }
+          return;
+        }
+
+        if (holdPlaybackRef.current) return;
+        startSingleEntry(entry);
+      };
+
+      const markReady = () => {
+        if (entry.cancelled || entry.ready) return;
+        entry.ready = true;
+        tryFlush();
+      };
+
+      if (videoEl.readyState >= 3) {
+        Promise.resolve().then(markReady);
       } else {
-        safeStartSingle(entry);
+        videoEl.addEventListener('canplay', markReady, { once: true });
+        videoEl.addEventListener('canplaythrough', markReady, { once: true });
+        videoEl.addEventListener('error', markReady, { once: true });
       }
-    }, 2500);
 
-    return () => {
-      entry.cancelled = true;
-      clearTimeout(fallbackTimer);
-      videoEl.removeEventListener('canplay', markReady);
-      videoEl.removeEventListener('canplaythrough', markReady);
-      if (syncBarrierRef.current[team] === entry) {
-        syncBarrierRef.current[team] = null;
-      }
-    };
-  }, []);
+      const fallbackMs = forcePairSync && holdPlaybackRef.current ? 5800 : 2500;
+      const fallbackTimer = setTimeout(() => {
+        if (entry.cancelled || entry.started) return;
+        entry.ready = true;
+        if (entry.forcePairSync && !initialReadyReportedRef.current) {
+          initialReadyReportedRef.current = true;
+          onReadyRef.current?.();
+        }
+        if (holdPlaybackRef.current) return;
+        const other = syncBarrierRef.current[otherTeam];
+        if (other && !other.cancelled && !other.started && other.syncKey === entry.syncKey) {
+          other.ready = true;
+          startPairEntries(entry, other);
+        } else {
+          startSingleEntry(entry);
+        }
+      }, fallbackMs);
+
+      return () => {
+        entry.cancelled = true;
+        clearTimeout(fallbackTimer);
+        videoEl.removeEventListener('canplay', markReady);
+        videoEl.removeEventListener('canplaythrough', markReady);
+        videoEl.removeEventListener('error', markReady);
+        if (syncBarrierRef.current[team] === entry) {
+          syncBarrierRef.current[team] = null;
+        }
+      };
+    },
+    [startPairEntries, startSingleEntry]
+  );
 
   const handleResetTeamVotes = useCallback((team, sceneIndex) => {
     socket.emit('team:resetVotes', { team, sceneIndex });
