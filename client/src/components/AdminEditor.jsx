@@ -9,6 +9,13 @@ import {
   ChevronLeft,
   RotateCcw,
   Check,
+  Pencil,
+  Image as ImageIcon,
+  Phone,
+  Copy,
+  Sliders,
+  Film,
+  Layers,
 } from 'lucide-react';
 import { api } from '../api.js';
 import { isVideoAsset, BrandLogo } from './BrandingMedia.jsx';
@@ -36,6 +43,7 @@ function makeEmptyScene(index) {
 
 function CleanMediaSlot({
   label,
+  hint,
   value,
   onChange,
   onDurationLoaded,
@@ -69,14 +77,17 @@ function CleanMediaSlot({
 
   return (
     <div className="space-y-2">
-      <div className="flex items-center justify-between">
-        <span className="text-xs font-semibold text-white/75">{label}</span>
+      <div className="flex items-center justify-between gap-2">
+        <div className="min-w-0">
+          <span className="text-xs font-bold text-white/85 block">{label}</span>
+          {hint && <span className="text-[11px] text-white/45 block">{hint}</span>}
+        </div>
         {value && (
           <button
             type="button"
             onClick={() => onChange('')}
             aria-label="הסר"
-            className="text-white/40 hover:text-rose-400 transition-colors"
+            className="text-white/40 hover:text-rose-400 transition-colors shrink-0"
           >
             <X className="w-3.5 h-3.5" />
           </button>
@@ -84,8 +95,12 @@ function CleanMediaSlot({
       </div>
 
       {value ? (
-        <div className="group relative aspect-video w-full rounded-xl overflow-hidden bg-black/60">
-          <div className={`w-full h-full flex items-center justify-center ${previewChecker ? 'alpha-checker p-3' : ''}`}>
+        <div className="group relative aspect-video w-full rounded-xl overflow-hidden bg-black/60 ring-1 ring-white/10">
+          <div
+            className={`w-full h-full flex items-center justify-center ${
+              previewChecker ? 'alpha-checker p-3' : ''
+            }`}
+          >
             {isVid ? (
               <video
                 key={value}
@@ -113,15 +128,21 @@ function CleanMediaSlot({
             )}
           </div>
 
-          <label className="cursor-pointer absolute top-2.5 left-2.5 px-2.5 py-1 rounded-full bg-black/70 hover:bg-black/90 text-[11px] font-bold text-white backdrop-blur-md opacity-0 group-hover:opacity-100 transition-opacity">
+          <label className="cursor-pointer absolute top-2.5 left-2.5 px-2.5 py-1 rounded-full bg-black/75 hover:bg-black/95 text-[11px] font-bold text-white backdrop-blur-md opacity-0 group-hover:opacity-100 transition-opacity ring-1 ring-white/15">
             החלף
-            <input type="file" accept={accept} onChange={handleFile} data-testid={testId} className="hidden" />
+            <input
+              type="file"
+              accept={accept}
+              onChange={handleFile}
+              data-testid={testId}
+              className="hidden"
+            />
           </label>
         </div>
       ) : (
-        <label className="cursor-pointer aspect-video w-full rounded-xl bg-white/[0.03] hover:bg-white/[0.06] ring-1 ring-inset ring-white/10 hover:ring-white/25 flex flex-col items-center justify-center gap-2 transition-all">
+        <label className="cursor-pointer aspect-video w-full rounded-xl bg-white/[0.03] hover:bg-white/[0.06] ring-1 ring-inset ring-white/10 hover:ring-[#22d3ee]/45 flex flex-col items-center justify-center gap-2 transition-all">
           <Upload className="w-5 h-5 text-white/45" />
-          <span className="text-xs font-medium text-white/55">
+          <span className="text-xs font-medium text-white/60">
             {uploading ? `${progress}%` : 'העלאת קובץ'}
           </span>
           <input
@@ -137,7 +158,7 @@ function CleanMediaSlot({
 
       {uploading && (
         <div className="w-full h-1 rounded-full bg-white/10 overflow-hidden">
-          <div className="h-full bg-white transition-all" style={{ width: `${progress}%` }} />
+          <div className="h-full bg-[#22d3ee] transition-all" style={{ width: `${progress}%` }} />
         </div>
       )}
       {error && <div className="text-xs text-rose-400">{error}</div>}
@@ -145,7 +166,7 @@ function CleanMediaSlot({
   );
 }
 
-function TimelineNode({ label, videoUrl, active, onClick, dots = [], testId }) {
+function TimelineNode({ label, videoUrl, imageUrl, active, onClick, dots = [], testId }) {
   return (
     <button
       type="button"
@@ -158,11 +179,13 @@ function TimelineNode({ label, videoUrl, active, onClick, dots = [], testId }) {
       <div
         className={`relative aspect-video w-full rounded-xl overflow-hidden bg-white/[0.05] transition-all ${
           active
-            ? 'ring-2 ring-white shadow-[0_12px_36px_rgba(255,255,255,0.14)]'
+            ? 'ring-2 ring-[#22d3ee] shadow-[0_12px_36px_rgba(34,211,238,0.22)]'
             : 'ring-1 ring-white/10 group-hover:ring-white/30'
         }`}
       >
-        {videoUrl ? (
+        {imageUrl ? (
+          <img src={imageUrl} alt={label} className="w-full h-full object-cover" />
+        ) : videoUrl ? (
           <video
             src={videoUrl}
             muted
@@ -171,7 +194,9 @@ function TimelineNode({ label, videoUrl, active, onClick, dots = [], testId }) {
             className="w-full h-full object-cover"
           />
         ) : (
-          <div className="w-full h-full bg-gradient-to-br from-white/[0.06] to-transparent" />
+          <div className="w-full h-full bg-gradient-to-br from-white/[0.06] to-transparent flex items-center justify-center">
+            <ImageIcon className="w-5 h-5 text-white/25" />
+          </div>
         )}
         {dots.length > 0 && (
           <div className="absolute bottom-2 left-2 flex items-center gap-1 bg-black/60 backdrop-blur-md px-1.5 py-1 rounded-full">
@@ -192,6 +217,14 @@ function TimelineNode({ label, videoUrl, active, onClick, dots = [], testId }) {
   );
 }
 
+const SETTINGS_TABS = [
+  { id: 'edit', label: 'עריכה', testId: 'admin-stories-tab' },
+  { id: 'graphics', label: 'גרפיקה', testId: 'admin-branding-tab' },
+  { id: 'video', label: 'וידאו', testId: 'admin-display-tab' },
+  { id: 'telephony', label: 'טלפוניה', testId: 'admin-telephony-tab' },
+  { id: 'advanced', label: 'מתקדם', testId: 'admin-advanced-tab' },
+];
+
 export default function AdminEditor({
   stories,
   settings,
@@ -199,11 +232,11 @@ export default function AdminEditor({
   onStoriesChanged,
   onSettingsChanged,
 }) {
-  const [activeTab, setActiveTab] = useState('stories'); // 'stories' | 'branding'
+  const [activeTab, setActiveTab] = useState('edit'); // 'edit' | 'graphics' | 'video' | 'telephony' | 'advanced'
   const [selectedId, setSelectedId] = useState(null);
   const [draft, setDraft] = useState(null);
   const [isNew, setIsNew] = useState(false);
-  const [activeNode, setActiveNode] = useState('prologue');
+  const [activeNode, setActiveNode] = useState('images'); // 'images' | 'prologue' | { type: 'scene', index } | 'winner'
   const [saving, setSaving] = useState(false);
   const [toast, setToast] = useState('');
 
@@ -231,22 +264,24 @@ export default function AdminEditor({
     setIsNew(false);
     setSelectedId(story.id);
     setDraft(JSON.parse(JSON.stringify(story)));
-    setActiveNode('prologue');
+    setActiveNode('images');
   };
 
   const handleCreateNewStory = () => {
-    setActiveTab('stories');
+    setActiveTab('edit');
     setIsNew(true);
     setSelectedId(null);
     setDraft({
       title: 'סיפור חדש',
-      defaultVoteDuration: 15,
+      defaultVoteDuration: Number(settingsDraft.defaultVoteDuration ?? 15),
+      coverImageUrl: '',
+      lobbyImageUrl: '',
       prologueVideoUrl: '',
       winnerVideoUrl: '',
       finalVictoryVideo: '',
       scenes: [makeEmptyScene(0)],
     });
-    setActiveNode('prologue');
+    setActiveNode('images');
   };
 
   const handleSaveStory = async () => {
@@ -366,13 +401,20 @@ export default function AdminEditor({
   const correctChoice = Number(selectedScene?.correctChoice) === 2 ? 2 : 1;
   const wrongChoice = correctChoice === 1 ? 2 : 1;
 
+  const yemotEndpointUrl =
+    typeof window !== 'undefined' ? `${window.location.origin}/api/yemot` : '/api/yemot';
+
+  const handleCopyYemotUrl = () => {
+    navigator.clipboard?.writeText(yemotEndpointUrl).then(() => showToast('הכתובת הועתקה'));
+  };
+
   return (
     <div
       data-testid="screen-admin"
       className="min-h-screen studio-canvas-bg text-white flex flex-col"
     >
-      {/* Clean Minimal Header */}
-      <header className="sticky top-0 z-30 h-16 px-6 sm:px-10 flex items-center justify-between bg-[#120b2e]/80 backdrop-blur-2xl border-b border-[#c084fc]/15">
+      {/* Seamless Blended Header & Tab Bar (no contrasting strip background) */}
+      <header className="sticky top-0 z-30 h-20 px-6 sm:px-10 flex items-center justify-between bg-transparent backdrop-blur-md">
         <button
           type="button"
           onClick={onClose}
@@ -383,75 +425,55 @@ export default function AdminEditor({
           <ArrowRight className="w-5 h-5" strokeWidth={1.9} />
         </button>
 
-        <div className="flex items-center gap-1 p-1 rounded-full bg-white/[0.05]">
-          <button
-            type="button"
-            onClick={() => setActiveTab('stories')}
-            data-testid="admin-stories-tab"
-            className={`px-5 py-1.5 rounded-full text-xs sm:text-sm font-bold transition-all ${
-              activeTab === 'stories'
-                ? 'bg-white text-[#06070C]'
-                : 'text-white/65 hover:text-white'
-            }`}
-          >
-            סיפורים
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setActiveTab('branding')}
-            data-testid="admin-branding-tab"
-            className={`px-5 py-1.5 rounded-full text-xs sm:text-sm font-bold transition-all ${
-              activeTab === 'branding'
-                ? 'bg-white text-[#06070C]'
-                : 'text-white/65 hover:text-white'
-            }`}
-          >
-            מיתוג במה
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setActiveTab('display')}
-            data-testid="admin-display-tab"
-            className={`px-5 py-1.5 rounded-full text-xs sm:text-sm font-bold transition-all ${
-              activeTab === 'display'
-                ? 'bg-white text-[#06070C]'
-                : 'text-white/65 hover:text-white'
-            }`}
-          >
-            גודל ומיקום וידאו
-          </button>
+        {/* Seamless 5-Tab Navigation Pill */}
+        <div
+          data-testid="admin-tab-bar"
+          className="flex flex-wrap items-center justify-center gap-1 p-1 rounded-full bg-white/[0.04] ring-1 ring-white/[0.08]"
+        >
+          {SETTINGS_TABS.map((tab) => {
+            const isActive = activeTab === tab.id;
+            return (
+              <button
+                key={tab.id}
+                type="button"
+                onClick={() => setActiveTab(tab.id)}
+                data-testid={tab.testId}
+                className={`px-4 sm:px-5 py-1.5 rounded-full text-xs sm:text-sm font-display font-bold tracking-wide transition-all ${
+                  isActive
+                    ? 'bg-gradient-to-r from-[#22d3ee] to-[#c084fc] text-[#09061a] shadow-[0_0_20px_rgba(34,211,238,0.35)]'
+                    : 'text-white/65 hover:text-white hover:bg-white/[0.06]'
+                }`}
+              >
+                {tab.label}
+              </button>
+            );
+          })}
         </div>
 
-        <div className="flex items-center gap-3 min-w-[80px] justify-end">
+        <div className="flex items-center gap-3 min-w-[88px] justify-end">
           {toast && (
-            <span className="text-xs font-semibold text-emerald-400 animate-fade-in">
-              {toast}
-            </span>
+            <span className="text-xs font-bold text-[#22d3ee] animate-fade-in">{toast}</span>
           )}
 
-          {activeTab === 'stories' && draft && (
+          {activeTab === 'edit' && draft && (
             <button
               type="button"
               onClick={handleSaveStory}
               disabled={saving}
               data-testid="admin-save-story-btn"
-              className="px-5 py-2 rounded-full bg-white hover:bg-white/90 text-[#06070C] text-xs sm:text-sm font-bold transition-all disabled:opacity-50"
+              className="px-5 py-2 rounded-full bg-white hover:bg-white/90 text-[#06070C] text-xs sm:text-sm font-display font-bold transition-all disabled:opacity-50"
             >
               {saving ? '...' : 'שמור'}
             </button>
           )}
 
-          {(activeTab === 'branding' || activeTab === 'display') && (
+          {activeTab !== 'edit' && (
             <button
               type="button"
               onClick={() => persistSettingsPatch({})}
               disabled={savingSettings}
-              data-testid={
-                activeTab === 'display' ? 'admin-save-display-btn' : 'admin-save-branding-btn'
-              }
-              className="px-5 py-2 rounded-full bg-white hover:bg-white/90 text-[#06070C] text-xs sm:text-sm font-bold transition-all disabled:opacity-50"
+              data-testid={`admin-save-${activeTab}-btn`}
+              className="px-5 py-2 rounded-full bg-white hover:bg-white/90 text-[#06070C] text-xs sm:text-sm font-display font-bold transition-all disabled:opacity-50"
             >
               {savingSettings ? '...' : 'שמור'}
             </button>
@@ -459,13 +481,12 @@ export default function AdminEditor({
         </div>
       </header>
 
-      {/* ===================== TAB 0: VIDEO DISPLAY & SCALE (גודל ומיקום וידאו) ===================== */}
-      {activeTab === 'display' ? (
-        <main className="flex-1 max-w-5xl w-full mx-auto px-6 sm:px-10 py-10 space-y-8 animate-fade-in">
-          {/* Live Split-Screen Black-Background Preview */}
+      {/* ===================== TAB: וידאו (VIDEO DISPLAY & SCALE) ===================== */}
+      {activeTab === 'video' ? (
+        <main className="flex-1 max-w-5xl w-full mx-auto px-6 sm:px-10 py-8 space-y-8 animate-fade-in">
           <div className="space-y-2.5">
             <div className="flex items-center justify-between">
-              <span className="text-xs font-semibold text-white/70">
+              <span className="text-xs font-bold text-white/75 tracking-wide">
                 תצוגה מקדימה (מסך מפוצל על רקע שחור #000000)
               </span>
               <button
@@ -483,7 +504,6 @@ export default function AdminEditor({
               dir="ltr"
               className="relative aspect-video w-full rounded-2xl overflow-hidden bg-black ring-1 ring-white/15 flex"
             >
-              {/* Left Half Preview (Fight) */}
               <div className="relative w-1/2 h-full bg-black overflow-hidden">
                 <video
                   src={previewSampleVideo}
@@ -496,7 +516,6 @@ export default function AdminEditor({
                 />
               </div>
               <div className="w-[1px] bg-white/20 shrink-0" />
-              {/* Right Half Preview (Click) */}
               <div className="relative w-1/2 h-full bg-black overflow-hidden">
                 <video
                   src={previewSampleVideo}
@@ -511,11 +530,9 @@ export default function AdminEditor({
             </div>
           </div>
 
-          {/* Video Display Sliders & Fit Mode Toggle */}
           <div className="soft-glass rounded-2xl p-6 sm:p-8 space-y-7">
-            {/* Fit Mode Toggle */}
             <div className="flex flex-wrap items-center justify-between gap-4 pb-5 border-b border-white/[0.07]">
-              <span className="text-sm font-bold text-white">התאמת מסגרת (Fit Mode)</span>
+              <span className="text-sm font-display font-bold text-white">התאמת מסגרת (Fit Mode)</span>
               <div className="flex items-center p-1 rounded-full bg-white/[0.05] text-xs font-bold">
                 <button
                   type="button"
@@ -544,14 +561,13 @@ export default function AdminEditor({
               </div>
             </div>
 
-            {/* Scale Slider (50% - 150%) */}
             <div className="space-y-2.5">
               <div className="flex items-center justify-between text-sm font-semibold">
                 <span className="text-white/85">גודל וידאו (Scale)</span>
                 <span
                   data-testid="display-scale-value"
                   dir="ltr"
-                  className="tabular-nums font-bold text-white"
+                  className="tabular-nums font-hud font-bold text-white"
                 >
                   {Math.round(Number(settingsDraft.videoScale ?? 100))}%
                 </span>
@@ -568,7 +584,6 @@ export default function AdminEditor({
               />
             </div>
 
-            {/* Y & X Offset Sliders (-200px to 200px) */}
             <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
               <div className="space-y-2.5">
                 <div className="flex items-center justify-between text-sm font-semibold">
@@ -576,7 +591,7 @@ export default function AdminEditor({
                   <span
                     data-testid="display-y-value"
                     dir="ltr"
-                    className="tabular-nums font-bold text-white"
+                    className="tabular-nums font-hud font-bold text-white"
                   >
                     {Math.round(Number(settingsDraft.videoOffsetY ?? 0))}px
                   </span>
@@ -599,7 +614,7 @@ export default function AdminEditor({
                   <span
                     data-testid="display-x-value"
                     dir="ltr"
-                    className="tabular-nums font-bold text-white"
+                    className="tabular-nums font-hud font-bold text-white"
                   >
                     {Math.round(Number(settingsDraft.videoOffsetX ?? 0))}px
                   </span>
@@ -612,15 +627,16 @@ export default function AdminEditor({
                   data-testid="display-slider-x"
                   value={Math.round(Number(settingsDraft.videoOffsetX ?? 0))}
                   onChange={(e) => updateDisplayField({ videoOffsetX: Number(e.target.value) })}
-                  className="w-full accent-[#F43F5E] cursor-pointer"
+                  className="w-full accent-[#c084fc] cursor-pointer"
                 />
               </div>
             </div>
           </div>
         </main>
-      ) : activeTab === 'branding' ? (
-        <main className="flex-1 max-w-5xl w-full mx-auto px-6 sm:px-10 py-10 space-y-10 animate-fade-in">
-          <div className="relative aspect-[21/9] w-full rounded-2xl overflow-hidden bg-black/50 ring-1 ring-white/10 flex items-center justify-center">
+      ) : activeTab === 'graphics' ? (
+        /* ===================== TAB: גרפיקה (PURE GRAPHICS & BRANDING) ===================== */
+        <main className="flex-1 max-w-5xl w-full mx-auto px-6 sm:px-10 py-8 space-y-10 animate-fade-in">
+          <div className="relative aspect-[21/9] w-full rounded-2xl overflow-hidden bg-black/50 ring-1 ring-white/15 flex items-center justify-center">
             {settingsDraft.customBackgroundUrl ? (
               <>
                 {isVideoAsset(settingsDraft.customBackgroundUrl) ? (
@@ -643,7 +659,7 @@ export default function AdminEditor({
                 <div className="absolute inset-0 bg-gradient-to-b from-black/70 via-black/50 to-black/80" />
               </>
             ) : (
-              <div className="absolute inset-0 studio-canvas-bg" />
+              <div className="absolute inset-0 arena-bg-image" />
             )}
 
             <div className="relative z-10 scale-[0.55] sm:scale-[0.7] pointer-events-none">
@@ -666,7 +682,8 @@ export default function AdminEditor({
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
             <CleanMediaSlot
-              label="לוגו מונפש / מותאם (MP4, WebM Alpha, GIF, PNG)"
+              label="לוגו מונפש / מותאם"
+              hint="MP4, WebM Alpha, GIF, PNG, WebP"
               accept="video/mp4,video/webm,image/gif,image/png,image/webp,image/svg+xml"
               previewChecker={true}
               objectFit="contain"
@@ -676,7 +693,8 @@ export default function AdminEditor({
             />
 
             <CleanMediaSlot
-              label="רקע למסך הבית והלובי (תמונה או וידאו)"
+              label="רקע ראשי כללי למערכת"
+              hint="תמונה או וידאו לופ למסך הבית והסיפורים"
               accept="image/*,video/mp4,video/webm"
               objectFit="cover"
               testId="branding-bg-input"
@@ -684,26 +702,205 @@ export default function AdminEditor({
               onChange={(url) => persistSettingsPatch({ customBackgroundUrl: url })}
             />
           </div>
+        </main>
+      ) : activeTab === 'telephony' ? (
+        /* ===================== TAB: טלפוניה (DEDICATED PHONE & YEMOT SETTINGS) ===================== */
+        <main className="flex-1 max-w-4xl w-full mx-auto px-6 sm:px-10 py-8 space-y-7 animate-fade-in">
+          <div className="soft-glass rounded-2xl p-6 sm:p-8 space-y-6">
+            <div className="flex items-center gap-3 pb-4 border-b border-white/[0.08]">
+              <div className="w-10 h-10 rounded-xl bg-[#22d3ee]/15 ring-1 ring-[#22d3ee]/35 flex items-center justify-center text-[#22d3ee]">
+                <Phone className="w-5 h-5" />
+              </div>
+              <div>
+                <h2 className="text-lg font-display font-bold text-white">הגדרות קו טלפון ומסך לובי</h2>
+                <p className="text-xs text-white/55">
+                  כל הפרמטרים הטלפוניים המוצגים לקהל ומחוברים למערכת ימות המשיח
+                </p>
+              </div>
+            </div>
 
-          <div className="grid grid-cols-1 lg:grid-cols-[280px_1fr] gap-8 pt-2 items-start">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+              <div className="space-y-2">
+                <label className="block text-xs font-bold text-white/80">
+                  מספר טלפון לתצוגה בלובי
+                </label>
+                <input
+                  dir="ltr"
+                  type="text"
+                  data-testid="telephony-phone-input"
+                  value={settingsDraft.phoneNumber || ''}
+                  onChange={(e) =>
+                    setSettingsDraft({ ...settingsDraft, phoneNumber: e.target.value })
+                  }
+                  placeholder="077-800-5590"
+                  className="w-full px-4 py-3.5 rounded-xl bg-white/[0.05] ring-1 ring-white/12 focus:ring-[#22d3ee]/60 outline-none text-xl font-hud font-bold text-white text-center tracking-widest transition-all"
+                />
+              </div>
+
+              <div className="space-y-2">
+                <label className="block text-xs font-bold text-white/80">
+                  כתובת API לחיבור ימות המשיח (ext.ini)
+                </label>
+                <div className="flex items-center gap-2">
+                  <input
+                    dir="ltr"
+                    type="text"
+                    readOnly
+                    value={yemotEndpointUrl}
+                    className="flex-1 px-3.5 py-3.5 rounded-xl bg-black/35 ring-1 ring-white/10 text-xs font-mono text-[#67e8f9] outline-none"
+                  />
+                  <button
+                    type="button"
+                    onClick={handleCopyYemotUrl}
+                    title="העתק כתובת"
+                    className="p-3.5 rounded-xl bg-white/[0.06] hover:bg-white/15 text-white/80 hover:text-white transition-all"
+                  >
+                    <Copy className="w-4 h-4" />
+                  </button>
+                </div>
+              </div>
+            </div>
+
             <div className="space-y-2">
-              <label className="block text-xs font-semibold text-white/70">מספר טלפון ללובי</label>
-              <input
-                dir="ltr"
-                type="text"
-                value={settingsDraft.phoneNumber || ''}
-                onChange={(e) => setSettingsDraft({ ...settingsDraft, phoneNumber: e.target.value })}
-                className="w-full px-4 py-3 rounded-xl bg-white/[0.04] ring-1 ring-white/10 focus:ring-white/35 outline-none text-lg font-bold text-white text-center tracking-wider transition-all"
+              <label className="block text-xs font-bold text-white/80">
+                הנחיית קהל / טקסט הסבר טלפוני (IVR)
+              </label>
+              <textarea
+                rows={3}
+                data-testid="telephony-prompt-input"
+                value={settingsDraft.ivrPrompt || ''}
+                onChange={(e) => setSettingsDraft({ ...settingsDraft, ivrPrompt: e.target.value })}
+                placeholder="חייגו עכשיו מהנייד שלכם כדי להיכנס לקבוצה, והקישו 1 או 2 בזמן ההצבעה!"
+                className="w-full px-4 py-3 rounded-xl bg-white/[0.04] ring-1 ring-white/12 focus:ring-[#c084fc]/60 outline-none text-sm text-white placeholder:text-white/30 transition-all resize-none"
               />
             </div>
 
-            {/* Smart Audio Focus Volume Sliders */}
-            <div className="soft-glass rounded-2xl p-5 sm:p-6 space-y-5">
+            <div
+              dir="ltr"
+              className="rounded-xl bg-black/40 ring-1 ring-white/[0.08] p-4 text-xs font-mono text-white/70 space-y-1"
+            >
+              <div className="text-[11px] text-[#c084fc] font-bold uppercase tracking-wider mb-1.5">
+                Yemot HaMashiach ext.ini snippet
+              </div>
+              <div>type=api</div>
+              <div>api_link={yemotEndpointUrl}</div>
+              <div>api_add_0=ApiPhone</div>
+            </div>
+          </div>
+        </main>
+      ) : activeTab === 'advanced' ? (
+        /* ===================== TAB: מתקדם (AUDIO VOLUMES + TEAM INTRO DURATION + DEFAULTS) ===================== */
+        <main className="flex-1 max-w-4xl w-full mx-auto px-6 sm:px-10 py-8 space-y-7 animate-fade-in">
+          {/* Gameplay Team-Side Intro Duration */}
+          <div className="soft-glass rounded-2xl p-6 sm:p-8 space-y-6">
+            <div className="flex items-center gap-3 pb-4 border-b border-white/[0.08]">
+              <div className="w-10 h-10 rounded-xl bg-[#c084fc]/15 ring-1 ring-[#c084fc]/35 flex items-center justify-center text-[#c084fc]">
+                <Sliders className="w-5 h-5" />
+              </div>
+              <div>
+                <h2 className="text-lg font-display font-bold text-white">הגדרות משחק ותצוגת פתיחה</h2>
+                <p className="text-xs text-white/55">
+                  שליטה במשך כתוביות הפתיחה לצדדי הקבוצות (&quot;קליק&quot; / &quot;פייט&quot;) ובברירת המחדל להצבעה
+                </p>
+              </div>
+            </div>
+
+            <div className="space-y-3">
+              <div className="flex items-center justify-between text-sm font-semibold">
+                <span className="text-white/90">
+                  משך הצגת כיתוב הפתיחה &quot;קליק&quot; / &quot;פייט&quot; בתחילת המשחק (בשניות)
+                </span>
+                <span
+                  dir="ltr"
+                  data-testid="advanced-intro-duration-value"
+                  className="tabular-nums font-hud font-bold text-[#22d3ee]"
+                >
+                  {Number(settingsDraft.teamIntroDuration ?? 4)}s
+                </span>
+              </div>
+              <input
+                type="range"
+                min={0}
+                max={15}
+                step={0.5}
+                data-testid="advanced-slider-intro-duration"
+                value={Number(settingsDraft.teamIntroDuration ?? 4)}
+                onChange={(e) =>
+                  setSettingsDraft({
+                    ...settingsDraft,
+                    teamIntroDuration: Number(e.target.value),
+                  })
+                }
+                className="w-full accent-[#22d3ee] cursor-pointer"
+              />
+              <p className="text-[11px] text-white/45">
+                הגדרה ל-0 שניות תבטל את כיתוב הפתיחה בצדי המסך.
+              </p>
+            </div>
+
+            <div className="pt-4 border-t border-white/[0.07] flex flex-wrap items-center justify-between gap-4">
+              <div>
+                <span className="text-sm font-semibold text-white/90 block">
+                  משך טיימר הצבעה ברירת מחדל לסצנות חדשות (בשניות)
+                </span>
+                <span className="text-[11px] text-white/45">
+                  ניתן לשנות בנפרד בכל סצנה בתוך עורך הסיפור
+                </span>
+              </div>
+              <input
+                dir="ltr"
+                type="number"
+                min={3}
+                max={90}
+                data-testid="advanced-default-vote-duration"
+                value={Number(settingsDraft.defaultVoteDuration ?? 15)}
+                onChange={(e) =>
+                  setSettingsDraft({
+                    ...settingsDraft,
+                    defaultVoteDuration: Math.max(1, Number(e.target.value) || 15),
+                  })
+                }
+                className="w-24 px-3 py-2 rounded-xl bg-white/[0.06] ring-1 ring-white/15 text-center font-hud font-bold text-white outline-none focus:ring-[#22d3ee]/60"
+              />
+            </div>
+          </div>
+
+          {/* Smart Audio Focus Volume Sliders (Moved here from גרפיקה) */}
+          <div className="soft-glass rounded-2xl p-6 sm:p-8 space-y-6">
+            <h3 className="text-base font-display font-bold text-white pb-3 border-b border-white/[0.08]">
+              עוצמות שמע ומיקסר חכם (Smart Audio Focus)
+            </h3>
+
+            <div className="space-y-2">
+              <div className="flex items-center justify-between text-xs sm:text-sm font-semibold">
+                <span className="text-white/85">ווליום רקע לקבוצה שבפיגור (Ducking)</span>
+                <span dir="ltr" className="tabular-nums font-hud font-bold text-white">
+                  {Math.round((settingsDraft.duckingVolume ?? 0.35) * 100)}%
+                </span>
+              </div>
+              <input
+                type="range"
+                min={0}
+                max={100}
+                step={1}
+                data-testid="admin-slider-ducking"
+                value={Math.round((settingsDraft.duckingVolume ?? 0.35) * 100)}
+                onChange={(e) =>
+                  setSettingsDraft({
+                    ...settingsDraft,
+                    duckingVolume: Number(e.target.value) / 100,
+                  })
+                }
+                className="w-full accent-white cursor-pointer"
+              />
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
               <div className="space-y-2">
-                <div className="flex items-center justify-between text-xs font-semibold">
-                  <span className="text-white/80">ווליום רקע לקבוצה שבפיגור (Ducking)</span>
-                  <span className="tabular-nums font-bold text-white">
-                    {Math.round((settingsDraft.duckingVolume ?? 0.35) * 100)}%
+                <div className="flex items-center justify-between text-xs sm:text-sm font-semibold">
+                  <span className="text-[#22D3EE]">עוצמת שמע קליק (שמאל)</span>
+                  <span dir="ltr" className="tabular-nums font-hud font-bold text-white">
+                    {Math.round((settingsDraft.clickVolume ?? 1.0) * 100)}%
                   </span>
                 </div>
                 <input
@@ -711,109 +908,189 @@ export default function AdminEditor({
                   min={0}
                   max={100}
                   step={1}
-                  data-testid="admin-slider-ducking"
-                  value={Math.round((settingsDraft.duckingVolume ?? 0.35) * 100)}
+                  data-testid="admin-slider-click-vol"
+                  value={Math.round((settingsDraft.clickVolume ?? 1.0) * 100)}
                   onChange={(e) =>
                     setSettingsDraft({
                       ...settingsDraft,
-                      duckingVolume: Number(e.target.value) / 100,
+                      clickVolume: Number(e.target.value) / 100,
                     })
                   }
-                  className="w-full accent-white cursor-pointer"
+                  className="w-full accent-[#22D3EE] cursor-pointer"
                 />
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
-                <div className="space-y-2">
-                  <div className="flex items-center justify-between text-xs font-semibold">
-                    <span className="text-[#22D3EE]">עוצמת שמע קליק (שמאל)</span>
-                    <span className="tabular-nums font-bold text-white">
-                      {Math.round((settingsDraft.clickVolume ?? 1.0) * 100)}%
-                    </span>
-                  </div>
-                  <input
-                    type="range"
-                    min={0}
-                    max={100}
-                    step={1}
-                    data-testid="admin-slider-click-vol"
-                    value={Math.round((settingsDraft.clickVolume ?? 1.0) * 100)}
-                    onChange={(e) =>
-                      setSettingsDraft({
-                        ...settingsDraft,
-                        clickVolume: Number(e.target.value) / 100,
-                      })
-                    }
-                    className="w-full accent-[#22D3EE] cursor-pointer"
-                  />
+              <div className="space-y-2">
+                <div className="flex items-center justify-between text-xs sm:text-sm font-semibold">
+                  <span className="text-[#c084fc]">עוצמת שמע פייט (ימין)</span>
+                  <span dir="ltr" className="tabular-nums font-hud font-bold text-white">
+                    {Math.round((settingsDraft.fightVolume ?? 1.0) * 100)}%
+                  </span>
                 </div>
-
-                <div className="space-y-2">
-                  <div className="flex items-center justify-between text-xs font-semibold">
-                    <span className="text-[#c084fc]">עוצמת שמע פייט (ימין)</span>
-                    <span className="tabular-nums font-bold text-white">
-                      {Math.round((settingsDraft.fightVolume ?? 1.0) * 100)}%
-                    </span>
-                  </div>
-                  <input
-                    type="range"
-                    min={0}
-                    max={100}
-                    step={1}
-                    data-testid="admin-slider-fight-vol"
-                    value={Math.round((settingsDraft.fightVolume ?? 1.0) * 100)}
-                    onChange={(e) =>
-                      setSettingsDraft({
-                        ...settingsDraft,
-                        fightVolume: Number(e.target.value) / 100,
-                      })
-                    }
-                    className="w-full accent-[#c084fc] cursor-pointer"
-                  />
-                </div>
+                <input
+                  type="range"
+                  min={0}
+                  max={100}
+                  step={1}
+                  data-testid="admin-slider-fight-vol"
+                  value={Math.round((settingsDraft.fightVolume ?? 1.0) * 100)}
+                  onChange={(e) =>
+                    setSettingsDraft({
+                      ...settingsDraft,
+                      fightVolume: Number(e.target.value) / 100,
+                    })
+                  }
+                  className="w-full accent-[#c084fc] cursor-pointer"
+                />
               </div>
             </div>
           </div>
         </main>
       ) : !draft ? (
-        /* ===================== TAB 2A: STORY LIST ===================== */
-        <main className="flex-1 max-w-4xl w-full mx-auto px-6 sm:px-10 py-12 animate-fade-in">
-          <div className="flex items-center justify-between mb-8">
-            <h2 className="text-2xl font-display font-bold text-white">סיפורים</h2>
+        /* ===================== TAB: עריכה — STORY EDITOR SQUARE CARDS GRID ===================== */
+        <main className="flex-1 max-w-6xl w-full mx-auto px-6 sm:px-10 py-8 animate-fade-in">
+          <div className="flex flex-wrap items-center justify-between gap-4 mb-8">
+            <div className="flex items-center gap-3">
+              <div className="w-9 h-9 rounded-xl bg-[#22d3ee]/15 ring-1 ring-[#22d3ee]/35 flex items-center justify-center text-[#22d3ee]">
+                <Layers className="w-4 h-4" />
+              </div>
+              <div>
+                <h2 className="text-xl sm:text-2xl font-display font-bold text-white tracking-wide">
+                  סטודיו עריכת סיפורים
+                </h2>
+                <p className="text-xs text-white/50">
+                  בחרו כרטיסיית סיפור לעריכת תמונות, סרטונים, סצנות ומסלולי הצבעה
+                </p>
+              </div>
+            </div>
+
             <button
               type="button"
               onClick={handleCreateNewStory}
-              aria-label="סיפור חדש"
               data-testid="admin-new-story-btn"
-              className="w-10 h-10 rounded-full bg-white text-[#06070C] hover:scale-105 flex items-center justify-center transition-transform"
+              className="flex items-center gap-2 px-4 py-2 rounded-xl bg-gradient-to-r from-[#22d3ee] to-[#c084fc] text-[#09061a] font-display font-bold text-xs sm:text-sm hover:scale-[1.03] transition-transform shadow-[0_0_24px_rgba(34,211,238,0.28)]"
             >
-              <Plus className="w-5 h-5" strokeWidth={2.2} />
+              <Plus className="w-4 h-4" strokeWidth={2.6} />
+              <span>סיפור חדש</span>
             </button>
           </div>
 
-          <div className="divide-y divide-white/[0.07]">
-            {stories.map((story) => (
-              <button
-                key={story.id}
-                type="button"
-                onClick={() => openStoryForEdit(story)}
-                data-testid={`admin-story-item-${story.id}`}
-                className="group w-full py-5 px-3 flex items-center justify-between text-right hover:bg-white/[0.03] rounded-xl transition-colors"
-              >
-                <span className="text-xl font-bold text-white/85 group-hover:text-white transition-colors">
-                  {story.title}
-                </span>
-                <ChevronLeft className="w-5 h-5 text-white/30 group-hover:text-white group-hover:-translate-x-1 transition-all" />
-              </button>
-            ))}
+          {/* Square Editor Cards Grid (visually distinct from player Stories selection screen) */}
+          <div
+            data-testid="admin-story-grid"
+            className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6"
+          >
+            {stories.map((story) => {
+              const thumbImage = story.coverImageUrl || '';
+              const thumbVideo =
+                story.prologueVideoUrl ||
+                story.scenes?.[0]?.mainVideo ||
+                story.scenes?.[0]?.actionVideoUrl ||
+                '';
+              const sceneCount = (story.scenes || []).length;
+
+              return (
+                <button
+                  key={story.id}
+                  type="button"
+                  onClick={() => openStoryForEdit(story)}
+                  data-testid={`admin-story-item-${story.id}`}
+                  className="group relative aspect-square rounded-2xl soft-glass p-4 flex flex-col justify-between text-right overflow-hidden ring-1 ring-white/12 hover:ring-[#22d3ee]/60 hover:-translate-y-1 transition-all duration-300 shadow-[0_16px_42px_rgba(6,4,22,0.55)]"
+                >
+                  {/* Technical Editor Corner Brackets */}
+                  <span className="pointer-events-none absolute top-2 right-2 w-3 h-3 border-t-2 border-r-2 border-[#22d3ee]/50 group-hover:border-[#22d3ee] transition-colors" />
+                  <span className="pointer-events-none absolute bottom-2 left-2 w-3 h-3 border-b-2 border-l-2 border-[#c084fc]/50 group-hover:border-[#c084fc] transition-colors" />
+
+                  {/* Top Editor Badge Bar */}
+                  <div className="flex items-center justify-between gap-2 w-full">
+                    <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-[#22d3ee]/12 ring-1 ring-[#22d3ee]/30 text-[11px] font-display font-bold text-[#67e8f9]">
+                      <Pencil className="w-3 h-3" />
+                      <span>עורך</span>
+                    </span>
+                    <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white/[0.06] text-[11px] font-hud text-white/70">
+                      <Film className="w-3 h-3 text-[#c084fc]" />
+                      <span>{sceneCount} סצנות</span>
+                    </span>
+                  </div>
+
+                  {/* Center Media Preview Window */}
+                  <div className="relative w-full aspect-video rounded-xl overflow-hidden bg-black/50 ring-1 ring-white/10 my-3">
+                    {thumbImage ? (
+                      <img
+                        src={thumbImage}
+                        alt={story.title}
+                        className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
+                      />
+                    ) : thumbVideo ? (
+                      <video
+                        src={thumbVideo}
+                        muted
+                        playsInline
+                        preload="metadata"
+                        className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
+                      />
+                    ) : (
+                      <div className="w-full h-full studio-canvas-bg flex items-center justify-center text-white/25">
+                        <Film className="w-8 h-8" />
+                      </div>
+                    )}
+                    <div className="absolute inset-0 bg-gradient-to-t from-black/75 via-transparent to-transparent" />
+                    <div className="absolute bottom-2 right-2 flex items-center gap-1.5">
+                      <span
+                        className={`px-2 py-0.5 rounded-md text-[10px] font-bold ${
+                          story.coverImageUrl
+                            ? 'bg-emerald-500/25 text-emerald-200 ring-1 ring-emerald-400/40'
+                            : 'bg-black/60 text-white/45'
+                        }`}
+                      >
+                        שער {story.coverImageUrl ? '✓' : '—'}
+                      </span>
+                      <span
+                        className={`px-2 py-0.5 rounded-md text-[10px] font-bold ${
+                          story.lobbyImageUrl
+                            ? 'bg-emerald-500/25 text-emerald-200 ring-1 ring-emerald-400/40'
+                            : 'bg-black/60 text-white/45'
+                        }`}
+                      >
+                        לובי {story.lobbyImageUrl ? '✓' : '—'}
+                      </span>
+                    </div>
+                  </div>
+
+                  {/* Bottom Title + Action Hint */}
+                  <div className="w-full flex items-center justify-between gap-2 pt-1 border-t border-white/[0.08]">
+                    <span className="text-base sm:text-lg font-display font-bold text-white/95 group-hover:text-white truncate">
+                      {story.title}
+                    </span>
+                    <span className="shrink-0 w-7 h-7 rounded-lg bg-white/[0.06] group-hover:bg-[#22d3ee] text-white/60 group-hover:text-[#09061a] flex items-center justify-center transition-all">
+                      <ChevronLeft className="w-4 h-4" />
+                    </span>
+                  </div>
+                </button>
+              );
+            })}
+
+            {/* Add New Story Square Card */}
+            <button
+              type="button"
+              onClick={handleCreateNewStory}
+              className="group aspect-square rounded-2xl border-2 border-dashed border-white/15 hover:border-[#22d3ee]/60 bg-white/[0.02] hover:bg-white/[0.05] p-6 flex flex-col items-center justify-center gap-3 transition-all"
+            >
+              <div className="w-14 h-14 rounded-2xl bg-white/[0.06] group-hover:bg-[#22d3ee]/20 ring-1 ring-white/15 group-hover:ring-[#22d3ee]/50 flex items-center justify-center text-white/70 group-hover:text-[#22d3ee] transition-all">
+                <Plus className="w-7 h-7" />
+              </div>
+              <span className="text-base font-display font-bold text-white/75 group-hover:text-white">
+                יצירת סיפור חדש
+              </span>
+            </button>
           </div>
         </main>
       ) : (
-        /* ===================== TAB 2B: STORY WORKSPACE + HORIZONTAL TIMELINE ===================== */
-        <main className="flex-1 max-w-6xl w-full mx-auto px-6 sm:px-10 py-8 flex flex-col justify-between gap-8 animate-fade-in">
+        /* ===================== TAB: עריכה — STORY WORKSPACE + TIMELINE ===================== */
+        <main className="flex-1 max-w-6xl w-full mx-auto px-6 sm:px-10 py-6 flex flex-col justify-between gap-7 animate-fade-in">
           {/* Top Story Title Row */}
-          <div className="flex items-center justify-between gap-4">
-            <div className="flex items-center gap-3 flex-1">
+          <div className="flex flex-wrap items-center justify-between gap-4">
+            <div className="flex items-center gap-3 flex-1 min-w-[220px]">
               <button
                 type="button"
                 onClick={() => {
@@ -835,20 +1112,69 @@ export default function AdminEditor({
               />
             </div>
 
-            {!isNew && stories.length > 1 && (
+            <div className="flex items-center gap-2">
               <button
                 type="button"
-                onClick={handleDeleteStory}
-                aria-label="מחק סיפור"
-                className="p-2.5 rounded-full text-white/40 hover:text-rose-400 hover:bg-rose-500/10 transition-all"
+                onClick={() => setActiveNode('images')}
+                data-testid="story-images-shortcut-btn"
+                className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-display font-bold transition-all ${
+                  activeNode === 'images'
+                    ? 'bg-[#22d3ee] text-[#09061a]'
+                    : 'bg-white/[0.06] text-white/80 hover:bg-white/15'
+                }`}
               >
-                <Trash2 className="w-4 h-4" />
+                <ImageIcon className="w-3.5 h-3.5" />
+                <span>תמונות הסיפור</span>
               </button>
-            )}
+
+              {!isNew && stories.length > 1 && (
+                <button
+                  type="button"
+                  onClick={handleDeleteStory}
+                  aria-label="מחק סיפור"
+                  className="p-2.5 rounded-full text-white/40 hover:text-rose-400 hover:bg-rose-500/10 transition-all"
+                >
+                  <Trash2 className="w-4 h-4" />
+                </button>
+              )}
+            </div>
           </div>
 
           {/* Focused Node Editor Panel */}
           <section className="flex-1 soft-glass rounded-2xl p-6 sm:p-8">
+            {activeNode === 'images' && (
+              <div className="space-y-6">
+                <div className="pb-4 border-b border-white/[0.08]">
+                  <h3 className="text-lg font-display font-bold text-white">תמונות הסיפור</h3>
+                  <p className="text-xs text-white/55 mt-1">
+                    העלאת תמונת שער למסך בחירת הסיפורים ותמונת רקע ייעודית למסך ההתחברות הטלפוני (לובי)
+                  </p>
+                </div>
+
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
+                  <CleanMediaSlot
+                    label="תמונת שער (Cover Image)"
+                    hint="מוצגת בכרטיסיית הסיפור במסך בחירת הסיפורים"
+                    accept="image/*"
+                    objectFit="cover"
+                    testId="story-cover-image-input"
+                    value={draft.coverImageUrl || ''}
+                    onChange={(url) => setDraft({ ...draft, coverImageUrl: url })}
+                  />
+
+                  <CleanMediaSlot
+                    label="תמונת מסך טלפון / לובי (Lobby Image)"
+                    hint="מוצגת כרקע במסך הצגת המספר וההתחברות הטלפונית"
+                    accept="image/*"
+                    objectFit="cover"
+                    testId="story-lobby-image-input"
+                    value={draft.lobbyImageUrl || ''}
+                    onChange={(url) => setDraft({ ...draft, lobbyImageUrl: url })}
+                  />
+                </div>
+              </div>
+            )}
+
             {activeNode === 'prologue' && (
               <div className="max-w-lg mx-auto space-y-4">
                 <h3 className="text-lg font-display font-bold text-white">פרולוג</h3>
@@ -874,7 +1200,8 @@ export default function AdminEditor({
 
                 <div className="pt-5 border-t border-white/[0.08] space-y-4">
                   <CleanMediaSlot
-                    label="סרטון ניצחון סופי (אופציונלי - מתנגן בלופ עם קונפטי ושם הקבוצה המנצחת)"
+                    label="סרטון ניצחון סופי (אופציונלי)"
+                    hint="מתנגן עם קונפטי ושם הקבוצה המנצחת ודועך בעדינות 5 שניות לפני סיומו"
                     value={draft.finalVictoryVideo || ''}
                     testId="story-final-victory-video-input"
                     onChange={(url) => setDraft({ ...draft, finalVictoryVideo: url })}
@@ -885,7 +1212,6 @@ export default function AdminEditor({
 
             {selectedScene && (
               <div className="space-y-7">
-                {/* Scene Header: Title | Mode Toggle | Timer Duration | Reorder & Delete */}
                 <div className="flex flex-wrap items-center justify-between gap-4 pb-5 border-b border-white/[0.07]">
                   <input
                     type="text"
@@ -897,7 +1223,6 @@ export default function AdminEditor({
                   />
 
                   <div className="flex flex-wrap items-center gap-3">
-                    {/* Mode A vs. Mode B Toggle */}
                     <div className="flex items-center p-1 rounded-full bg-white/[0.05] text-xs font-bold">
                       <button
                         type="button"
@@ -935,7 +1260,6 @@ export default function AdminEditor({
                       </button>
                     </div>
 
-                    {/* Timer Duration (seconds before end of mainVideo) */}
                     <div className="flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/[0.05] text-xs">
                       <span className="text-white/55">טיימר (שנ׳)</span>
                       <input
@@ -950,11 +1274,10 @@ export default function AdminEditor({
                             timerDuration: Math.max(1, Number(e.target.value) || 1),
                           })
                         }
-                        className="w-12 bg-transparent text-center font-bold text-white outline-none"
+                        className="w-12 bg-transparent text-center font-hud font-bold text-white outline-none"
                       />
                     </div>
 
-                    {/* Reorder & Delete Icons */}
                     <div className="flex items-center gap-1">
                       <button
                         type="button"
@@ -986,7 +1309,6 @@ export default function AdminEditor({
                   </div>
                 </div>
 
-                {/* Single Main Video Upload (No Idle Loop!) */}
                 <div className="max-w-xl">
                   <CleanMediaSlot
                     label="סרטון ראשי (הטיימר וההצבעה מופיעים אוטומטית לפני סיום הסרטון)"
@@ -998,7 +1320,6 @@ export default function AdminEditor({
                   />
                 </div>
 
-                {/* MODE A: Direct vs. Failure Penalty */}
                 {sceneMode === 'direct_failure' ? (
                   <div className="space-y-6 pt-2">
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
@@ -1016,7 +1337,7 @@ export default function AdminEditor({
                           >
                             <div className="flex items-center justify-between gap-2">
                               <div className="flex items-center gap-2.5 flex-1">
-                                <span className="w-7 h-7 rounded-full bg-white text-[#06070C] font-display font-black text-xs flex items-center justify-center shrink-0">
+                                <span className="w-7 h-7 rounded-lg bg-white text-[#06070C] font-hud font-black text-xs flex items-center justify-center shrink-0">
                                   {num}
                                 </span>
                                 <input
@@ -1057,7 +1378,6 @@ export default function AdminEditor({
                       })}
                     </div>
 
-                    {/* Single Failure Video Upload Only */}
                     <div className="max-w-xl">
                       <CleanMediaSlot
                         label={`סרטון כישלון (מתנגן אם אפשרות ${wrongChoice} מנצחת, ואז ממשיך לסצנה הבאה)`}
@@ -1070,7 +1390,6 @@ export default function AdminEditor({
                     </div>
                   </div>
                 ) : (
-                  /* MODE B: Short vs. Long Path (Two Intermediate Outcome Videos with Auto Duration Detection) */
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-6 pt-2">
                     {[1, 2].map((num) => {
                       const labelKey = num === 1 ? 'choice1Label' : 'choice2Label';
@@ -1114,7 +1433,7 @@ export default function AdminEditor({
                         <div key={num} className="rounded-xl bg-white/[0.03] p-5 space-y-4">
                           <div className="flex items-center justify-between gap-2">
                             <div className="flex items-center gap-2.5 flex-1 min-w-0">
-                              <span className="w-7 h-7 rounded-full bg-white text-[#06070C] font-display font-black text-xs flex items-center justify-center shrink-0">
+                              <span className="w-7 h-7 rounded-lg bg-white text-[#06070C] font-hud font-black text-xs flex items-center justify-center shrink-0">
                                 {num}
                               </span>
                               <input
@@ -1176,6 +1495,14 @@ export default function AdminEditor({
           <section data-testid="horizontal-timeline" className="pt-2">
             <div className="flex items-center gap-4 overflow-x-auto pb-4 pt-2 px-1">
               <TimelineNode
+                label="תמונות (שער ולובי)"
+                imageUrl={draft.coverImageUrl || draft.lobbyImageUrl}
+                active={activeNode === 'images'}
+                onClick={() => setActiveNode('images')}
+                testId="timeline-node-images"
+              />
+
+              <TimelineNode
                 label="פרולוג"
                 videoUrl={draft.prologueVideoUrl}
                 active={activeNode === 'prologue'}
@@ -1230,9 +1557,9 @@ export default function AdminEditor({
       <footer
         dir="ltr"
         data-testid="version-footer"
-        className="pointer-events-none fixed bottom-3.5 left-5 z-20 select-none text-[11px] font-medium tracking-wide text-white/30 whitespace-pre"
+        className="pointer-events-none fixed bottom-3.5 left-5 z-20 select-none text-[11px] font-hud font-medium tracking-wider text-white/30 whitespace-pre"
       >
-        ClickFight 1.1  Beekrav©
+        ClickFight 2.0  Beekrav©
       </footer>
     </div>
   );

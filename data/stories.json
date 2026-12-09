@@ -1,12 +1,12 @@
 [
   {
     "id": "demo-heist-01",
-    "title": "שוד הכספת: מבצע חצות",
+    "title": "הפריצה",
     "defaultVoteDuration": 15,
     "prologueVideoUrl": "/uploads/1796676615446-260212-____________.mp4",
     "winnerVideoUrl": "/uploads/1796676968463-955709-__________.mp4",
     "createdAt": "2026-12-03T16:08:39.869Z",
-    "updatedAt": "2026-12-07T20:59:20.442Z",
+    "updatedAt": "2026-12-09T01:21:10.951Z",
     "scenes": [
       {
         "id": "scene-1",

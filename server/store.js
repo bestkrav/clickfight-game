@@ -59,6 +59,8 @@ export function mapStoryMediaUrls(story, mapper) {
   if (!story) return story;
   return {
     ...story,
+    coverImageUrl: story.coverImageUrl ? mapper(story.coverImageUrl) : '',
+    lobbyImageUrl: story.lobbyImageUrl ? mapper(story.lobbyImageUrl) : '',
     prologueVideoUrl: mapper(story.prologueVideoUrl),
     winnerVideoUrl: mapper(story.winnerVideoUrl),
     finalVictoryVideo: mapper(story.finalVictoryVideo),
@@ -91,6 +93,7 @@ export const DEFAULT_SETTINGS = {
   phoneNumber: '077-800-5590',
   ivrPrompt: 'חייגו עכשיו מהנייד שלכם כדי להיכנס לקבוצה, והקישו 1 או 2 בזמן ההצבעה!',
   defaultVoteDuration: 15,
+  teamIntroDuration: 4,
   duckingVolume: 0.35,
   clickVolume: 1.0,
   fightVolume: 1.0,
@@ -171,6 +174,8 @@ export function normalizeStory(story) {
   return {
     ...story,
     defaultVoteDuration: defaultTimer,
+    coverImageUrl: story.coverImageUrl || '',
+    lobbyImageUrl: story.lobbyImageUrl || '',
     finalVictoryVideo: story.finalVictoryVideo || '',
     scenes: Array.isArray(story.scenes)
       ? story.scenes.map((sc, idx) => normalizeScene(sc, idx, defaultTimer))
@@ -272,6 +277,8 @@ export function createStory(payload) {
     id: payload.id || `story-${crypto.randomBytes(4).toString('hex')}`,
     title: payload.title || 'סיפור חדש',
     defaultVoteDuration: defaultTimer,
+    coverImageUrl: payload.coverImageUrl || '',
+    lobbyImageUrl: payload.lobbyImageUrl || '',
     prologueVideoUrl: payload.prologueVideoUrl || '',
     winnerVideoUrl: payload.winnerVideoUrl || '',
     finalVictoryVideo: payload.finalVictoryVideo || '',

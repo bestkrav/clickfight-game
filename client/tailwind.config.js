@@ -4,9 +4,11 @@ export default {
   theme: {
     extend: {
       fontFamily: {
-        hebrew: ['Heebo', 'Rubik', 'Segoe UI', 'Arial', 'sans-serif'],
-        display: ['Rubik', 'Heebo', 'sans-serif'],
-        mono: ['JetBrains Mono', 'Consolas', 'monospace'],
+        hebrew: ['"Chakra Petch"', '"Secular One"', 'Rubik', 'sans-serif'],
+        display: ['Tektur', '"Secular One"', 'Rubik', 'sans-serif'],
+        lobby: ['Orbitron', 'Karantina', 'Tektur', 'sans-serif'],
+        hud: ['Orbitron', 'Tektur', '"Secular One"', 'sans-serif'],
+        mono: ['"Chakra Petch"', 'Orbitron', 'Consolas', 'monospace'],
       },
       colors: {
         stage: {
@@ -19,8 +21,8 @@ export default {
           'gold-dark': '#9A7818',
           click: '#22D3EE',
           'click-deep': '#0891B2',
-          fight: '#F43F5E',
-          'fight-deep': '#BE123C',
+          fight: '#c084fc',
+          'fight-deep': '#7C3AED',
         },
       },
       animation: {

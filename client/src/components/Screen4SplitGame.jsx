@@ -29,6 +29,29 @@ export default function Screen4SplitGame({
   const [simCommand, setSimCommand] = useState(null);
   const [teamStatuses, setTeamStatuses] = useState({ click: null, fight: null });
 
+  // Configurable opening team-side intro ("קליק" on left, "פייט" on right)
+  const teamIntroDurationSec = Math.max(0, Number(settings?.teamIntroDuration ?? 4));
+  const [showTeamIntro, setShowTeamIntro] = useState(teamIntroDurationSec > 0);
+  const [teamIntroExiting, setTeamIntroExiting] = useState(false);
+
+  useEffect(() => {
+    if (winner || teamIntroDurationSec <= 0) {
+      setShowTeamIntro(false);
+      setTeamIntroExiting(false);
+      return;
+    }
+    setShowTeamIntro(true);
+    setTeamIntroExiting(false);
+    const totalMs = Math.round(teamIntroDurationSec * 1000);
+    const fadeStartMs = Math.max(200, totalMs - 650);
+    const fadeTimer = setTimeout(() => setTeamIntroExiting(true), fadeStartMs);
+    const hideTimer = setTimeout(() => setShowTeamIntro(false), totalMs);
+    return () => {
+      clearTimeout(fadeTimer);
+      clearTimeout(hideTimer);
+    };
+  }, [gameKey, winner, teamIntroDurationSec]);
+
   // Live volume controls initialized from persisted settings.json
   const [duckingVol, setDuckingVol] = useState(() => Number(settings?.duckingVolume ?? 0.35));
   const [clickMaxVol, setClickMaxVol] = useState(() => Number(settings?.clickVolume ?? 1.0));
@@ -409,12 +432,26 @@ export default function Screen4SplitGame({
           )}
         </div>
 
-        {/* HAIRLINE PURPLE-NAVY CENTER DIVIDER */}
+        {/* MOVING LED SPLIT-SCREEN CENTER DIVIDER */}
         <div
-          className={`relative z-30 shrink-0 transition-all duration-500 ${
-            winner ? 'w-0 opacity-0 overflow-hidden' : 'w-[1px] opacity-100 bg-[#c084fc]/35'
+          className={`relative z-30 shrink-0 transition-all duration-500 overflow-hidden ${
+            winner ? 'w-0 opacity-0' : 'w-[2px] opacity-100 bg-white/15'
           }`}
-        />
+        >
+          {!winner && (
+            <>
+              <div className="absolute inset-0 bg-gradient-to-b from-[#22d3ee]/40 via-[#c084fc]/55 to-[#22d3ee]/40" />
+              <div
+                className="absolute inset-x-0 top-0 h-1/3 bg-gradient-to-b from-transparent via-[#67e8f9] to-transparent shadow-[0_0_16px_#22d3ee] animate-led-v"
+                style={{ animationDuration: '5.5s' }}
+              />
+              <div
+                className="absolute inset-x-0 top-0 h-1/4 bg-gradient-to-b from-transparent via-[#e879f9] to-transparent shadow-[0_0_16px_#c084fc] animate-led-v"
+                style={{ animationDuration: '5.5s', animationDelay: '2.75s' }}
+              />
+            </>
+          )}
+        </div>
 
         {/* RIGHT HALF: פייט */}
         <div
@@ -452,22 +489,59 @@ export default function Screen4SplitGame({
         </div>
       </div>
 
-      {/* ===================== TOP-CENTER TEAM LABELS ABOVE VS DIVIDER (Left=קליק, Right=פייט) ===================== */}
+      {/* ===================== LARGE NON-OBSTRUCTIVE LED "VS" ALONG CENTER SEAM ===================== */}
       {!winner && (
         <div
           dir="ltr"
           data-testid="center-team-header"
-          className="pointer-events-none fixed top-4 left-1/2 -translate-x-1/2 z-40 flex items-center gap-4 px-5 py-2 rounded-full bg-[#120b2e]/75 backdrop-blur-xl ring-1 ring-[#c084fc]/35 shadow-[0_12px_36px_rgba(0,0,0,0.65)]"
+          className="pointer-events-none fixed top-3 left-1/2 -translate-x-1/2 z-40 flex items-center justify-center select-none"
         >
-          <span className="text-lg sm:text-xl font-display font-black tracking-tight text-[#22D3EE] drop-shadow-[0_0_12px_rgba(34,211,238,0.6)]">
-            קליק
-          </span>
-          <span className="text-[11px] font-display font-extrabold tracking-[0.22em] text-white/60">
+          <span
+            className="text-4xl sm:text-5xl md:text-6xl font-hud font-black tracking-[0.14em] led-text-white drop-shadow-[0_0_18px_rgba(34,211,238,0.65)] drop-shadow-[0_0_32px_rgba(192,132,252,0.55)] opacity-90"
+            style={{ WebkitTextStroke: '1px rgba(255,255,255,0.28)' }}
+          >
             VS
           </span>
-          <span className="text-lg sm:text-xl font-display font-black tracking-tight text-[#c084fc] drop-shadow-[0_0_12px_rgba(192,132,252,0.65)]">
-            פייט
-          </span>
+        </div>
+      )}
+
+      {/* ===================== OPENING TEAM-SIDE INTRO OVERLAY ("קליק" LEFT / "פייט" RIGHT) ===================== */}
+      {!winner && showTeamIntro && (
+        <div
+          dir="ltr"
+          data-testid="team-side-intro"
+          className={`pointer-events-none fixed inset-0 z-40 grid grid-cols-2 transition-all duration-700 ease-out ${
+            teamIntroExiting ? 'opacity-0 scale-105' : 'opacity-100 scale-100'
+          }`}
+        >
+          {/* Left Side Intro: קליק */}
+          <div className="flex flex-col items-center justify-center px-4">
+            <div className="animate-team-intro-in flex flex-col items-center gap-2 text-center">
+              <span className="px-4 py-1 rounded-full bg-[#061826]/70 ring-1 ring-[#22d3ee]/50 backdrop-blur-md text-xs sm:text-sm font-display font-bold tracking-[0.2em] text-[#67e8f9]">
+                צד שמאל
+              </span>
+              <span className="text-6xl sm:text-8xl md:text-9xl font-display font-black led-text-click drop-shadow-[0_0_36px_rgba(34,211,238,0.85)]">
+                קליק
+              </span>
+              <span className="w-28 h-[3px] rounded-full bg-gradient-to-r from-transparent via-[#22d3ee] to-transparent shadow-[0_0_16px_#22d3ee]" />
+            </div>
+          </div>
+
+          {/* Right Side Intro: פייט */}
+          <div className="flex flex-col items-center justify-center px-4">
+            <div
+              className="animate-team-intro-in flex flex-col items-center gap-2 text-center"
+              style={{ animationDelay: '0.12s' }}
+            >
+              <span className="px-4 py-1 rounded-full bg-[#220a3a]/70 ring-1 ring-[#c084fc]/50 backdrop-blur-md text-xs sm:text-sm font-display font-bold tracking-[0.2em] text-[#e9d5ff]">
+                צד ימין
+              </span>
+              <span className="text-6xl sm:text-8xl md:text-9xl font-display font-black led-text-fight drop-shadow-[0_0_36px_rgba(192,132,252,0.85)]">
+                פייט
+              </span>
+              <span className="w-28 h-[3px] rounded-full bg-gradient-to-r from-transparent via-[#c084fc] to-transparent shadow-[0_0_16px_#c084fc]" />
+            </div>
+          </div>
         </div>
       )}
 

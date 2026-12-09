@@ -30,6 +30,7 @@ export default function App() {
     phoneNumber: '077-800-5590',
     ivrPrompt: '',
     defaultVoteDuration: 15,
+    teamIntroDuration: 4,
     customLogoUrl: '',
     customBackgroundUrl: '',
     duckingVolume: 0.35,
@@ -118,6 +119,34 @@ export default function App() {
     }
   }, []);
 
+  // Global keyboard shortcut: F (outside text inputs) or Ctrl+Shift+F toggles fullscreen
+  useEffect(() => {
+    const onKeyDown = (e) => {
+      const key = (e.key || '').toLowerCase();
+      const isCtrlShiftF = (e.ctrlKey || e.metaKey) && e.shiftKey && (key === 'f' || e.code === 'KeyF');
+      if (isCtrlShiftF) {
+        e.preventDefault();
+        handleToggleFullscreen();
+        return;
+      }
+
+      const target = e.target;
+      const isEditable =
+        target &&
+        (target.tagName === 'INPUT' ||
+          target.tagName === 'TEXTAREA' ||
+          target.tagName === 'SELECT' ||
+          target.isContentEditable);
+
+      if (!isEditable && !e.ctrlKey && !e.metaKey && !e.altKey && (key === 'f' || key === 'כ' || e.code === 'KeyF')) {
+        e.preventDefault();
+        handleToggleFullscreen();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [handleToggleFullscreen]);
+
   const handleOpenStories = useCallback(() => {
     transitionTo('stories');
   }, [transitionTo]);
@@ -193,8 +222,6 @@ export default function App() {
         settings={settings}
         onBack={handleBackToMenu}
         onSelectStory={handleSelectStory}
-        onOpenAdmin={handleOpenAdmin}
-        onToggleFullscreen={handleToggleFullscreen}
       />
     );
   } else if (screen === 'prologue' && selectedStory) {
@@ -252,8 +279,14 @@ export default function App() {
         {content}
       </div>
 
-      {/* Initial Splash / Loading Screen fades out smoothly over MainMenu */}
-      {showSplash && <SplashLoading onComplete={() => setShowSplash(false)} />}
+      {/* Initial Splash / Loading Screen preloads critical UI assets & fades out smoothly over MainMenu */}
+      {showSplash && (
+        <SplashLoading
+          customLogoUrl={settings.customLogoUrl}
+          customBackgroundUrl={settings.customBackgroundUrl}
+          onComplete={() => setShowSplash(false)}
+        />
+      )}
     </div>
   );
 }

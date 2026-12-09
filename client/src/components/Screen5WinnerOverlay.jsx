@@ -1,4 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { Home } from 'lucide-react';
+import { ShatterGlowingX } from './MainMenu.jsx';
+import { AnimatedChevrons } from './SplashLoading.jsx';
 
 export default function Screen5WinnerOverlay({
   winner,
@@ -8,7 +11,7 @@ export default function Screen5WinnerOverlay({
   onBackToHome,
 }) {
   const endingVideoRef = useRef(null);
-  const loopVideoRef = useRef(null);
+  const celebrationVideoRef = useRef(null);
   const canvasRef = useRef(null);
   const hideEndingTimerRef = useRef(null);
 
@@ -19,22 +22,20 @@ export default function Screen5WinnerOverlay({
   const hasEndingVideo = Boolean(story.winnerVideoUrl);
   const hasFinalVictoryVideo = Boolean(story.finalVictoryVideo);
   const twoStageVictory = hasFinalVictoryVideo && hasEndingVideo;
-  const celebrationLoopSrc = hasFinalVictoryVideo
+  const celebrationVideoSrc = hasFinalVictoryVideo
     ? story.finalVictoryVideo
     : story.winnerVideoUrl || '';
 
-  // Stage 1 ('ending'): play winnerVideoUrl clean full-screen (no confetti, no text overlay).
-  // Stage 2 ('celebration'): play finalVictoryVideo in a seamless loop with confetti + winner text.
+  // Stage 1 ('ending'): play winnerVideoUrl clean full-screen when finalVictoryVideo is also uploaded.
+  // Stage 2 ('celebration'): play finalVictoryVideo (or winnerVideoUrl) ONCE without looping,
+  // fading out smoothly 5 seconds before it ends to reveal the rich theme-colored gradient & continuous confetti.
   const [stage, setStage] = useState(twoStageVictory ? 'ending' : 'celebration');
 
-  // Double-buffered readiness flags so neither initial entry nor Stage 1 -> Stage 2 ever flashes black:
-  // - entryReady: keeps overlay transparent until the first video paints a frame (frozen game frame stays underneath)
-  // - loopReady: keeps endingVideo's last frame visible at z-10 until loopVideo fires onPlaying/onCanPlay on z-20
-  // - endingHidden: hides endingVideo cleanly after loopVideo finishes fading in over it
-  const initialHasVideo = twoStageVictory ? hasEndingVideo : Boolean(celebrationLoopSrc);
+  const initialHasVideo = twoStageVictory ? hasEndingVideo : Boolean(celebrationVideoSrc);
   const [entryReady, setEntryReady] = useState(!initialHasVideo);
-  const [loopReady, setLoopReady] = useState(!twoStageVictory && !celebrationLoopSrc);
+  const [celebrationReady, setCelebrationReady] = useState(!twoStageVictory && !celebrationVideoSrc);
   const [endingHidden, setEndingHidden] = useState(!twoStageVictory);
+  const [videoFadingOut, setVideoFadingOut] = useState(false);
 
   useEffect(() => {
     return () => {
@@ -49,13 +50,13 @@ export default function Screen5WinnerOverlay({
     return () => clearTimeout(id);
   }, [entryReady]);
 
-  // Drive playback for current victory stage
+  // Drive playback for current victory stage (NON-LOOPING background victory video)
   useEffect(() => {
     const endingEl = endingVideoRef.current;
-    const loopEl = loopVideoRef.current;
+    const celebEl = celebrationVideoRef.current;
 
     if (stage === 'ending' && endingEl) {
-      loopEl?.pause();
+      celebEl?.pause();
       endingEl.currentTime = 0;
       endingEl.muted = muted;
       endingEl.play().catch(() => {
@@ -63,7 +64,6 @@ export default function Screen5WinnerOverlay({
         endingEl.play().catch(() => {});
       });
     } else if (stage === 'celebration') {
-      // Keep endingEl paused on its frozen final frame while loopEl starts playing on top
       if (endingEl) {
         try {
           endingEl.pause();
@@ -71,36 +71,35 @@ export default function Screen5WinnerOverlay({
         endingEl.muted = true;
       }
 
-      if (loopEl) {
-        if (loopEl.readyState >= 3 && !twoStageVictory) {
+      if (celebEl) {
+        if (celebEl.readyState >= 3 && !twoStageVictory) {
           setEntryReady(true);
-          setLoopReady(true);
+          setCelebrationReady(true);
         }
-        loopEl.currentTime = 0;
-        loopEl.muted = muted;
-        loopEl.play().catch(() => {
-          loopEl.muted = true;
-          loopEl.play().catch(() => {});
+        celebEl.currentTime = 0;
+        celebEl.muted = muted;
+        celebEl.play().catch(() => {
+          celebEl.muted = true;
+          celebEl.play().catch(() => {});
         });
 
-        // Safety fallback in case loopVideo takes too long or fails to emit playing
         const fallbackId = setTimeout(() => {
           setEntryReady(true);
-          setLoopReady(true);
+          setCelebrationReady(true);
           setEndingHidden(true);
         }, 1600);
         return () => clearTimeout(fallbackId);
       } else {
         setEntryReady(true);
-        setLoopReady(true);
+        setCelebrationReady(true);
         setEndingHidden(true);
       }
     }
   }, [stage, muted, story.winnerVideoUrl, story.finalVictoryVideo, twoStageVictory]);
 
-  const handleLoopReveal = () => {
+  const handleCelebrationReveal = () => {
     setEntryReady(true);
-    setLoopReady(true);
+    setCelebrationReady(true);
     if (twoStageVictory && !endingHidden) {
       if (hideEndingTimerRef.current) clearTimeout(hideEndingTimerRef.current);
       hideEndingTimerRef.current = setTimeout(() => {
@@ -109,7 +108,18 @@ export default function Screen5WinnerOverlay({
     }
   };
 
-  // Silent host shortcut (Enter) to skip ending video straight to finalVictoryVideo celebration if needed
+  // Monitor celebration video remaining time -> start smooth 5-second fade-out 5s before end
+  const handleCelebrationTimeUpdate = (e) => {
+    if (videoFadingOut) return;
+    const v = e.currentTarget;
+    if (!Number.isFinite(v.duration) || v.duration <= 0) return;
+    const remaining = v.duration - v.currentTime;
+    if (remaining <= 5) {
+      setVideoFadingOut(true);
+    }
+  };
+
+  // Silent host shortcut (Enter) to skip ending video straight to celebration
   useEffect(() => {
     if (stage !== 'ending') return;
     const onKeyDown = (e) => {
@@ -121,8 +131,8 @@ export default function Screen5WinnerOverlay({
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [stage]);
 
-  // Smooth Canvas Confetti Burst Animation (runs ONLY during 'celebration' stage once visible)
-  const showCelebration = stage === 'celebration' && (loopReady || !celebrationLoopSrc);
+  // Continuous Falling Confetti Animation (runs continuously until exiting screen!)
+  const showCelebration = stage === 'celebration' && (celebrationReady || !celebrationVideoSrc);
   useEffect(() => {
     if (!showCelebration) return;
     const canvas = canvasRef.current;
@@ -138,7 +148,10 @@ export default function Screen5WinnerOverlay({
     resize();
     window.addEventListener('resize', resize);
 
-    const palette = [teamColor, '#FFFFFF', '#A5B4FC', '#FDE047', '#38BDF8', '#FB7185'];
+    const palette = isClick
+      ? ['#22D3EE', '#67E8F9', '#FFFFFF', '#38BDF8', '#C084FC', '#FDE047']
+      : ['#C084FC', '#E879F9', '#FFFFFF', '#A855F7', '#22D3EE', '#FDE047'];
+
     const particles = [];
 
     const spawnBurst = (originX, originY, count) => {
@@ -150,31 +163,74 @@ export default function Screen5WinnerOverlay({
           y: originY,
           vx: Math.cos(angle) * speed,
           vy: Math.sin(angle) * speed - 6,
-          size: 5 + Math.random() * 6,
+          size: 5 + Math.random() * 7,
           color: palette[Math.floor(Math.random() * palette.length)],
           rotation: Math.random() * Math.PI * 2,
           vRot: (Math.random() - 0.5) * 0.22,
           alpha: 1,
-          drag: 0.985,
-          gravity: 0.22,
+          drag: 0.986,
+          gravity: 0.19,
+          sway: Math.random() * Math.PI * 2,
+          swaySpeed: 0.04 + Math.random() * 0.05,
+          fadeRate: 0.0028,
         });
       }
     };
 
-    spawnBurst(canvas.width * 0.5, canvas.height * 0.42, 110);
-    const t1 = setTimeout(() => spawnBurst(canvas.width * 0.25, canvas.height * 0.35, 65), 420);
-    const t2 = setTimeout(() => spawnBurst(canvas.width * 0.75, canvas.height * 0.35, 65), 780);
+    const spawnFallingConfetti = (count = 2) => {
+      for (let i = 0; i < count; i++) {
+        particles.push({
+          x: Math.random() * canvas.width,
+          y: -16 - Math.random() * 30,
+          vx: (Math.random() - 0.5) * 1.4,
+          vy: 1.8 + Math.random() * 2.6,
+          size: 5 + Math.random() * 7,
+          color: palette[Math.floor(Math.random() * palette.length)],
+          rotation: Math.random() * Math.PI * 2,
+          vRot: (Math.random() - 0.5) * 0.14,
+          alpha: 0.95,
+          drag: 0.996,
+          gravity: 0.012,
+          sway: Math.random() * Math.PI * 2,
+          swaySpeed: 0.03 + Math.random() * 0.04,
+          fadeRate: 0,
+        });
+      }
+    };
+
+    // Opening celebratory bursts
+    spawnBurst(canvas.width * 0.5, canvas.height * 0.42, 120);
+    const t1 = setTimeout(() => spawnBurst(canvas.width * 0.25, canvas.height * 0.35, 70), 420);
+    const t2 = setTimeout(() => spawnBurst(canvas.width * 0.75, canvas.height * 0.35, 70), 780);
+
+    // Continuous gentle confetti stream + periodic mini celebratory bursts
+    const streamInterval = setInterval(() => {
+      if (particles.length < 240) {
+        spawnFallingConfetti(3);
+      }
+    }, 90);
+
+    const periodicBurstInterval = setInterval(() => {
+      if (particles.length < 260) {
+        spawnBurst(
+          canvas.width * (0.2 + Math.random() * 0.6),
+          canvas.height * (0.2 + Math.random() * 0.25),
+          28
+        );
+      }
+    }, 3400);
 
     const tick = () => {
       ctx.clearRect(0, 0, canvas.width, canvas.height);
       for (let i = particles.length - 1; i >= 0; i--) {
         const p = particles[i];
+        p.sway += p.swaySpeed;
         p.vx *= p.drag;
         p.vy = p.vy * p.drag + p.gravity;
-        p.x += p.vx;
+        p.x += p.vx + Math.sin(p.sway) * 0.65;
         p.y += p.vy;
         p.rotation += p.vRot;
-        p.alpha -= 0.0055;
+        if (p.fadeRate > 0) p.alpha -= p.fadeRate;
 
         if (p.alpha <= 0 || p.y > canvas.height + 40) {
           particles.splice(i, 1);
@@ -197,20 +253,64 @@ export default function Screen5WinnerOverlay({
       cancelAnimationFrame(rafId);
       clearTimeout(t1);
       clearTimeout(t2);
+      clearInterval(streamInterval);
+      clearInterval(periodicBurstInterval);
       window.removeEventListener('resize', resize);
     };
-  }, [showCelebration, teamColor]);
+  }, [showCelebration, isClick]);
 
   return (
     <div
       dir="rtl"
       data-testid="screen-winner"
       data-victory-stage={stage}
-      className={`absolute inset-0 z-50 flex flex-col items-center justify-center overflow-hidden bg-black transition-opacity duration-200 ${
+      className={`absolute inset-0 z-50 flex flex-col items-center justify-center overflow-hidden transition-opacity duration-200 ${
         entryReady ? 'opacity-100' : 'opacity-0 pointer-events-none'
       }`}
+      style={{
+        background: isClick
+          ? 'radial-gradient(ellipse 80% 70% at 50% 42%, #0c3559 0%, #0d163c 52%, #070518 100%)'
+          : 'radial-gradient(ellipse 80% 70% at 50% 42%, #4a1275 0%, #1c0c45 52%, #070518 100%)',
+      }}
     >
-      {/* Stage 1: Clean Full-Screen Ending Video — stays frozen at z-10 until Stage 2 loopVideo is playing on top */}
+      {/* Rich Animated Theme-Colored Celebratory Gradient Layer (revealed cleanly as video fades out) */}
+      <div className="pointer-events-none absolute inset-0 z-0 overflow-hidden">
+        <div
+          className="absolute -top-24 left-[15%] w-[52vw] h-[52vw] rounded-full blur-[130px] animate-ambient-a"
+          style={{
+            background: isClick
+              ? 'radial-gradient(circle, rgba(34,211,238,0.45) 0%, transparent 70%)'
+              : 'radial-gradient(circle, rgba(192,132,252,0.5) 0%, transparent 70%)',
+          }}
+        />
+        <div
+          className="absolute -bottom-28 right-[15%] w-[54vw] h-[54vw] rounded-full blur-[130px] animate-ambient-b"
+          style={{
+            background: isClick
+              ? 'radial-gradient(circle, rgba(56,189,248,0.38) 0%, transparent 70%)'
+              : 'radial-gradient(circle, rgba(232,121,249,0.42) 0%, transparent 70%)',
+          }}
+        />
+        {/* Celebratory LED Border Rails */}
+        <div className="absolute top-[4.5%] left-[6%] right-[6%] h-[1px] bg-white/10 overflow-hidden">
+          <div
+            className="w-1/3 h-full animate-led-h"
+            style={{
+              background: `linear-gradient(90deg, transparent, ${teamColor}, transparent)`,
+            }}
+          />
+        </div>
+        <div className="absolute bottom-[4.5%] left-[6%] right-[6%] h-[1px] bg-white/10 overflow-hidden">
+          <div
+            className="w-1/3 h-full animate-led-h-rev"
+            style={{
+              background: `linear-gradient(90deg, transparent, ${teamColor}, transparent)`,
+            }}
+          />
+        </div>
+      </div>
+
+      {/* Stage 1: Clean Full-Screen Ending Video — stays frozen at z-10 until Stage 2 reveals */}
       {twoStageVictory && (
         <video
           ref={endingVideoRef}
@@ -223,73 +323,116 @@ export default function Screen5WinnerOverlay({
           onCanPlay={() => setEntryReady(true)}
           onPlaying={() => setEntryReady(true)}
           onEnded={() => setStage('celebration')}
-          className={`absolute inset-0 w-full h-full transition-opacity duration-200 ${
+          className={`absolute inset-0 w-full h-full bg-black transition-opacity duration-200 ${
             endingHidden ? 'opacity-0 z-0 pointer-events-none' : 'opacity-100 z-10'
           }`}
         />
       )}
 
-      {/* Stage 2 (or default): Looping Background Video preloaded underneath & revealed on top once playing */}
-      {celebrationLoopSrc && (
+      {/* Stage 2 (or default): Non-Looping Background Victory Video — fades out smoothly 5s before end */}
+      {celebrationVideoSrc && (
         <div
-          className={`absolute inset-0 bg-black transition-opacity duration-200 ${
-            stage === 'celebration' && loopReady
-              ? 'opacity-100 z-20'
-              : 'opacity-0 z-20 pointer-events-none'
+          className={`absolute inset-0 transition-opacity ${
+            stage === 'celebration' && celebrationReady
+              ? videoFadingOut
+                ? 'opacity-0 duration-[5000ms] ease-out z-20 pointer-events-none'
+                : 'opacity-85 duration-300 z-20'
+              : 'opacity-0 duration-200 z-20 pointer-events-none'
           }`}
         >
           <video
-            ref={loopVideoRef}
-            src={celebrationLoopSrc}
+            ref={celebrationVideoRef}
+            src={celebrationVideoSrc}
             preload="auto"
-            loop
             playsInline
             muted={stage !== 'celebration' || muted}
             style={videoDisplayStyle}
             data-testid="victory-loop-video"
+            data-video-fading={String(videoFadingOut)}
             onCanPlay={(e) => {
               if (stage === 'celebration' && (!twoStageVictory || !e.currentTarget.paused)) {
-                handleLoopReveal();
+                handleCelebrationReveal();
               }
             }}
             onPlaying={() => {
-              if (stage === 'celebration') handleLoopReveal();
+              if (stage === 'celebration') handleCelebrationReveal();
             }}
-            className="w-full h-full opacity-80"
+            onTimeUpdate={handleCelebrationTimeUpdate}
+            onEnded={() => setVideoFadingOut(true)}
+            className="w-full h-full"
           />
         </div>
       )}
 
-      {/* Celebration Overlay: Vignette + Confetti Burst + Winning Team Name + Home Button */}
+      {/* Celebration Overlay: Subtle Vignette + Theme Accents + Continuous Confetti + 2-Line Animated Headline + Subtle Home Icon */}
       {showCelebration && (
         <>
           <div
             className="pointer-events-none absolute inset-0 z-30"
             style={{
-              background:
-                'radial-gradient(ellipse 70% 60% at 50% 48%, rgba(45,6,71,0.38) 0%, rgba(11,9,32,0.9) 100%)',
+              background: isClick
+                ? 'radial-gradient(ellipse 68% 58% at 50% 48%, rgba(8,47,73,0.22) 0%, rgba(7,5,24,0.68) 100%)'
+                : 'radial-gradient(ellipse 68% 58% at 50% 48%, rgba(59,7,100,0.24) 0%, rgba(7,5,24,0.68) 100%)',
             }}
           />
 
+          {/* Celebratory Theme Accents (Shattering X Marks & Chevrons) */}
+          <div className="pointer-events-none absolute inset-0 z-30 overflow-hidden">
+            <div className="absolute left-[11%] top-1/2 -translate-y-1/2 opacity-65 hidden sm:block">
+              <ShatterGlowingX idSuffix="winL" sizeClass="w-12 h-12" delay="0.2s" />
+            </div>
+            <div className="absolute right-[11%] top-1/2 -translate-y-1/2 opacity-65 hidden sm:block">
+              <ShatterGlowingX idSuffix="winR" sizeClass="w-12 h-12" delay="0.9s" />
+            </div>
+            <div className="absolute bottom-[9%] left-1/2 -translate-x-1/2 opacity-70">
+              <AnimatedChevrons color={teamColor} />
+            </div>
+          </div>
+
           <canvas ref={canvasRef} className="pointer-events-none absolute inset-0 z-40" />
 
-          <div className="relative z-50 flex flex-col items-center text-center px-6 animate-slide-up">
+          {/* Subtle Clean Home Icon Button (Top-Left) */}
+          <button
+            type="button"
+            onClick={onBackToHome}
+            aria-label="תפריט ראשי"
+            title="תפריט ראשי"
+            data-testid="winner-home-btn"
+            className="fixed top-6 left-6 z-50 w-12 h-12 rounded-full bg-white/[0.08] hover:bg-white/20 ring-1 ring-white/20 hover:ring-white/50 backdrop-blur-xl flex items-center justify-center text-white/75 hover:text-white transition-all duration-300 hover:scale-105 active:scale-95"
+          >
+            <Home className="w-5 h-5" strokeWidth={1.9} />
+          </button>
+
+          {/* 2-Line Animated Gaming-Theme Winner Typography */}
+          <div className="relative z-50 flex flex-col items-center text-center px-6 animate-slide-up select-none">
             <h1
               data-testid="winner-headline"
-              className="text-6xl sm:text-8xl md:text-9xl font-display font-black tracking-tight leading-none text-white clean-shadow"
+              className="flex flex-col items-center gap-2 sm:gap-3"
             >
-              המנצחים!{' '}
-              <span style={{ color: teamColor }}>{teamLabel}</span>
+              <span className="text-4xl sm:text-6xl md:text-7xl font-display font-black tracking-[0.14em] led-text-white drop-shadow-[0_0_24px_rgba(255,255,255,0.45)]">
+                המנצחים
+              </span>
+              <span
+                className={`text-7xl sm:text-9xl md:text-[10.5rem] font-display font-black leading-[0.95] tracking-wider ${
+                  isClick ? 'led-text-click' : 'led-text-fight'
+                }`}
+                style={{
+                  filter: isClick
+                    ? 'drop-shadow(0 0 34px rgba(34,211,238,0.85)) drop-shadow(0 0 64px rgba(34,211,238,0.4))'
+                    : 'drop-shadow(0 0 34px rgba(192,132,252,0.85)) drop-shadow(0 0 64px rgba(192,132,252,0.45))',
+                }}
+              >
+                {teamLabel}
+              </span>
             </h1>
 
-            <button
-              type="button"
-              onClick={onBackToHome}
-              data-testid="winner-home-btn"
-              className="mt-12 px-9 py-3.5 rounded-full bg-white text-[#06070C] hover:bg-white/90 font-display font-bold text-base sm:text-lg shadow-[0_18px_48px_rgba(0,0,0,0.5)] hover:scale-[1.03] active:scale-95 transition-all"
-            >
-              תפריט ראשי
-            </button>
+            <div
+              className="mt-6 w-44 sm:w-64 h-[3px] rounded-full"
+              style={{
+                background: `linear-gradient(90deg, transparent, ${teamColor}, #ffffff, ${teamColor}, transparent)`,
+                boxShadow: `0 0 18px ${teamColor}`,
+              }}
+            />
           </div>
         </>
       )}

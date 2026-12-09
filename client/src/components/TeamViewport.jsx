@@ -28,6 +28,7 @@ export default function TeamViewport({
   const [progressPct, setProgressPct] = useState(0);
   const [outcomeVideoUrl, setOutcomeVideoUrl] = useState('');
   const [runNonce, setRunNonce] = useState(0);
+  const [votePromptCount, setVotePromptCount] = useState(0);
 
   // Double-buffered A/B video deck: keeps the outgoing clip's last frame frozen underneath
   // while the incoming clip loads & starts playing on the top layer (zero black frames).
@@ -297,6 +298,7 @@ export default function TeamViewport({
       if (votingActiveRef.current || winnerRef.current) return;
       votingActiveRef.current = true;
       setVotingActive(true);
+      setVotePromptCount((c) => c + 1);
       setRemainingSec(remaining);
       setEffectiveTimerSec(effectiveDur);
       onResetVotes(team, sceneIndex);
@@ -692,35 +694,61 @@ export default function TeamViewport({
         ))}
       </div>
 
-      {/* ===================== VOTING OVERLAY (SHOWN ONLY WHEN remainingTime <= timerDuration) ===================== */}
+      {/* ===================== SLEEK COMPACT VOTING HUD + ACTION PROMPT ===================== */}
       {phase === 'main' && votingActive && !gameWinner && (
         <div
           data-testid={`voting-overlay-${team}`}
-          className="absolute inset-0 z-30 pointer-events-none flex flex-col justify-between px-5 sm:px-7 pt-20 pb-8 animate-fade-in"
+          className="absolute inset-0 z-30 pointer-events-none flex flex-col justify-between p-3 sm:p-5 animate-fade-in"
         >
-          {/* Clean Countdown Circle & Number Only */}
-          <div className="flex justify-center">
+          {/* Animated Gaming Action Prompt (Prominent on first vote, crisp reminder on subsequent votes) */}
+          <div className="flex justify-center pt-12 sm:pt-14">
             <div
-              className={`relative w-16 h-16 rounded-full flex items-center justify-center bg-black/55 backdrop-blur-xl transition-transform duration-300 ${
-                isUrgent ? 'scale-110' : 'scale-100'
+              key={`prompt-${sceneIndex}-${votePromptCount}`}
+              data-testid={`action-prompt-${team}`}
+              className="animate-action-prompt relative overflow-hidden px-4 sm:px-5 py-1.5 sm:py-2 rounded-xl bg-[#0b0720]/80 backdrop-blur-xl ring-1 shadow-[0_10px_30px_rgba(0,0,0,0.6)] flex items-center gap-2.5"
+              style={{
+                borderColor: isClick ? 'rgba(34,211,238,0.55)' : 'rgba(192,132,252,0.55)',
+                boxShadow: isClick
+                  ? '0 0 24px rgba(34,211,238,0.28)'
+                  : '0 0 24px rgba(192,132,252,0.28)',
+              }}
+            >
+              <span
+                className="w-2 h-2 rounded-full animate-ping shrink-0"
+                style={{ backgroundColor: teamColor }}
+              />
+              <span className="text-xs sm:text-sm font-display font-bold tracking-wider text-white">
+                {votePromptCount <= 1
+                  ? 'הגיע זמן להצביע! הקישו 1 או 2 בטלפון'
+                  : 'הצביעו עכשיו • הקישו 1 או 2'}
+              </span>
+            </div>
+          </div>
+
+          {/* Sleek Compact Bottom HUD (Unobtrusive — leaves center video clear!) */}
+          <div className="w-full max-w-2xl mx-auto flex flex-col items-center gap-2.5 pb-1">
+            {/* Compact Glowing Countdown Ring */}
+            <div
+              className={`relative w-12 h-12 sm:w-14 sm:h-14 rounded-full flex items-center justify-center bg-[#09061a]/80 backdrop-blur-xl ring-1 ring-white/15 shadow-[0_8px_24px_rgba(0,0,0,0.65)] transition-transform duration-300 ${
+                isUrgent ? 'scale-110 ring-rose-500/60' : 'scale-100'
               }`}
             >
-              <svg className="w-16 h-16 -rotate-90" viewBox="0 0 64 64">
+              <svg className="w-12 h-12 sm:w-14 sm:h-14 -rotate-90" viewBox="0 0 64 64">
                 <circle
                   cx="32"
                   cy="32"
                   r={ringRadius}
                   fill="none"
-                  stroke="rgba(255,255,255,0.14)"
-                  strokeWidth="3.5"
+                  stroke="rgba(255,255,255,0.12)"
+                  strokeWidth="4"
                 />
                 <circle
                   cx="32"
                   cy="32"
                   r={ringRadius}
                   fill="none"
-                  stroke={isUrgent ? '#F43F5E' : '#FFFFFF'}
-                  strokeWidth="3.5"
+                  stroke={isUrgent ? '#F43F5E' : teamColor}
+                  strokeWidth="4"
                   strokeLinecap="round"
                   strokeDasharray={ringCircumference}
                   strokeDashoffset={ringOffset}
@@ -729,99 +757,114 @@ export default function TeamViewport({
               </svg>
               <span
                 data-testid={`timer-${team}`}
-                className={`absolute text-2xl font-display font-black tabular-nums ${
+                className={`absolute text-lg sm:text-xl font-hud font-black tabular-nums ${
                   isUrgent ? 'text-[#F43F5E]' : 'text-white'
                 }`}
               >
                 {timeLeftSec}
               </span>
             </div>
-          </div>
 
-          {/* Two Clean Vertical Percentage Bars + Bottom 1 / 2 Circles */}
-          <div className="flex items-end justify-between my-auto pointer-events-auto">
-            {/* CHOICE 1 BAR (Right Edge in RTL) */}
-            <button
-              type="button"
-              onClick={() => onQuickVote?.(team, 1)}
-              aria-label={choice1Label}
-              data-testid={`vote-bar-${team}-1`}
-              className="group flex flex-col items-center gap-3 focus:outline-none"
-            >
-              <span
-                data-testid={`vote-pct-${team}-1`}
-                className="text-lg sm:text-xl font-display font-black text-white tabular-nums clean-shadow"
+            {/* Compact Dark-Glass Theme-Matched Choice Cards + Unified Tug-of-War Neon Percentage Bar */}
+            <div className="w-full pointer-events-auto rounded-2xl bg-[#09061a]/82 backdrop-blur-xl ring-1 ring-white/12 p-2.5 sm:p-3 shadow-[0_14px_40px_rgba(0,0,0,0.72)] space-y-2.5">
+              <div className="grid grid-cols-2 gap-2.5">
+                {/* CHOICE 1 CARD */}
+                <button
+                  type="button"
+                  onClick={() => onQuickVote?.(team, 1)}
+                  aria-label={choice1Label}
+                  data-testid={`vote-bar-${team}-1`}
+                  className={`group relative overflow-hidden rounded-xl px-3 py-2.5 flex items-center justify-between gap-2.5 text-right transition-all duration-200 focus:outline-none ${
+                    displayPct1 > displayPct2
+                      ? 'bg-[#22d3ee]/16 ring-1 ring-[#22d3ee]/70 shadow-[0_0_20px_rgba(34,211,238,0.22)]'
+                      : 'bg-white/[0.04] hover:bg-white/[0.09] ring-1 ring-white/10'
+                  }`}
+                >
+                  <div className="flex items-center gap-2.5 min-w-0">
+                    <span
+                      className={`w-7 h-7 sm:w-8 sm:h-8 rounded-lg font-hud font-black text-sm sm:text-base flex items-center justify-center shrink-0 transition-transform group-hover:scale-110 ${
+                        displayPct1 > displayPct2
+                          ? 'bg-[#22d3ee] text-[#070b18] shadow-[0_0_14px_rgba(34,211,238,0.75)]'
+                          : 'bg-[#22d3ee]/20 text-[#67e8f9] ring-1 ring-[#22d3ee]/45'
+                      }`}
+                    >
+                      1
+                    </span>
+                    <span className="text-xs sm:text-sm font-display font-bold text-white leading-tight line-clamp-2">
+                      {choice1Label}
+                    </span>
+                  </div>
+                  <span
+                    data-testid={`vote-pct-${team}-1`}
+                    dir="ltr"
+                    className="shrink-0 text-sm sm:text-base font-hud font-black tabular-nums text-[#67e8f9]"
+                  >
+                    {displayPct1}%
+                  </span>
+                </button>
+
+                {/* CHOICE 2 CARD */}
+                <button
+                  type="button"
+                  onClick={() => onQuickVote?.(team, 2)}
+                  aria-label={choice2Label}
+                  data-testid={`vote-bar-${team}-2`}
+                  className={`group relative overflow-hidden rounded-xl px-3 py-2.5 flex items-center justify-between gap-2.5 text-right transition-all duration-200 focus:outline-none ${
+                    displayPct2 > displayPct1
+                      ? 'bg-[#c084fc]/18 ring-1 ring-[#c084fc]/70 shadow-[0_0_20px_rgba(192,132,252,0.24)]'
+                      : 'bg-white/[0.04] hover:bg-white/[0.09] ring-1 ring-white/10'
+                  }`}
+                >
+                  <div className="flex items-center gap-2.5 min-w-0">
+                    <span
+                      className={`w-7 h-7 sm:w-8 sm:h-8 rounded-lg font-hud font-black text-sm sm:text-base flex items-center justify-center shrink-0 transition-transform group-hover:scale-110 ${
+                        displayPct2 > displayPct1
+                          ? 'bg-[#c084fc] text-[#09061a] shadow-[0_0_14px_rgba(192,132,252,0.75)]'
+                          : 'bg-[#c084fc]/20 text-[#e9d5ff] ring-1 ring-[#c084fc]/45'
+                      }`}
+                    >
+                      2
+                    </span>
+                    <span className="text-xs sm:text-sm font-display font-bold text-white leading-tight line-clamp-2">
+                      {choice2Label}
+                    </span>
+                  </div>
+                  <span
+                    data-testid={`vote-pct-${team}-2`}
+                    dir="ltr"
+                    className="shrink-0 text-sm sm:text-base font-hud font-black tabular-nums text-[#e9d5ff]"
+                  >
+                    {displayPct2}%
+                  </span>
+                </button>
+              </div>
+
+              {/* Sleek Dual-Fill Theme-Matched Neon Percentage Bar */}
+              <div
+                dir="rtl"
+                className="relative w-full h-2 rounded-full bg-white/[0.08] overflow-hidden flex"
               >
-                {displayPct1}%
-              </span>
-
-              <div className="relative w-11 sm:w-13 h-[40vh] min-h-[180px] max-h-[340px] rounded-full bg-black/45 backdrop-blur-md ring-1 ring-white/15 overflow-hidden flex items-end p-1">
                 <div
-                  className="w-full rounded-full transition-all duration-300 ease-out"
+                  className="h-full transition-all duration-300 ease-out"
                   style={{
-                    height: `${displayPct1 === 0 ? 6 : Math.max(8, displayPct1)}%`,
-                    background: teamGradient,
-                    opacity: displayPct1 === 0 ? 0.3 : 1,
+                    width: `${totalVotes === 0 ? 50 : displayPct1}%`,
+                    background: 'linear-gradient(90deg, #0891b2, #22d3ee)',
+                    opacity: totalVotes === 0 ? 0.35 : 1,
+                    boxShadow: totalVotes > 0 ? '0 0 12px rgba(34,211,238,0.7)' : 'none',
+                  }}
+                />
+                <div className="w-[2px] h-full bg-white/80 shrink-0 shadow-[0_0_8px_#ffffff]" />
+                <div
+                  className="h-full flex-1 transition-all duration-300 ease-out"
+                  style={{
+                    background: 'linear-gradient(90deg, #c084fc, #7c3aed)',
+                    opacity: totalVotes === 0 ? 0.35 : 1,
+                    boxShadow: totalVotes > 0 ? '0 0 12px rgba(192,132,252,0.7)' : 'none',
                   }}
                 />
               </div>
-
-              <div
-                className="w-11 h-11 sm:w-12 sm:h-12 rounded-full flex items-center justify-center text-lg sm:text-xl font-display font-black text-[#06070C] shadow-xl transition-transform group-hover:scale-110"
-                style={{ backgroundColor: displayPct1 > displayPct2 ? teamColor : '#FFFFFF' }}
-              >
-                1
-              </div>
-
-              {choice1Label && (
-                <span className="max-w-[125px] text-center text-xs sm:text-sm font-bold text-white/95 leading-snug clean-shadow">
-                  {choice1Label}
-                </span>
-              )}
-            </button>
-
-            {/* CHOICE 2 BAR (Left Edge in RTL) */}
-            <button
-              type="button"
-              onClick={() => onQuickVote?.(team, 2)}
-              aria-label={choice2Label}
-              data-testid={`vote-bar-${team}-2`}
-              className="group flex flex-col items-center gap-3 focus:outline-none"
-            >
-              <span
-                data-testid={`vote-pct-${team}-2`}
-                className="text-lg sm:text-xl font-display font-black text-white tabular-nums clean-shadow"
-              >
-                {displayPct2}%
-              </span>
-
-              <div className="relative w-11 sm:w-13 h-[40vh] min-h-[180px] max-h-[340px] rounded-full bg-black/45 backdrop-blur-md ring-1 ring-white/15 overflow-hidden flex items-end p-1">
-                <div
-                  className="w-full rounded-full transition-all duration-300 ease-out"
-                  style={{
-                    height: `${displayPct2 === 0 ? 6 : Math.max(8, displayPct2)}%`,
-                    background: teamGradient,
-                    opacity: displayPct2 === 0 ? 0.3 : 1,
-                  }}
-                />
-              </div>
-
-              <div
-                className="w-11 h-11 sm:w-12 sm:h-12 rounded-full flex items-center justify-center text-lg sm:text-xl font-display font-black text-[#06070C] shadow-xl transition-transform group-hover:scale-110"
-                style={{ backgroundColor: displayPct2 > displayPct1 ? teamColor : '#FFFFFF' }}
-              >
-                2
-              </div>
-
-              {choice2Label && (
-                <span className="max-w-[125px] text-center text-xs sm:text-sm font-bold text-white/95 leading-snug clean-shadow">
-                  {choice2Label}
-                </span>
-              )}
-            </button>
+            </div>
           </div>
-
-          <div className="h-2" />
         </div>
       )}
     </div>

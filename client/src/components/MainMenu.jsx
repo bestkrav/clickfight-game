@@ -3,32 +3,79 @@ import { Maximize2, X } from 'lucide-react';
 import { AnimatedChevrons } from './SplashLoading.jsx';
 import { isVideoAsset } from './BrandingMedia.jsx';
 
-function HollowGlowingX({ right = false }) {
+export function ShatterGlowingX({
+  idSuffix = 'l',
+  sizeClass = 'w-11 h-11 sm:w-14 sm:h-14 md:w-16 md:h-16',
+  delay = '0s',
+  opacityClass = 'opacity-100',
+}) {
+  const gradId = `xShatterGrad-${idSuffix}`;
+  const delayStyle = { animationDelay: delay };
+
   return (
     <svg
       viewBox="0 0 80 80"
-      className={`w-11 h-11 sm:w-14 sm:h-14 md:w-16 md:h-16 ${
-        right ? 'animate-floating-x-right' : 'animate-floating-x'
-      }`}
+      className={`${sizeClass} ${opacityClass} animate-x-shatter-core overflow-visible`}
+      style={delayStyle}
       fill="none"
       aria-hidden="true"
     >
       <defs>
-        <linearGradient id={right ? 'xGradR' : 'xGradL'} x1="0%" y1="0%" x2="100%" y2="100%">
+        <linearGradient id={gradId} x1="0%" y1="0%" x2="100%" y2="100%">
           <stop offset="0%" stopColor="#a5f3fc" />
-          <stop offset="55%" stopColor="#67e8f9" />
+          <stop offset="52%" stopColor="#22d3ee" />
           <stop offset="100%" stopColor="#c084fc" />
         </linearGradient>
       </defs>
-      {/* Crisp Hollow Rounded X matching reference */}
-      <path
-        d="M27.5 16.5L40 29L52.5 16.5C54.6 14.4 58 14.4 60.1 16.5L63.5 19.9C65.6 22 65.6 25.4 63.5 27.5L51 40L63.5 52.5C65.6 54.6 65.6 58 63.5 60.1L60.1 63.5C58 65.6 54.6 65.6 52.5 63.5L40 51L27.5 63.5C25.4 65.6 22 65.6 19.9 63.5L16.5 60.1C14.4 58 14.4 54.6 16.5 52.5L29 40L16.5 27.5C14.4 25.4 14.4 22 16.5 19.9L19.9 16.5C22 14.4 25.4 14.4 27.5 16.5Z"
-        fill="rgba(103, 232, 249, 0.2)"
-        stroke={`url(#${right ? 'xGradR' : 'xGradL'})`}
-        strokeWidth="3.2"
-        strokeLinejoin="round"
-        className={right ? 'animate-x-trace-right' : 'animate-x-trace'}
-      />
+
+      {/* 4 Shatterable Neon Arms that break apart radially & redraw digitally */}
+      <g className="x-arm-tl" style={delayStyle}>
+        <path
+          d="M27.5 16.5 L40 29 L29 40 L16.5 27.5 C14.4 25.4 14.4 22 16.5 19.9 L19.9 16.5 C22 14.4 25.4 14.4 27.5 16.5 Z"
+          fill="rgba(34, 211, 238, 0.22)"
+          stroke={`url(#${gradId})`}
+          strokeWidth="3"
+          strokeLinejoin="round"
+          className="x-arm-stroke"
+          style={delayStyle}
+        />
+      </g>
+
+      <g className="x-arm-tr" style={delayStyle}>
+        <path
+          d="M52.5 16.5 C54.6 14.4 58 14.4 60.1 16.5 L63.5 19.9 C65.6 22 65.6 25.4 63.5 27.5 L51 40 L40 29 Z"
+          fill="rgba(192, 132, 252, 0.22)"
+          stroke={`url(#${gradId})`}
+          strokeWidth="3"
+          strokeLinejoin="round"
+          className="x-arm-stroke"
+          style={delayStyle}
+        />
+      </g>
+
+      <g className="x-arm-br" style={delayStyle}>
+        <path
+          d="M51 40 L63.5 52.5 C65.6 54.6 65.6 58 63.5 60.1 L60.1 63.5 C58 65.6 54.6 65.6 52.5 63.5 L40 51 Z"
+          fill="rgba(34, 211, 238, 0.22)"
+          stroke={`url(#${gradId})`}
+          strokeWidth="3"
+          strokeLinejoin="round"
+          className="x-arm-stroke"
+          style={delayStyle}
+        />
+      </g>
+
+      <g className="x-arm-bl" style={delayStyle}>
+        <path
+          d="M29 40 L40 51 L27.5 63.5 C25.4 65.6 22 65.6 19.9 63.5 L16.5 60.1 C14.4 58 14.4 54.6 16.5 52.5 Z"
+          fill="rgba(192, 132, 252, 0.22)"
+          stroke={`url(#${gradId})`}
+          strokeWidth="3"
+          strokeLinejoin="round"
+          className="x-arm-stroke"
+          style={delayStyle}
+        />
+      </g>
     </svg>
   );
 }
@@ -37,10 +84,10 @@ function CrispGearIcon() {
   return (
     <svg
       viewBox="0 0 24 24"
-      className="w-7 h-7 sm:w-8 sm:h-8 transition-transform duration-500 ease-out group-hover:rotate-90"
+      className="w-6 h-6 sm:w-7 sm:h-7 transition-transform duration-500 ease-out group-hover:rotate-90"
       fill="none"
       stroke="currentColor"
-      strokeWidth="1.65"
+      strokeWidth="1.7"
       strokeLinecap="round"
       strokeLinejoin="round"
     >
@@ -64,7 +111,7 @@ const INFO_MODALS = {
     title: 'אודות',
     items: [
       'קליקפייט (ClickFight) היא חוויית במה אינטראקטיבית חיה על מסך מפוצל, המיועדת לאולמות, אירועים והקרנות קהל.',
-      'המערכת משלבת הקרנת וידאו מקומית מיידית באיכות גבוהה עם הצבעה טלפונית חיה בזמן אמת — ללא תלות באינטרנט.',
+      'המערכת משלבת הקרנת וידאו מהירה באיכות גבוהה עם הצבעה טלפונית חיה בזמן אמת.',
       'שתי קבוצות מתחרות במקביל במסלולים מסתעפים, כשכל החלטה משנה את הקצב ואת הדרך אל הניצחון.',
     ],
   },
@@ -73,11 +120,19 @@ const INFO_MODALS = {
     items: [
       'הפקה ויוצרים: JKS GAMING',
       'פיתוח ועיצוב מערכת: Beekrav©',
-      'גרסה: ClickFight 1.1',
-      'אתר רשמי: WWW.CLICKFIGHT.COM',
+      'גרסה: ClickFight 2.0',
+      'אתר רשמי: CLICKFIGHT-GAME.ONRENDER.COM',
     ],
   },
 };
+
+const SCATTERED_X_MARKS = [
+  { id: 'bg1', pos: 'top-[22%] left-[9%]', size: 'w-7 h-7', delay: '0.7s', opacity: 'opacity-40' },
+  { id: 'bg2', pos: 'bottom-[21%] left-[12%]', size: 'w-8 h-8', delay: '1.6s', opacity: 'opacity-35' },
+  { id: 'bg3', pos: 'top-[24%] right-[11%]', size: 'w-7 h-7', delay: '2.2s', opacity: 'opacity-40' },
+  { id: 'bg4', pos: 'bottom-[23%] right-[13%]', size: 'w-8 h-8', delay: '1.1s', opacity: 'opacity-35' },
+  { id: 'bg5', pos: 'top-[19%] left-[42%]', size: 'w-5 h-5', delay: '2.8s', opacity: 'opacity-25' },
+];
 
 export default function MainMenu({
   settings,
@@ -126,14 +181,88 @@ export default function MainMenu({
         <div className="pointer-events-none fixed inset-0 z-0 arena-bg-image" />
       )}
 
-      {/* Top-Left Settings Gear (+ subtle Fullscreen toggle) */}
-      <div className="fixed top-[7.5%] left-[6.8%] z-30 flex items-center gap-3">
+      {/* Dynamic Subtle Changing Arena Spotlights */}
+      <div className="pointer-events-none fixed inset-0 z-[2] overflow-hidden">
+        <div
+          className="absolute -top-24 -left-24 w-[48vw] h-[48vw] rounded-full blur-[110px] animate-ambient-a"
+          style={{ background: 'radial-gradient(circle, rgba(34,211,238,0.28) 0%, transparent 70%)' }}
+        />
+        <div
+          className="absolute -bottom-28 -right-24 w-[52vw] h-[52vw] rounded-full blur-[120px] animate-ambient-b"
+          style={{ background: 'radial-gradient(circle, rgba(168,85,247,0.34) 0%, transparent 70%)' }}
+        />
+        <div
+          className="absolute top-1/3 left-1/2 -translate-x-1/2 w-[38vw] h-[24vw] rounded-full blur-[100px] animate-ambient-a"
+          style={{
+            background: 'radial-gradient(circle, rgba(232,121,249,0.16) 0%, transparent 72%)',
+            animationDelay: '3s',
+          }}
+        />
+      </div>
+
+      {/* Moving LED Border Rails (Subtle Cyber Frame Lines) */}
+      <div className="pointer-events-none fixed inset-0 z-[5] overflow-hidden">
+        {/* Top LED Rail */}
+        <div className="absolute top-[3.6%] left-[5%] right-[5%] h-[1px] bg-white/[0.08] overflow-hidden">
+          <div className="w-1/4 h-full bg-gradient-to-r from-transparent via-[#22d3ee] to-transparent shadow-[0_0_12px_#22d3ee] animate-led-h" />
+        </div>
+        {/* Bottom LED Rail */}
+        <div className="absolute bottom-[3.6%] left-[5%] right-[5%] h-[1px] bg-white/[0.08] overflow-hidden">
+          <div
+            className="w-1/4 h-full bg-gradient-to-r from-transparent via-[#c084fc] to-transparent shadow-[0_0_12px_#c084fc] animate-led-h-rev"
+            style={{ animationDelay: '1.4s' }}
+          />
+        </div>
+        {/* Left Vertical LED Rail */}
+        <div className="absolute left-[3.2%] top-[12%] bottom-[12%] w-[1px] bg-white/[0.07] overflow-hidden">
+          <div className="w-full h-1/4 bg-gradient-to-b from-transparent via-[#22d3ee] to-transparent shadow-[0_0_12px_#22d3ee] animate-led-v" />
+        </div>
+        {/* Right Vertical LED Rail */}
+        <div className="absolute right-[3.2%] top-[12%] bottom-[12%] w-[1px] bg-white/[0.07] overflow-hidden">
+          <div
+            className="w-full h-1/4 bg-gradient-to-b from-transparent via-[#c084fc] to-transparent shadow-[0_0_12px_#c084fc] animate-led-v"
+            style={{ animationDelay: '2.1s' }}
+          />
+        </div>
+      </div>
+
+      {/* Scattered Background Shattering X Marks */}
+      <div className="pointer-events-none fixed inset-0 z-[6] overflow-hidden">
+        {SCATTERED_X_MARKS.map((m) => (
+          <div key={m.id} className={`absolute ${m.pos}`}>
+            <ShatterGlowingX
+              idSuffix={m.id}
+              sizeClass={m.size}
+              delay={m.delay}
+              opacityClass={m.opacity}
+            />
+          </div>
+        ))}
+      </div>
+
+      {/* Additional Subtle Animated Directional Chevrons */}
+      <div className="pointer-events-none fixed top-[22%] left-1/2 -translate-x-1/2 z-[7] opacity-40 hidden sm:flex items-center gap-6">
+        <AnimatedChevrons direction="left" color="#67e8f9" className="scale-75" />
+        <span className="w-16 h-[1px] bg-gradient-to-r from-[#22d3ee]/40 via-white/30 to-[#c084fc]/40" />
+        <AnimatedChevrons direction="right" color="#d8b4fe" className="scale-75" />
+      </div>
+
+      <div className="pointer-events-none fixed bottom-[20%] left-[6.5%] z-[7] opacity-45 hidden md:block">
+        <AnimatedChevrons direction="right" color="#22d3ee" className="scale-[0.8]" />
+      </div>
+
+      <div className="pointer-events-none fixed bottom-[20%] right-[6.5%] z-[7] opacity-45 hidden md:block">
+        <AnimatedChevrons direction="left" color="#c084fc" className="scale-[0.8]" />
+      </div>
+
+      {/* Top-Left Settings Gear + Fullscreen Toggle (Matched Subtle/Faded Tone) */}
+      <div className="fixed top-[7%] left-[6%] z-30 flex items-center gap-2.5">
         <button
           type="button"
           onClick={onOpenAdmin}
           aria-label="הגדרות"
           data-testid="open-admin-btn"
-          className="group p-2 rounded-full text-white/90 hover:text-white hover:drop-shadow-[0_0_12px_rgba(192,132,252,0.85)] transition-all"
+          className="group p-2 rounded-full text-white/40 hover:text-white/95 hover:drop-shadow-[0_0_12px_rgba(192,132,252,0.85)] transition-all"
         >
           <CrispGearIcon />
         </button>
@@ -142,23 +271,24 @@ export default function MainMenu({
           type="button"
           onClick={onToggleFullscreen}
           aria-label="מסך מלא"
-          className="p-2 rounded-full text-white/35 hover:text-white/95 transition-all"
+          title="מסך מלא (F)"
+          className="p-2 rounded-full text-white/40 hover:text-white/95 hover:drop-shadow-[0_0_12px_rgba(34,211,238,0.85)] transition-all"
         >
           <Maximize2 className="w-5 h-5" strokeWidth={1.7} />
         </button>
       </div>
 
-      {/* Top-Right Navigation (Exact 1:1 Reference Positioning & Order) */}
+      {/* Top-Right Navigation */}
       <nav
         dir="rtl"
         aria-label="תפריט ראשי"
-        className="fixed top-[8.8%] right-[5.5%] z-30 flex items-center gap-8 sm:gap-14 md:gap-20 lg:gap-24"
+        className="fixed top-[8%] right-[5.5%] z-30 flex items-center gap-7 sm:gap-12 md:gap-16 lg:gap-20"
       >
         <button
           type="button"
           onClick={onOpenStories}
           data-testid="nav-stories"
-          className="relative py-1 text-base sm:text-lg md:text-xl font-bold text-white/95 hover:text-white tracking-wide transition-all hover:drop-shadow-[0_0_14px_rgba(34,211,238,0.85)] after:content-[''] after:absolute after:bottom-0 after:right-0 after:w-0 hover:after:w-full after:h-[2px] after:bg-gradient-to-l after:from-[#22d3ee] after:to-[#c084fc] after:transition-all after:duration-300"
+          className="relative py-1 text-base sm:text-lg md:text-xl font-display font-bold text-white/95 hover:text-white tracking-wider transition-all hover:drop-shadow-[0_0_14px_rgba(34,211,238,0.9)] after:content-[''] after:absolute after:bottom-0 after:right-0 after:w-0 hover:after:w-full after:h-[2px] after:bg-gradient-to-l after:from-[#22d3ee] after:to-[#c084fc] after:transition-all after:duration-300"
         >
           סיפורים
         </button>
@@ -167,7 +297,7 @@ export default function MainMenu({
           type="button"
           onClick={() => setActiveModal('guide')}
           data-testid="nav-guide"
-          className="relative py-1 text-base sm:text-lg md:text-xl font-bold text-white/90 hover:text-white tracking-wide transition-all hover:drop-shadow-[0_0_14px_rgba(192,132,252,0.85)] after:content-[''] after:absolute after:bottom-0 after:right-0 after:w-0 hover:after:w-full after:h-[2px] after:bg-gradient-to-l after:from-[#22d3ee] after:to-[#c084fc] after:transition-all after:duration-300"
+          className="relative py-1 text-base sm:text-lg md:text-xl font-display font-bold text-white/90 hover:text-white tracking-wider transition-all hover:drop-shadow-[0_0_14px_rgba(192,132,252,0.9)] after:content-[''] after:absolute after:bottom-0 after:right-0 after:w-0 hover:after:w-full after:h-[2px] after:bg-gradient-to-l after:from-[#22d3ee] after:to-[#c084fc] after:transition-all after:duration-300"
         >
           הדרכה
         </button>
@@ -176,7 +306,7 @@ export default function MainMenu({
           type="button"
           onClick={() => setActiveModal('about')}
           data-testid="nav-about"
-          className="relative py-1 text-base sm:text-lg md:text-xl font-bold text-white/90 hover:text-white tracking-wide transition-all hover:drop-shadow-[0_0_14px_rgba(192,132,252,0.85)] after:content-[''] after:absolute after:bottom-0 after:right-0 after:w-0 hover:after:w-full after:h-[2px] after:bg-gradient-to-l after:from-[#22d3ee] after:to-[#c084fc] after:transition-all after:duration-300"
+          className="relative py-1 text-base sm:text-lg md:text-xl font-display font-bold text-white/90 hover:text-white tracking-wider transition-all hover:drop-shadow-[0_0_14px_rgba(192,132,252,0.9)] after:content-[''] after:absolute after:bottom-0 after:right-0 after:w-0 hover:after:w-full after:h-[2px] after:bg-gradient-to-l after:from-[#22d3ee] after:to-[#c084fc] after:transition-all after:duration-300"
         >
           אודות
         </button>
@@ -185,23 +315,23 @@ export default function MainMenu({
           type="button"
           onClick={() => setActiveModal('credits')}
           data-testid="nav-credits"
-          className="relative py-1 text-base sm:text-lg md:text-xl font-bold text-white/90 hover:text-white tracking-wide transition-all hover:drop-shadow-[0_0_14px_rgba(192,132,252,0.85)] after:content-[''] after:absolute after:bottom-0 after:right-0 after:w-0 hover:after:w-full after:h-[2px] after:bg-gradient-to-l after:from-[#22d3ee] after:to-[#c084fc] after:transition-all after:duration-300"
+          className="relative py-1 text-base sm:text-lg md:text-xl font-display font-bold text-white/90 hover:text-white tracking-wider transition-all hover:drop-shadow-[0_0_14px_rgba(192,132,252,0.9)] after:content-[''] after:absolute after:bottom-0 after:right-0 after:w-0 hover:after:w-full after:h-[2px] after:bg-gradient-to-l after:from-[#22d3ee] after:to-[#c084fc] after:transition-all after:duration-300"
         >
           קרדיטים
         </button>
       </nav>
 
-      {/* Center Stage Composition: Floating X (Left) | Title Logo with Neon LED Contour Sweep | Floating X (Right) */}
+      {/* Center Stage Composition: Perfectly Centered Logo + Symmetric Shattering Hero X Icons */}
       <main className="relative z-10 min-h-screen w-full flex items-center justify-center px-6">
-        {/* Floating Hollow Cyan/Purple X — Left */}
+        {/* Hero Floating Shattering X — Left */}
         <div
           data-testid="floating-x-left"
-          className="pointer-events-none fixed left-[14%] sm:left-[16.5%] top-1/2 -translate-y-1/2 z-20"
+          className="pointer-events-none fixed left-[14%] sm:left-[16%] top-1/2 -translate-y-1/2 z-20"
         >
-          <HollowGlowingX />
+          <ShatterGlowingX idSuffix="heroL" delay="0s" />
         </div>
 
-        {/* Center Title Logo with Contour Neon LED Sweep */}
+        {/* Dead-Center Title Logo (optically compensated for image margins + eager sync decode) */}
         <div
           onClick={onOpenStories}
           role="button"
@@ -210,7 +340,7 @@ export default function MainMenu({
             if (e.key === 'Enter' || e.key === ' ') onOpenStories();
           }}
           aria-label="פייט קליק — כניסה לסיפורים"
-          className="group relative cursor-pointer flex items-center justify-center transition-transform duration-500 hover:scale-[1.02] focus:outline-none"
+          className="group relative cursor-pointer flex items-center justify-center transition-transform duration-500 hover:scale-[1.03] focus:outline-none"
         >
           {customLogo ? (
             isVideoAsset(customLogo) ? (
@@ -228,15 +358,20 @@ export default function MainMenu({
               <img
                 src={customLogo}
                 alt="פייט קליק"
+                decoding="sync"
+                loading="eager"
                 data-testid="custom-brand-logo-img"
                 className="w-[min(54vw,520px)] max-h-[44vh] object-contain"
               />
             )
           ) : (
-            <div className="relative w-[min(52vw,520px)] sm:w-[min(42vw,530px)]">
+            <div className="relative w-[min(52vw,520px)] sm:w-[min(42vw,540px)] translate-x-[2.5%] -translate-y-[3%]">
               <img
                 src="/assets/title-logo.png"
                 alt="פייט קליק"
+                decoding="sync"
+                loading="eager"
+                fetchPriority="high"
                 data-testid="main-title-logo"
                 className="w-full h-auto object-contain animate-title-edge-glow"
               />
@@ -249,40 +384,40 @@ export default function MainMenu({
           )}
         </div>
 
-        {/* Floating Hollow Cyan/Purple X — Right */}
+        {/* Hero Floating Shattering X — Right */}
         <div
           data-testid="floating-x-right"
-          className="pointer-events-none fixed right-[16.5%] sm:right-[18.5%] top-1/2 -translate-y-1/2 z-20"
+          className="pointer-events-none fixed right-[14%] sm:right-[16%] top-1/2 -translate-y-1/2 z-20"
         >
-          <HollowGlowingX right />
+          <ShatterGlowingX idSuffix="heroR" delay="0.35s" />
         </div>
       </main>
 
-      {/* Far-Right Vertical "2027 ©" Accent (1:1 Reference Match) */}
+      {/* Far-Right Vertical "2027 ©" Accent with Subtle LED Glow */}
       <div
         dir="ltr"
         data-testid="vertical-year-mark"
-        className="pointer-events-none fixed right-[4.4%] top-1/2 -translate-y-1/2 z-20 flex flex-col items-center gap-3.5"
+        className="pointer-events-none fixed right-[4.6%] top-1/2 -translate-y-1/2 z-20 flex flex-col items-center gap-3.5"
       >
-        <span className="w-px h-7 bg-white/40" />
-        <span className="[writing-mode:vertical-rl] text-[11px] font-semibold tracking-[0.22em] text-white/80">
+        <span className="w-px h-8 bg-gradient-to-b from-transparent via-[#22d3ee]/70 to-white/50" />
+        <span className="[writing-mode:vertical-rl] text-[11px] font-hud font-bold tracking-[0.24em] text-white/80">
           2027 ©
         </span>
-        <span className="w-px h-7 bg-white/40" />
+        <span className="w-px h-8 bg-gradient-to-t from-transparent via-[#c084fc]/70 to-white/50" />
       </div>
 
-      {/* Footer Accents (1:1 Reference Match) */}
+      {/* Footer Accents with Live URL */}
       <div
         dir="ltr"
         data-testid="footer-jks"
-        className="pointer-events-none fixed bottom-[6.5%] left-[7.5%] z-20 text-xs sm:text-sm font-bold tracking-[0.14em] text-white/95 uppercase"
+        className="pointer-events-none fixed bottom-[6.2%] left-[6.8%] z-20 text-xs sm:text-sm font-hud font-bold tracking-[0.16em] text-white/95 uppercase"
       >
         JKS GAMING
       </div>
 
       <div
         data-testid="footer-chevrons"
-        className="pointer-events-none fixed bottom-[6%] left-1/2 -translate-x-1/2 z-20"
+        className="pointer-events-none fixed bottom-[5.8%] left-1/2 -translate-x-1/2 z-20"
       >
         <AnimatedChevrons />
       </div>
@@ -290,9 +425,9 @@ export default function MainMenu({
       <div
         dir="ltr"
         data-testid="footer-domain"
-        className="pointer-events-none fixed bottom-[6.5%] right-[6%] z-20 text-xs sm:text-sm font-bold tracking-[0.12em] text-white/95 uppercase"
+        className="pointer-events-none fixed bottom-[6.2%] right-[5.8%] z-20 text-xs sm:text-sm font-hud font-bold tracking-[0.12em] text-white/95 uppercase"
       >
-        WWW.CLICKFIGHT.COM
+        CLICKFIGHT-GAME.ONRENDER.COM
       </div>
 
       {/* Sleek Purple-Navy Glass Info Modal (הדרכה / אודות / קרדיטים) */}
@@ -305,10 +440,10 @@ export default function MainMenu({
           <div
             dir="rtl"
             onClick={(e) => e.stopPropagation()}
-            className="relative w-full max-w-lg rounded-3xl soft-glass-dark p-7 sm:p-9 shadow-[0_28px_80px_rgba(0,0,0,0.75)] ring-1 ring-[#c084fc]/30 animate-page-enter"
+            className="relative w-full max-w-lg rounded-3xl soft-glass-dark p-7 sm:p-9 shadow-[0_28px_80px_rgba(0,0,0,0.75)] ring-1 ring-[#c084fc]/35 animate-page-enter"
           >
             <div className="flex items-center justify-between mb-6 pb-4 border-b border-white/10">
-              <h2 className="text-2xl sm:text-3xl font-display font-black text-white">
+              <h2 className="text-2xl sm:text-3xl font-display font-black text-white tracking-wide">
                 {INFO_MODALS[activeModal].title}
               </h2>
               <button
@@ -324,7 +459,10 @@ export default function MainMenu({
 
             <div className="space-y-4">
               {INFO_MODALS[activeModal].items.map((line, idx) => (
-                <div key={idx} className="flex items-start gap-3 text-sm sm:text-base text-white/85 leading-relaxed">
+                <div
+                  key={idx}
+                  className="flex items-start gap-3 text-sm sm:text-base text-white/85 leading-relaxed"
+                >
                   <span className="mt-2 w-2 h-2 rounded-full bg-gradient-to-tr from-[#22d3ee] to-[#c084fc] shrink-0 shadow-[0_0_10px_rgba(34,211,238,0.8)]" />
                   <span>{line}</span>
                 </div>
