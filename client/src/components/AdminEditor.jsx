@@ -19,6 +19,7 @@ import {
   Download,
   HardDriveUpload,
   Database,
+  Archive,
 } from 'lucide-react';
 import { api } from '../api.js';
 import { sfx } from '../soundEffects.js';
@@ -254,6 +255,50 @@ export default function AdminEditor({
   const [videoDurations, setVideoDurations] = useState({});
   const [storageInfo, setStorageInfo] = useState(null);
   const [importingBackup, setImportingBackup] = useState(false);
+  const [importingZipProgress, setImportingZipProgress] = useState(null);
+
+  const handleExportFullZip = () => {
+    const a = document.createElement('a');
+    a.href = '/api/backup/zip';
+    a.download = `clickfight-full-backup-${new Date().toISOString().slice(0, 10)}.zip`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    showToast('מוריד גיבוי מלא (ZIP)...');
+  };
+
+  const handleImportFullZip = async (e) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    setImportingBackup(true);
+    setImportingZipProgress(0);
+    try {
+      const res = await api.importBackupZip(file, setImportingZipProgress);
+      if (Array.isArray(res.stories)) {
+        onStoriesChanged(res.stories);
+      }
+      if (res.settings) {
+        setSettingsDraft(res.settings);
+        saveLocalVideoDisplay(res.settings);
+        onSettingsChanged(res.settings);
+      }
+      saveClientBackup({ stories: res.stories, settings: res.settings });
+      setDraft(null);
+      setSelectedId(null);
+      const mediaCount = Number(res.restoredMediaCount) || 0;
+      showToast(
+        mediaCount > 0
+          ? `הגיבוי המלא שוחזר! (${mediaCount} קבצי מדיה)`
+          : 'הגיבוי המלא שוחזר בהצלחה!'
+      );
+    } catch (err) {
+      showToast(err.message || 'שגיאה בשחזור גיבוי ZIP');
+    } finally {
+      setImportingBackup(false);
+      setImportingZipProgress(null);
+    }
+  };
 
   useEffect(() => {
     api
@@ -898,32 +943,77 @@ export default function AdminEditor({
               )}
             </div>
 
-            <div className="flex flex-wrap items-center gap-3">
-              <button
-                type="button"
-                onClick={handleExportBackup}
-                data-testid="export-backup-btn"
-                className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-gradient-to-r from-[#22d3ee] to-[#c084fc] text-[#09061a] font-display font-bold text-xs sm:text-sm hover:scale-[1.02] active:scale-95 transition-all shadow-[0_0_20px_rgba(34,211,238,0.28)]"
-              >
-                <Download className="w-4 h-4" strokeWidth={2.4} />
-                <span>ייצא גיבוי (JSON)</span>
-              </button>
+            <div className="space-y-3">
+              {/* Full Media ZIP Backup / Restore (Stories + Settings + All Local Uploaded Videos & Images) */}
+              <div className="flex flex-wrap items-center gap-3">
+                <button
+                  type="button"
+                  onClick={handleExportFullZip}
+                  data-testid="export-backup-zip-btn"
+                  className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-gradient-to-r from-[#22d3ee] to-[#c084fc] text-[#09061a] font-display font-bold text-xs sm:text-sm hover:scale-[1.02] active:scale-95 transition-all shadow-[0_0_20px_rgba(34,211,238,0.28)]"
+                >
+                  <Archive className="w-4 h-4" strokeWidth={2.4} />
+                  <span>ייצא גיבוי מלא (ZIP כולל סרטונים)</span>
+                </button>
 
-              <label
-                data-testid="import-backup-btn"
-                className="cursor-pointer inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-white/[0.08] hover:bg-white/15 ring-1 ring-white/15 text-white font-display font-bold text-xs sm:text-sm transition-all"
-              >
-                <HardDriveUpload className="w-4 h-4 text-[#22d3ee]" strokeWidth={2.2} />
-                <span>{importingBackup ? 'משחזר...' : 'ייבא גיבוי (JSON)'}</span>
-                <input
-                  type="file"
-                  accept="application/json,.json"
-                  disabled={importingBackup}
-                  onChange={handleImportBackupFile}
-                  data-testid="import-backup-input"
-                  className="hidden"
-                />
-              </label>
+                <label
+                  data-testid="import-backup-zip-btn"
+                  className="cursor-pointer inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 ring-1 ring-emerald-400/40 text-emerald-200 font-display font-bold text-xs sm:text-sm transition-all"
+                >
+                  <HardDriveUpload className="w-4 h-4 text-emerald-300" strokeWidth={2.2} />
+                  <span>
+                    {importingZipProgress !== null
+                      ? `משחזר ZIP... ${importingZipProgress}%`
+                      : 'ייבא גיבוי מלא (ZIP)'}
+                  </span>
+                  <input
+                    type="file"
+                    accept=".zip,application/zip,application/x-zip-compressed"
+                    disabled={importingBackup}
+                    onChange={handleImportFullZip}
+                    data-testid="import-backup-zip-input"
+                    className="hidden"
+                  />
+                </label>
+              </div>
+
+              {/* Lightweight JSON-only Backup / Restore (Metadata & External CDN URLs) */}
+              <div className="flex flex-wrap items-center gap-3 pt-1">
+                <button
+                  type="button"
+                  onClick={handleExportBackup}
+                  data-testid="export-backup-btn"
+                  className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-white/[0.06] hover:bg-white/12 ring-1 ring-white/12 text-white/85 font-display font-bold text-xs transition-all"
+                >
+                  <Download className="w-3.5 h-3.5 text-[#67e8f9]" strokeWidth={2.2} />
+                  <span>ייצא גיבוי (JSON)</span>
+                </button>
+
+                <label
+                  data-testid="import-backup-btn"
+                  className="cursor-pointer inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-white/[0.06] hover:bg-white/12 ring-1 ring-white/12 text-white/85 font-display font-bold text-xs transition-all"
+                >
+                  <HardDriveUpload className="w-3.5 h-3.5 text-[#c084fc]" strokeWidth={2.2} />
+                  <span>{importingBackup && importingZipProgress === null ? 'משחזר...' : 'ייבא גיבוי (JSON)'}</span>
+                  <input
+                    type="file"
+                    accept="application/json,.json"
+                    disabled={importingBackup}
+                    onChange={handleImportBackupFile}
+                    data-testid="import-backup-input"
+                    className="hidden"
+                  />
+                </label>
+              </div>
+
+              {importingZipProgress !== null && (
+                <div className="w-full max-w-md h-1.5 rounded-full bg-white/10 overflow-hidden">
+                  <div
+                    className="h-full bg-gradient-to-r from-[#22d3ee] to-emerald-400 transition-all duration-200"
+                    style={{ width: `${importingZipProgress}%` }}
+                  />
+                </div>
+              )}
             </div>
 
             {!storageInfo?.persistent && (

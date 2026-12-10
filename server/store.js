@@ -81,22 +81,43 @@ export function toPortableMediaUrl(url) {
   return url;
 }
 
+export function isReleaseAsset(localUploadPath) {
+  if (!localUploadPath || typeof localUploadPath !== 'string') return false;
+  const manifest = loadReleaseManifest();
+  return Boolean(manifest.assets && manifest.assets[localUploadPath]);
+}
+
 export function mapStoryMediaUrls(story, mapper) {
   if (!story) return story;
+  const prologueMapped = mapper(story.prologueVideoUrl || story.prologueVideo || '');
   return {
     ...story,
     coverImageUrl: story.coverImageUrl ? mapper(story.coverImageUrl) : '',
     lobbyImageUrl: story.lobbyImageUrl ? mapper(story.lobbyImageUrl) : '',
-    prologueVideoUrl: mapper(story.prologueVideoUrl),
+    prologueVideoUrl: prologueMapped,
+    ...(story.prologueVideo ? { prologueVideo: mapper(story.prologueVideo) } : {}),
     winnerVideoUrl: mapper(story.winnerVideoUrl),
     finalVictoryVideo: mapper(story.finalVictoryVideo),
-    scenes: (story.scenes || []).map((sc) => ({
-      ...sc,
-      mainVideo: mapper(sc.mainVideo),
-      failureVideo: mapper(sc.failureVideo),
-      choice1Video: mapper(sc.choice1Video),
-      choice2Video: mapper(sc.choice2Video),
-    })),
+    scenes: (story.scenes || []).map((sc) => {
+      const mainMapped = mapper(sc.mainVideo || sc.actionVideoUrl || '');
+      const mapped = {
+        ...sc,
+        mainVideo: mainMapped,
+        ...(sc.actionVideoUrl ? { actionVideoUrl: mapper(sc.actionVideoUrl) } : {}),
+        ...(sc.idleVideoUrl ? { idleVideoUrl: mapper(sc.idleVideoUrl) } : {}),
+        ...(sc.idleLoopUrl ? { idleLoopUrl: mapper(sc.idleLoopUrl) } : {}),
+        failureVideo: mapper(sc.failureVideo),
+        choice1Video: mapper(sc.choice1Video || sc.choice1?.outcomeVideoUrl || ''),
+        choice2Video: mapper(sc.choice2Video || sc.choice2?.outcomeVideoUrl || ''),
+      };
+      if (sc.choice1 && typeof sc.choice1 === 'object' && sc.choice1.outcomeVideoUrl) {
+        mapped.choice1 = { ...sc.choice1, outcomeVideoUrl: mapper(sc.choice1.outcomeVideoUrl) };
+      }
+      if (sc.choice2 && typeof sc.choice2 === 'object' && sc.choice2.outcomeVideoUrl) {
+        mapped.choice2 = { ...sc.choice2, outcomeVideoUrl: mapper(sc.choice2.outcomeVideoUrl) };
+      }
+      return mapped;
+    }),
   };
 }
 
@@ -202,7 +223,10 @@ export function normalizeScene(scene, index = 0, defaultTimer = 15) {
   return {
     id: scene.id || `scene-${index + 1}`,
     title: scene.title || `סצנה ${index + 1}`,
-    mainVideo: scene.mainVideo ?? scene.actionVideoUrl ?? '',
+    mainVideo: scene.mainVideo || scene.actionVideoUrl || '',
+    ...(scene.actionVideoUrl ? { actionVideoUrl: scene.actionVideoUrl } : {}),
+    ...(scene.idleVideoUrl ? { idleVideoUrl: scene.idleVideoUrl } : {}),
+    ...(scene.idleLoopUrl ? { idleLoopUrl: scene.idleLoopUrl } : {}),
     timerDuration: Math.max(
       1,
       Number(scene.timerDuration ?? scene.voteDuration ?? defaultTimer) || defaultTimer
@@ -211,9 +235,9 @@ export function normalizeScene(scene, index = 0, defaultTimer = 15) {
     choice1Label: scene.choice1Label ?? scene.choice1?.label ?? 'אפשרות 1',
     choice2Label: scene.choice2Label ?? scene.choice2?.label ?? 'אפשרות 2',
     correctChoice,
-    failureVideo: scene.failureVideo ?? legacyFailureVideo,
-    choice1Video: scene.choice1Video ?? scene.choice1?.outcomeVideoUrl ?? '',
-    choice2Video: scene.choice2Video ?? scene.choice2?.outcomeVideoUrl ?? '',
+    failureVideo: scene.failureVideo || legacyFailureVideo || '',
+    choice1Video: scene.choice1Video || scene.choice1?.outcomeVideoUrl || '',
+    choice2Video: scene.choice2Video || scene.choice2?.outcomeVideoUrl || '',
     question: typeof scene.question === 'string' ? scene.question : '',
     choice1Polygon: normalizePolygon(scene.choice1Polygon),
     choice2Polygon: normalizePolygon(scene.choice2Polygon),
@@ -225,6 +249,8 @@ export function normalizeStory(story) {
   return {
     ...story,
     defaultVoteDuration: defaultTimer,
+    prologueVideoUrl: story.prologueVideoUrl || story.prologueVideo || '',
+    winnerVideoUrl: story.winnerVideoUrl || '',
     coverImageUrl: story.coverImageUrl || '',
     lobbyImageUrl: story.lobbyImageUrl || '',
     finalVictoryVideo: story.finalVictoryVideo || '',
@@ -577,6 +603,77 @@ export function exportBackup() {
     stories,
     settings,
   };
+}
+
+/**
+ * Collects all local `/uploads/...` files that exist on disk and are NOT already hosted on GitHub Releases CDN,
+ * so `GET /api/backup/zip` packages `backup.json` + all custom locally uploaded videos/images without bloating
+ * the archive with permanently hosted CDN release assets.
+ */
+export function collectLocalMediaForZip(backupPayload) {
+  ensureDirectories();
+  const relPaths = new Set();
+
+  const maybeAddUrl = (url) => {
+    if (!url || typeof url !== 'string') return;
+    const portable = toPortableMediaUrl(url);
+    if (!portable.startsWith('/uploads/')) return;
+    if (isReleaseAsset(portable)) return; // Already permanently hosted on GitHub Releases CDN
+    const rel = portable.slice('/uploads/'.length).replace(/\\/g, '/').replace(/^\/+/, '');
+    if (!rel || rel.includes('..')) return;
+    relPaths.add(rel);
+  };
+
+  (backupPayload?.stories || []).forEach((s) => {
+    maybeAddUrl(s.coverImageUrl);
+    maybeAddUrl(s.lobbyImageUrl);
+    maybeAddUrl(s.prologueVideoUrl);
+    maybeAddUrl(s.prologueVideo);
+    maybeAddUrl(s.winnerVideoUrl);
+    maybeAddUrl(s.finalVictoryVideo);
+    (s.scenes || []).forEach((sc) => {
+      maybeAddUrl(sc.mainVideo);
+      maybeAddUrl(sc.actionVideoUrl);
+      maybeAddUrl(sc.idleVideoUrl);
+      maybeAddUrl(sc.idleLoopUrl);
+      maybeAddUrl(sc.failureVideo);
+      maybeAddUrl(sc.choice1Video);
+      maybeAddUrl(sc.choice2Video);
+      maybeAddUrl(sc.choice1?.outcomeVideoUrl);
+      maybeAddUrl(sc.choice2?.outcomeVideoUrl);
+    });
+  });
+
+  if (backupPayload?.settings) {
+    maybeAddUrl(backupPayload.settings.customLogoUrl);
+    maybeAddUrl(backupPayload.settings.customBackgroundUrl);
+  }
+
+  // Also sweep top-level UPLOADS_DIR for any other custom uploaded files not in releaseAssets.json
+  try {
+    const entries = fs.readdirSync(UPLOADS_DIR, { withFileTypes: true });
+    for (const entry of entries) {
+      if (!entry.isFile()) continue;
+      const webPath = `/uploads/${entry.name}`;
+      if (!isReleaseAsset(webPath)) {
+        relPaths.add(entry.name);
+      }
+    }
+  } catch {}
+
+  const files = [];
+  for (const rel of relPaths) {
+    const absPath = path.resolve(UPLOADS_DIR, rel);
+    if (!absPath.startsWith(path.resolve(UPLOADS_DIR))) continue;
+    if (fs.existsSync(absPath) && fs.statSync(absPath).isFile()) {
+      files.push({
+        relPath: rel,
+        zipEntryName: `uploads/${rel}`,
+        absPath,
+      });
+    }
+  }
+  return files;
 }
 
 export async function importBackup(payload) {

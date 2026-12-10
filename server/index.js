@@ -5,7 +5,23 @@ import cors from 'cors';
 import multer from 'multer';
 import path from 'path';
 import fs from 'fs';
+import os from 'os';
 import { Readable } from 'stream';
+import { createRequire } from 'module';
+
+const require = createRequire(import.meta.url);
+const archiverMod = require('archiver');
+const unzipper = require('unzipper');
+
+function createZipArchive() {
+  if (typeof archiverMod === 'function') {
+    return archiverMod('zip', { store: true });
+  }
+  if (typeof archiverMod?.ZipArchive === 'function') {
+    return new archiverMod.ZipArchive({ store: true });
+  }
+  throw new Error('Unsupported archiver export shape');
+}
 import {
   ROOT_DIR,
   UPLOADS_DIR,
@@ -21,6 +37,7 @@ import {
   getStorageInfo,
   exportBackup,
   importBackup,
+  collectLocalMediaForZip,
   isUsingReleaseCdn,
   toPublicMediaUrl,
   mapStoryMediaUrls,
@@ -128,6 +145,18 @@ const upload = multer({
   },
 });
 
+// Disk-backed multer for full .zip backups (keeps RAM low even for large multi-video archives)
+const zipUpload = multer({
+  storage: multer.diskStorage({
+    destination: (_req, _file, cb) => cb(null, os.tmpdir()),
+    filename: (_req, _file, cb) =>
+      cb(null, `clickfight-backup-${Date.now()}-${Math.round(Math.random() * 1e6)}.zip`),
+  }),
+  limits: {
+    fileSize: 1500 * 1024 * 1024, // 1.5GB max zip backup
+  },
+});
+
 // ========================
 // Health Check & Backup / Restore API
 // ========================
@@ -162,6 +191,110 @@ app.post('/api/backup/import', async (req, res) => {
     });
   } catch (err) {
     res.status(400).json({ ok: false, error: err.message || 'Invalid backup payload' });
+  }
+});
+
+// Full Backup (.zip) Export: packages backup.json + all local uploaded media files in STORE mode (zero CPU/RAM bloat)
+app.get('/api/backup/zip', (_req, res) => {
+  try {
+    const backup = exportBackup();
+    const localMediaFiles = collectLocalMediaForZip(backup);
+    const dateStr = new Date().toISOString().slice(0, 10);
+
+    res.setHeader('Content-Type', 'application/zip');
+    res.setHeader(
+      'Content-Disposition',
+      `attachment; filename="clickfight-full-backup-${dateStr}.zip"`
+    );
+
+    const archive = createZipArchive();
+    archive.on('error', (err) => {
+      console.error('[Backup ZIP] Export error:', err);
+      if (!res.headersSent) {
+        res.status(500).json({ ok: false, error: 'Failed to build ZIP backup' });
+      } else {
+        res.end();
+      }
+    });
+
+    archive.pipe(res);
+    archive.append(JSON.stringify(backup, null, 2), { name: 'backup.json' });
+
+    for (const file of localMediaFiles) {
+      archive.file(file.absPath, { name: file.zipEntryName });
+    }
+
+    archive.finalize();
+  } catch (err) {
+    console.error('[Backup ZIP] Unexpected export error:', err);
+    if (!res.headersSent) {
+      res.status(500).json({ ok: false, error: err.message || 'Failed to export ZIP backup' });
+    }
+  }
+});
+
+// Full Backup (.zip) Import: restores all local uploaded videos/images into UPLOADS_DIR + restores backup.json
+app.post('/api/backup/import-zip', zipUpload.single('backup'), async (req, res) => {
+  const tmpZipPath = req.file?.path;
+  if (!tmpZipPath) {
+    return res.status(400).json({ ok: false, error: 'לא נבחר קובץ ZIP לשחזור' });
+  }
+
+  try {
+    ensureDirectories();
+    const directory = await unzipper.Open.file(tmpZipPath);
+    let backupPayload = null;
+    let restoredMediaCount = 0;
+    const uploadsRoot = path.resolve(UPLOADS_DIR);
+
+    for (const entry of directory.files) {
+      if (entry.type === 'Directory') continue;
+      const cleanName = String(entry.path || '').replace(/\\/g, '/').replace(/^\/+/, '');
+      if (!cleanName || cleanName.includes('..')) continue;
+
+      if (cleanName === 'backup.json') {
+        const buf = await entry.buffer();
+        backupPayload = JSON.parse(buf.toString('utf-8'));
+      } else if (cleanName.startsWith('uploads/')) {
+        const rel = cleanName.slice('uploads/'.length);
+        if (!rel || rel.includes('..')) continue;
+        const targetPath = path.resolve(uploadsRoot, rel);
+        if (!targetPath.startsWith(uploadsRoot + path.sep) && targetPath !== uploadsRoot) {
+          continue;
+        }
+        fs.mkdirSync(path.dirname(targetPath), { recursive: true });
+        await new Promise((resolve, reject) => {
+          const out = fs.createWriteStream(targetPath);
+          entry.stream().on('error', reject).pipe(out).on('finish', resolve).on('error', reject);
+        });
+        restoredMediaCount += 1;
+      }
+    }
+
+    if (!backupPayload) {
+      return res.status(400).json({ ok: false, error: 'קובץ ה-ZIP אינו מכיל backup.json תקין' });
+    }
+
+    const { stories, settings } = await importBackup(backupPayload);
+    const publicStories = stories.map((s) => mapStoryMediaUrls(s, toPublicMediaUrl));
+    const publicSettings = mapSettingsMediaUrls(settings, toPublicMediaUrl);
+    io.emit('stories:update', publicStories);
+    io.emit('settings:update', publicSettings);
+
+    res.json({
+      ok: true,
+      stories: publicStories,
+      settings: publicSettings,
+      restoredMediaCount,
+      storage: getStorageInfo(),
+    });
+  } catch (err) {
+    console.error('[Backup ZIP] Import error:', err);
+    res.status(400).json({ ok: false, error: err.message || 'שגיאה בשחזור קובץ ה-ZIP' });
+  } finally {
+    try {
+      if (fs.existsSync(tmpZipPath)) fs.unlinkSync(tmpZipPath);
+    } catch {}
   }
 });
 
