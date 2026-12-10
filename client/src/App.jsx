@@ -16,6 +16,7 @@ import {
   preloadStoryVideos,
   isStoryPreloaded,
   revokeStoryVideos,
+  getVideoBlobMap,
 } from './storyPreloader.js';
 import SplashLoading from './components/SplashLoading.jsx';
 import TransitionLoader, {
@@ -52,6 +53,9 @@ export default function App() {
     statusText: '',
   });
   const [videoBlobMap, setVideoBlobMap] = useState({});
+  const [preloadedStoryId, setPreloadedStoryId] = useState(null);
+  const preloadedStoryIdRef = useRef(null);
+  preloadedStoryIdRef.current = preloadedStoryId;
 
   const [stories, setStories] = useState([]);
   const [selectedStoryId, setSelectedStoryId] = useState(null);
@@ -447,6 +451,13 @@ export default function App() {
           };
 
           if (needsFullPreload) {
+            // Only revoke old blobs when switching to a different storyId
+            if (preloadedStoryIdRef.current && preloadedStoryIdRef.current !== targetStory?.id) {
+              revokeStoryVideos();
+              setVideoBlobMap({});
+              setPreloadedStoryId(null);
+            }
+
             setLoader((prev) => ({
               ...prev,
               progress: 8,
@@ -470,9 +481,13 @@ export default function App() {
             }).then((nextBlobMap) => {
               if (seq !== transitionSeqRef.current) return;
               setVideoBlobMap(nextBlobMap);
+              setPreloadedStoryId(targetStory?.id || null);
               mountAndRevealFromRam();
             });
           } else {
+            // Same story already 100% cached in RAM — sync map & skip download completely!
+            setVideoBlobMap({ ...getVideoBlobMap() });
+            if (targetStory?.id) setPreloadedStoryId(targetStory.id);
             mountAndRevealFromRam();
           }
         }
@@ -524,20 +539,17 @@ export default function App() {
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [handleToggleFullscreen]);
 
-  const releaseCachedStoryBlobs = useCallback(() => {
-    revokeStoryVideos();
-    setVideoBlobMap({});
-  }, []);
-
+  // Keep the last story's videoBlobMap cached in RAM when navigating back to Menu, Stories, or Settings
+  // so re-entering the same story is instant (blobs are only revoked when switching to a different storyId).
   const handleOpenStories = useCallback(() => {
     sfx.modalOpen();
-    transitionTo('stories', releaseCachedStoryBlobs);
-  }, [transitionTo, releaseCachedStoryBlobs]);
+    transitionTo('stories');
+  }, [transitionTo]);
 
   const handleBackToStories = useCallback(() => {
     sfx.modalClose();
-    transitionTo('stories', releaseCachedStoryBlobs);
-  }, [transitionTo, releaseCachedStoryBlobs]);
+    transitionTo('stories');
+  }, [transitionTo]);
 
   const handleSelectStory = useCallback(
     (story) => {
@@ -569,15 +581,24 @@ export default function App() {
     api.resetSession().catch(console.error);
   }, []);
 
+  const handlePlayAgain = useCallback(() => {
+    // Cleanly reset votes & game progress and return to Lobby using the already-cached videoBlobMap (zero re-download)
+    transitionTo('lobby', () => {
+      setVotes(INITIAL_VOTES);
+      socket.emit('team:resetVotes', { team: 'click', sceneIndex: 0 });
+      socket.emit('team:resetVotes', { team: 'fight', sceneIndex: 0 });
+    });
+  }, [transitionTo]);
+
   const handleBackToMenu = useCallback(() => {
     sfx.modalClose();
-    transitionTo('menu', releaseCachedStoryBlobs);
-  }, [transitionTo, releaseCachedStoryBlobs]);
+    transitionTo('menu');
+  }, [transitionTo]);
 
   const handleOpenAdmin = useCallback(() => {
     sfx.modalOpen();
-    transitionTo('admin', releaseCachedStoryBlobs);
-  }, [transitionTo, releaseCachedStoryBlobs]);
+    transitionTo('admin');
+  }, [transitionTo]);
 
   const handleVideoDisplayUpdate = useCallback((patch, persistRemote = false) => {
     setSettings((prev) => {
@@ -661,6 +682,7 @@ export default function App() {
         onReady={handleMountedScreenReady}
         onLoadProgress={handleMountedScreenProgress}
         onVideoDisplayChange={handleVideoDisplayUpdate}
+        onPlayAgain={handlePlayAgain}
         onBackToHome={handleBackToMenu}
       />
     );

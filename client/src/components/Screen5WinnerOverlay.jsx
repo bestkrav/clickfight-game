@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Home } from 'lucide-react';
+import { Home, RotateCcw } from 'lucide-react';
 import { ShatterGlowingX } from './MainMenu.jsx';
 import { AnimatedChevrons } from './SplashLoading.jsx';
 import { sfx } from '../soundEffects.js';
@@ -12,6 +12,7 @@ export default function Screen5WinnerOverlay({
   videoBlobMap,
   muted,
   videoDisplayStyle,
+  onPlayAgain,
   onBackToHome,
 }) {
   const endingVideoRef = useRef(null);
@@ -428,18 +429,39 @@ export default function Screen5WinnerOverlay({
 
           <canvas ref={canvasRef} className="pointer-events-none absolute inset-0 z-40" />
 
-          {/* Subtle Clean Home Icon Button (Top-Left, plays modalClose on exit) */}
-          <button
-            type="button"
-            onClick={onBackToHome}
-            data-no-click-sfx="true"
-            aria-label="תפריט ראשי"
-            title="תפריט ראשי"
-            data-testid="winner-home-btn"
-            className="fixed top-6 left-6 z-50 w-12 h-12 rounded-full bg-white/[0.08] hover:bg-white/20 ring-1 ring-white/20 hover:ring-white/50 backdrop-blur-xl flex items-center justify-center text-white/75 hover:text-white transition-all duration-300 hover:scale-105 active:scale-95"
-          >
-            <Home className="w-5 h-5" strokeWidth={1.9} />
-          </button>
+          {/* Top-Left Action Bar: Subtle Home Icon + Sleek Gaming "שחק שוב" (Play Again) Button */}
+          <div className="fixed top-6 left-6 z-50 flex items-center gap-3">
+            <button
+              type="button"
+              onClick={onBackToHome}
+              data-no-click-sfx="true"
+              aria-label="תפריט ראשי"
+              title="תפריט ראשי"
+              data-testid="winner-home-btn"
+              className="w-12 h-12 rounded-full bg-white/[0.08] hover:bg-white/20 ring-1 ring-white/20 hover:ring-white/50 backdrop-blur-xl flex items-center justify-center text-white/75 hover:text-white transition-all duration-300 hover:scale-105 active:scale-95"
+            >
+              <Home className="w-5 h-5" strokeWidth={1.9} />
+            </button>
+
+            {onPlayAgain && (
+              <button
+                type="button"
+                onClick={onPlayAgain}
+                data-testid="winner-play-again-btn"
+                className="group relative overflow-hidden h-12 px-5 rounded-full bg-[#0b0720]/75 hover:bg-[#140e38]/90 backdrop-blur-xl flex items-center gap-2.5 text-sm sm:text-base font-display font-bold tracking-wider text-white transition-all duration-300 hover:scale-105 active:scale-95"
+                style={{
+                  boxShadow: `0 0 22px ${teamColor}44, inset 0 0 0 1px ${teamColor}88`,
+                }}
+              >
+                <RotateCcw
+                  className="w-4 h-4 transition-transform duration-500 group-hover:-rotate-180"
+                  style={{ color: teamColor }}
+                  strokeWidth={2.2}
+                />
+                <span>שחק שוב</span>
+              </button>
+            )}
+          </div>
 
           {/* 3-Line Kinetic Flying Entrance + Continuous Living LED Pulse Typography */}
           <div className="relative z-50 flex flex-col items-center text-center px-6 select-none">

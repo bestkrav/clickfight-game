@@ -59,6 +59,10 @@ export function getVideoBlobMap() {
   return videoBlobMap;
 }
 
+export function getPreloadedStoryId() {
+  return activeStoryId;
+}
+
 export function resolveStoryVideoUrl(originalUrl, explicitMap) {
   if (!originalUrl) return '';
   if (explicitMap && explicitMap[originalUrl]) return explicitMap[originalUrl];

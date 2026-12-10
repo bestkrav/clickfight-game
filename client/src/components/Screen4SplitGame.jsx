@@ -22,6 +22,7 @@ export default function Screen4SplitGame({
   onReady,
   onLoadProgress,
   onVideoDisplayChange,
+  onPlayAgain,
   onBackToHome,
 }) {
   const [winner, setWinner] = useState(null); // null | 'click' | 'fight' | 'tie'
@@ -562,6 +563,7 @@ export default function Screen4SplitGame({
               videoBlobMap={videoBlobMap}
               muted={masterMuted}
               videoDisplayStyle={videoDisplayStyle}
+              onPlayAgain={onPlayAgain}
               onBackToHome={onBackToHome}
             />
           )}
@@ -620,6 +622,7 @@ export default function Screen4SplitGame({
               videoBlobMap={videoBlobMap}
               muted={masterMuted}
               videoDisplayStyle={videoDisplayStyle}
+              onPlayAgain={onPlayAgain}
               onBackToHome={onBackToHome}
             />
           )}
@@ -632,6 +635,7 @@ export default function Screen4SplitGame({
             videoBlobMap={videoBlobMap}
             muted={masterMuted}
             videoDisplayStyle={videoDisplayStyle}
+            onPlayAgain={onPlayAgain}
             onBackToHome={onBackToHome}
           />
         )}
