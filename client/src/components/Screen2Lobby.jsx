@@ -1,6 +1,7 @@
 import React, { useEffect, useState, useRef, useCallback } from 'react';
 import { ArrowRight, Play, UserPlus, RotateCcw, PhoneCall } from 'lucide-react';
 import { api, socket } from '../api.js';
+import { sfx } from '../soundEffects.js';
 import { BrandBackground } from './BrandingMedia.jsx';
 import { AnimatedChevrons } from './SplashLoading.jsx';
 import { ShatterGlowingX } from './MainMenu.jsx';
@@ -43,6 +44,7 @@ export default function Screen2Lobby({
   const triggerCallerJoinEffect = useCallback((team, callerId) => {
     if (team !== 'click' && team !== 'fight') return;
 
+    sfx.callerJoin(team);
     if (team === 'click') setClickPulse((n) => n + 1);
     else setFightPulse((n) => n + 1);
 

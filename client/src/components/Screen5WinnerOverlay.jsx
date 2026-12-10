@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Home } from 'lucide-react';
 import { ShatterGlowingX } from './MainMenu.jsx';
 import { AnimatedChevrons } from './SplashLoading.jsx';
+import { sfx } from '../soundEffects.js';
 
 export default function Screen5WinnerOverlay({
   winner,
@@ -14,6 +15,7 @@ export default function Screen5WinnerOverlay({
   const celebrationVideoRef = useRef(null);
   const canvasRef = useRef(null);
   const hideEndingTimerRef = useRef(null);
+  const victorySfxPlayedRef = useRef(false);
 
   const isClick = winner === 'click';
   const teamLabel = isClick ? 'קליק' : 'פייט';
@@ -133,6 +135,13 @@ export default function Screen5WinnerOverlay({
 
   // Continuous Falling Confetti Animation (runs continuously until exiting screen!)
   const showCelebration = stage === 'celebration' && (celebrationReady || !celebrationVideoSrc);
+
+  // Electronic Victory Triumph Sting when celebration reveals
+  useEffect(() => {
+    if (!showCelebration || muted || victorySfxPlayedRef.current) return;
+    victorySfxPlayedRef.current = true;
+    sfx.victory();
+  }, [showCelebration, muted]);
   useEffect(() => {
     if (!showCelebration) return;
     const canvas = canvasRef.current;

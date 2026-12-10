@@ -10,6 +10,7 @@ import {
 import TeamViewport from './TeamViewport.jsx';
 import Screen5WinnerOverlay from './Screen5WinnerOverlay.jsx';
 import { socket, api } from '../api.js';
+import { sfx } from '../soundEffects.js';
 import { DEFAULT_VIDEO_DISPLAY, getVideoDisplayStyle } from '../videoDisplay.js';
 
 export default function Screen4SplitGame({
@@ -31,6 +32,26 @@ export default function Screen4SplitGame({
   const [gameKey, setGameKey] = useState(1);
   const [simCommand, setSimCommand] = useState(null);
   const [teamStatuses, setTeamStatuses] = useState({ click: null, fight: null });
+
+  // Respect master mute toggle for gameplay SFX, restoring unmuted on exit
+  useEffect(() => {
+    sfx.setMuted(masterMuted);
+    return () => sfx.setMuted(false);
+  }, [masterMuted]);
+
+  // Live Audience Vote SFX: crisp, throttled digital pop whenever a live vote arrives
+  useEffect(() => {
+    const onIvrEvent = (evt) => {
+      if (winner || masterMuted) return;
+      if (evt?.type === 'vote') {
+        sfx.liveVote(evt.meta?.team, evt.meta?.choice);
+      }
+    };
+    socket.on('ivr:event', onIvrEvent);
+    return () => {
+      socket.off('ivr:event', onIvrEvent);
+    };
+  }, [winner, masterMuted]);
 
   // Configurable opening team-side intro ("קליק" on left, "פייט" on right)
   const teamIntroDurationSec = Math.max(0, Number(settings?.teamIntroDuration ?? 4));

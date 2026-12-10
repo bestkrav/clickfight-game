@@ -1,7 +1,8 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { Maximize2, X } from 'lucide-react';
 import { AnimatedChevrons } from './SplashLoading.jsx';
 import { isVideoAsset } from './BrandingMedia.jsx';
+import { sfx } from '../soundEffects.js';
 
 export function ShatterGlowingX({
   idSuffix = 'l',
@@ -142,14 +143,24 @@ export default function MainMenu({
 }) {
   const [activeModal, setActiveModal] = useState(null); // null | 'guide' | 'about' | 'credits'
 
+  const openInfoModal = useCallback((modalKey) => {
+    sfx.modalOpen();
+    setActiveModal(modalKey);
+  }, []);
+
+  const closeInfoModal = useCallback(() => {
+    sfx.modalClose();
+    setActiveModal(null);
+  }, []);
+
   useEffect(() => {
     if (!activeModal) return;
     const onKey = (e) => {
-      if (e.key === 'Escape') setActiveModal(null);
+      if (e.key === 'Escape') closeInfoModal();
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [activeModal]);
+  }, [activeModal, closeInfoModal]);
 
   const customBg = settings?.customBackgroundUrl;
   const customLogo = settings?.customLogoUrl;
@@ -295,7 +306,8 @@ export default function MainMenu({
 
         <button
           type="button"
-          onClick={() => setActiveModal('guide')}
+          onClick={() => openInfoModal('guide')}
+          data-no-sfx="true"
           data-testid="nav-guide"
           className="relative py-1 text-base sm:text-lg md:text-xl font-display font-bold text-white/90 hover:text-white tracking-wider transition-all hover:drop-shadow-[0_0_14px_rgba(192,132,252,0.9)] after:content-[''] after:absolute after:bottom-0 after:right-0 after:w-0 hover:after:w-full after:h-[2px] after:bg-gradient-to-l after:from-[#22d3ee] after:to-[#c084fc] after:transition-all after:duration-300"
         >
@@ -304,7 +316,8 @@ export default function MainMenu({
 
         <button
           type="button"
-          onClick={() => setActiveModal('about')}
+          onClick={() => openInfoModal('about')}
+          data-no-sfx="true"
           data-testid="nav-about"
           className="relative py-1 text-base sm:text-lg md:text-xl font-display font-bold text-white/90 hover:text-white tracking-wider transition-all hover:drop-shadow-[0_0_14px_rgba(192,132,252,0.9)] after:content-[''] after:absolute after:bottom-0 after:right-0 after:w-0 hover:after:w-full after:h-[2px] after:bg-gradient-to-l after:from-[#22d3ee] after:to-[#c084fc] after:transition-all after:duration-300"
         >
@@ -313,7 +326,8 @@ export default function MainMenu({
 
         <button
           type="button"
-          onClick={() => setActiveModal('credits')}
+          onClick={() => openInfoModal('credits')}
+          data-no-sfx="true"
           data-testid="nav-credits"
           className="relative py-1 text-base sm:text-lg md:text-xl font-display font-bold text-white/90 hover:text-white tracking-wider transition-all hover:drop-shadow-[0_0_14px_rgba(192,132,252,0.9)] after:content-[''] after:absolute after:bottom-0 after:right-0 after:w-0 hover:after:w-full after:h-[2px] after:bg-gradient-to-l after:from-[#22d3ee] after:to-[#c084fc] after:transition-all after:duration-300"
         >
@@ -433,7 +447,7 @@ export default function MainMenu({
       {/* Sleek Purple-Navy Glass Info Modal (הדרכה / אודות / קרדיטים) */}
       {activeModal && INFO_MODALS[activeModal] && (
         <div
-          onClick={() => setActiveModal(null)}
+          onClick={closeInfoModal}
           data-testid={`info-modal-${activeModal}`}
           className="fixed inset-0 z-50 bg-[#09061a]/75 backdrop-blur-md flex items-center justify-center p-6 animate-fade-in"
         >
@@ -448,7 +462,8 @@ export default function MainMenu({
               </h2>
               <button
                 type="button"
-                onClick={() => setActiveModal(null)}
+                onClick={closeInfoModal}
+                data-no-sfx="true"
                 aria-label="סגור"
                 data-testid="close-info-modal"
                 className="w-9 h-9 rounded-full bg-white/[0.06] hover:bg-white/15 flex items-center justify-center text-white/75 hover:text-white transition-all"

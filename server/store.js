@@ -94,6 +94,7 @@ export const DEFAULT_SETTINGS = {
   ivrPrompt: 'חייגו עכשיו מהנייד שלכם כדי להיכנס לקבוצה, והקישו 1 או 2 בזמן ההצבעה!',
   defaultVoteDuration: 15,
   teamIntroDuration: 4,
+  sfxVolume: 0.75,
   duckingVolume: 0.35,
   clickVolume: 1.0,
   fightVolume: 1.0,

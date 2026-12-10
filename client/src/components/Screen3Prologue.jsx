@@ -13,12 +13,14 @@ export default function Screen3Prologue({
   const videoRef = useRef(null);
   const hideTimerRef = useRef(null);
   const completedRef = useRef(false);
+  const hasStartedRef = useRef(false);
   const readyReportedRef = useRef(false);
   const onReadyRef = useRef(onReady);
   onReadyRef.current = onReady;
 
   const [isPlaying, setIsPlaying] = useState(!holdPlayback);
   const [videoReady, setVideoReady] = useState(false);
+  const [ended, setEnded] = useState(false);
   const [showControls, setShowControls] = useState(false);
 
   const hasVideo = Boolean(story.prologueVideoUrl);
@@ -36,14 +38,24 @@ export default function Screen3Prologue({
   const triggerComplete = useCallback(() => {
     if (completedRef.current) return;
     completedRef.current = true;
+    // Immediately freeze & hide the video so it can never snap back to frame 0 during exit transition
+    const v = videoRef.current;
+    if (v) {
+      try {
+        v.pause();
+      } catch {}
+    }
+    setEnded(true);
     onComplete?.();
   }, [onComplete]);
 
   // Reset readiness tracking when prologue video source changes
   useEffect(() => {
     completedRef.current = false;
+    hasStartedRef.current = false;
     readyReportedRef.current = false;
     setVideoReady(false);
+    setEnded(false);
 
     if (!hasVideo) {
       reportReady();
@@ -56,20 +68,23 @@ export default function Screen3Prologue({
     }
   }, [hasVideo, story.prologueVideoUrl, reportReady]);
 
-  // Start playback ONLY once the transition loader lifts (holdPlayback === false)
-  // while keeping video decoded on Frame 0 behind the loader
+  // Start playback ONLY once the transition loader lifts (holdPlayback === false).
+  // Never reset currentTime = 0 after playback has already started or ended (prevents frame-0 flash on exit!).
   useEffect(() => {
     const video = videoRef.current;
-    if (!hasVideo || !video) return;
+    if (!hasVideo || !video || completedRef.current) return;
 
     if (holdPlayback) {
-      try {
-        video.pause();
-        video.currentTime = 0;
-      } catch {}
+      if (!hasStartedRef.current) {
+        try {
+          video.pause();
+          video.currentTime = 0;
+        } catch {}
+      }
       return;
     }
 
+    hasStartedRef.current = true;
     const safetyId = setTimeout(() => setVideoReady(true), 1800);
     try {
       video.currentTime = 0;
@@ -90,14 +105,14 @@ export default function Screen3Prologue({
 
   // Fallback auto-advance if story has no prologue video uploaded
   useEffect(() => {
-    if (hasVideo || holdPlayback) return;
+    if (hasVideo || holdPlayback || ended) return;
     const id = setTimeout(() => triggerComplete(), 2500);
     return () => clearTimeout(id);
-  }, [hasVideo, holdPlayback, triggerComplete]);
+  }, [hasVideo, holdPlayback, ended, triggerComplete]);
 
   // Silent keyboard controls (Space = play/pause, Enter/ArrowLeft = skip to lobby)
   useEffect(() => {
-    if (holdPlayback) return;
+    if (holdPlayback || ended) return;
     const onKeyDown = (e) => {
       if (e.code === 'Space') {
         e.preventDefault();
@@ -110,11 +125,11 @@ export default function Screen3Prologue({
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [holdPlayback, triggerComplete, onBack]);
+  }, [holdPlayback, ended, triggerComplete, onBack]);
 
   const togglePlayPause = () => {
     const v = videoRef.current;
-    if (!v) return;
+    if (!v || completedRef.current) return;
     if (v.paused) {
       v.play().then(() => setIsPlaying(true)).catch(() => {});
     } else {
@@ -145,9 +160,10 @@ export default function Screen3Prologue({
       onMouseMove={handleMouseMove}
       onMouseLeave={handleMouseLeave}
       data-testid="screen-prologue"
+      data-prologue-ended={String(ended)}
       className="fixed inset-0 bg-black flex items-center justify-center overflow-hidden select-none"
     >
-      {/* Pure Fullscreen Video on Pure Black (#000000), decoded before reveal */}
+      {/* Pure Fullscreen Video on Pure Black (#000000), decoded before reveal & frozen/covered on end */}
       {hasVideo ? (
         <video
           ref={videoRef}
@@ -167,8 +183,12 @@ export default function Screen3Prologue({
           onEnded={triggerComplete}
           onPlay={() => setIsPlaying(true)}
           onPause={() => setIsPlaying(false)}
-          className={`w-full h-full transition-opacity duration-200 ${
-            videoReady ? 'opacity-100' : 'opacity-0'
+          className={`w-full h-full ${
+            ended
+              ? 'opacity-0'
+              : videoReady
+              ? 'opacity-100 transition-opacity duration-200'
+              : 'opacity-0 transition-opacity duration-200'
           }`}
         />
       ) : (
@@ -204,7 +224,7 @@ export default function Screen3Prologue({
       {/* Hover-Only Minimal Icon Controls: Back Arrow & Play/Pause */}
       <div
         className={`fixed top-6 right-6 z-20 transition-opacity duration-300 ${
-          showControls ? 'opacity-100' : 'opacity-0 pointer-events-none'
+          showControls && !ended ? 'opacity-100' : 'opacity-0 pointer-events-none'
         }`}
       >
         <button
@@ -218,7 +238,7 @@ export default function Screen3Prologue({
         </button>
       </div>
 
-      {hasVideo && (
+      {hasVideo && !ended && (
         <div
           className={`fixed inset-0 z-10 flex items-center justify-center pointer-events-none transition-opacity duration-300 ${
             showControls || (!isPlaying && !holdPlayback) ? 'opacity-100' : 'opacity-0'

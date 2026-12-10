@@ -18,6 +18,7 @@ import {
   Layers,
 } from 'lucide-react';
 import { api } from '../api.js';
+import { sfx } from '../soundEffects.js';
 import { isVideoAsset, BrandLogo } from './BrandingMedia.jsx';
 import {
   DEFAULT_VIDEO_DISPLAY,
@@ -865,11 +866,56 @@ export default function AdminEditor({
             </div>
           </div>
 
-          {/* Smart Audio Focus Volume Sliders (Moved here from גרפיקה) */}
+          {/* Smart Audio Focus Volume Sliders + Electronic Gaming SFX Volume */}
           <div className="soft-glass rounded-2xl p-6 sm:p-8 space-y-6">
             <h3 className="text-base font-display font-bold text-white pb-3 border-b border-white/[0.08]">
-              עוצמות שמע ומיקסר חכם (Smart Audio Focus)
+              עוצמות שמע, אפקטים קוליים (SFX) ומיקסר חכם
             </h3>
+
+            {/* Global Electronic SFX Volume */}
+            <div className="space-y-2 pb-4 border-b border-white/[0.07]">
+              <div className="flex items-center justify-between gap-3 text-xs sm:text-sm font-semibold">
+                <span className="text-[#67e8f9]">עוצמת אפקטים קוליים (SFX) — כפתורים, לובי והצבעות</span>
+                <div className="flex items-center gap-2.5">
+                  <button
+                    type="button"
+                    data-no-sfx="true"
+                    data-testid="admin-test-sfx-btn"
+                    onClick={() => {
+                      sfx.setVolume(settingsDraft.sfxVolume ?? 0.75);
+                      sfx.promptAppear();
+                    }}
+                    className="px-2.5 py-1 rounded-lg bg-[#22d3ee]/15 hover:bg-[#22d3ee]/30 text-[11px] font-display font-bold text-[#67e8f9] ring-1 ring-[#22d3ee]/35 transition-all"
+                  >
+                    בדוק צליל
+                  </button>
+                  <span
+                    dir="ltr"
+                    data-testid="admin-sfx-volume-value"
+                    className="tabular-nums font-hud font-bold text-white min-w-[42px] text-left"
+                  >
+                    {Math.round((settingsDraft.sfxVolume ?? 0.75) * 100)}%
+                  </span>
+                </div>
+              </div>
+              <input
+                type="range"
+                min={0}
+                max={100}
+                step={1}
+                data-testid="admin-slider-sfx-vol"
+                value={Math.round((settingsDraft.sfxVolume ?? 0.75) * 100)}
+                onChange={(e) => {
+                  const nextVol = Number(e.target.value) / 100;
+                  sfx.setVolume(nextVol);
+                  setSettingsDraft({
+                    ...settingsDraft,
+                    sfxVolume: nextVol,
+                  });
+                }}
+                className="w-full accent-[#22D3EE] cursor-pointer"
+              />
+            </div>
 
             <div className="space-y-2">
               <div className="flex items-center justify-between text-xs sm:text-sm font-semibold">

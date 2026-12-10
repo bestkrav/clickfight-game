@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState, useCallback } from 'react';
+import { sfx } from '../soundEffects.js';
 
 export default function TeamViewport({
   team,
@@ -61,6 +62,7 @@ export default function TeamViewport({
   const mutedRef = useRef(muted);
   const lastCmdIdRef = useRef(null);
   const lockedRoundRef = useRef('');
+  const lastCountdownTickRef = useRef(null);
 
   deckRef.current = deck;
   activeSlotRef.current = deck.activeSlot;
@@ -287,6 +289,7 @@ export default function TeamViewport({
       setPhase('finished');
       onTeamWin(team);
     } else {
+      sfx.sceneTransition();
       setSceneIndex(nextIdx);
       setPhase('main');
       setRunNonce((n) => n + 1);
@@ -297,10 +300,12 @@ export default function TeamViewport({
     (remaining, effectiveDur) => {
       if (votingActiveRef.current || winnerRef.current) return;
       votingActiveRef.current = true;
+      lastCountdownTickRef.current = null;
       setVotingActive(true);
       setVotePromptCount((c) => c + 1);
       setRemainingSec(remaining);
       setEffectiveTimerSec(effectiveDur);
+      sfx.promptAppear();
       onResetVotes(team, sceneIndex);
     },
     [onResetVotes, team, sceneIndex]
@@ -557,6 +562,19 @@ export default function TeamViewport({
     completeOutcome,
   ]);
 
+  // Countdown Timer SFX: clean electronic tick each second, escalating in pitch during final 5s
+  const countdownDisplaySec = Math.max(0, Math.ceil(remainingSec));
+  useEffect(() => {
+    if (phase !== 'main' || !votingActive || gameWinner || countdownDisplaySec <= 0) {
+      lastCountdownTickRef.current = null;
+      return;
+    }
+    if (lastCountdownTickRef.current !== countdownDisplaySec) {
+      lastCountdownTickRef.current = countdownDisplaySec;
+      sfx.timerTick(countdownDisplaySec);
+    }
+  }, [phase, votingActive, gameWinner, countdownDisplaySec]);
+
   if (!scene) {
     return <div className="w-full h-full bg-black" />;
   }
@@ -771,6 +789,7 @@ export default function TeamViewport({
                 {/* CHOICE 1 CARD */}
                 <button
                   type="button"
+                  data-no-sfx="true"
                   onClick={() => onQuickVote?.(team, 1)}
                   aria-label={choice1Label}
                   data-testid={`vote-bar-${team}-1`}
@@ -806,6 +825,7 @@ export default function TeamViewport({
                 {/* CHOICE 2 CARD */}
                 <button
                   type="button"
+                  data-no-sfx="true"
                   onClick={() => onQuickVote?.(team, 2)}
                   aria-label={choice2Label}
                   data-testid={`vote-bar-${team}-2`}

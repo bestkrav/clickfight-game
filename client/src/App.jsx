@@ -1,5 +1,6 @@
 import React, { useEffect, useState, useCallback, useRef } from 'react';
 import { api, socket } from './api.js';
+import { sfx } from './soundEffects.js';
 import {
   DEFAULT_VIDEO_DISPLAY,
   loadLocalVideoDisplay,
@@ -46,6 +47,7 @@ export default function App() {
     ivrPrompt: '',
     defaultVoteDuration: 15,
     teamIntroDuration: 4,
+    sfxVolume: 0.75,
     customLogoUrl: '',
     customBackgroundUrl: '',
     duckingVolume: 0.35,
@@ -70,7 +72,53 @@ export default function App() {
   selectedStoryIdRef.current = selectedStoryId;
 
   const selectedStory = stories.find((s) => s.id === selectedStoryId) || stories[0] || null;
-  const holdMediaPlayback = loader.active && !loader.fadingOut;
+  // Only hold playback for the INCOMING target screen (never for the departing screen, preventing Prologue frame-0 flash!)
+  const holdMediaPlayback =
+    loader.active && !loader.fadingOut && loader.targetScreen === screen;
+
+  // Sync global SFX volume from settings
+  useEffect(() => {
+    sfx.setVolume(settings.sfxVolume ?? 0.75);
+  }, [settings.sfxVolume]);
+
+  // Global delegated electronic UI SFX (crisp button clicks + subtle hover ticks across all screens)
+  useEffect(() => {
+    const INTERACTIVE_SELECTOR = 'button:not(:disabled), [role="button"], a[href]';
+    let lastHoveredEl = null;
+
+    const handleUnlock = () => sfx.unlock();
+
+    const handleClick = (e) => {
+      sfx.unlock();
+      const target = e.target?.closest?.(INTERACTIVE_SELECTOR);
+      if (!target || target.dataset?.noSfx === 'true') return;
+      sfx.click();
+    };
+
+    const handlePointerOver = (e) => {
+      const target = e.target?.closest?.(INTERACTIVE_SELECTOR);
+      if (!target) {
+        lastHoveredEl = null;
+        return;
+      }
+      if (target === lastHoveredEl) return;
+      lastHoveredEl = target;
+      if (target.dataset?.noSfx === 'true') return;
+      sfx.hover();
+    };
+
+    window.addEventListener('pointerdown', handleUnlock, { passive: true });
+    window.addEventListener('keydown', handleUnlock, { passive: true });
+    document.addEventListener('click', handleClick, true);
+    document.addEventListener('pointerover', handlePointerOver, { passive: true });
+
+    return () => {
+      window.removeEventListener('pointerdown', handleUnlock);
+      window.removeEventListener('keydown', handleUnlock);
+      document.removeEventListener('click', handleClick, true);
+      document.removeEventListener('pointerover', handlePointerOver);
+    };
+  }, []);
 
   const clearLoaderTimers = useCallback(() => {
     loaderTimersRef.current.forEach((id) => clearTimeout(id));
@@ -197,6 +245,7 @@ export default function App() {
         scheduleLoaderTimer(() => {
           if (seq !== transitionSeqRef.current) return;
           // Flipping fadingOut=true releases holdMediaPlayback immediately so video starts at 0.00s as overlay lifts
+          sfx.screenReveal();
           setLoader((prev) => ({ ...prev, fadingOut: true }));
         }, 120);
         scheduleLoaderTimer(() => {
@@ -519,7 +568,10 @@ export default function App() {
         <SplashLoading
           customLogoUrl={settings.customLogoUrl}
           customBackgroundUrl={settings.customBackgroundUrl}
-          onComplete={() => setShowSplash(false)}
+          onComplete={() => {
+            sfx.screenReveal();
+            setShowSplash(false);
+          }}
         />
       )}
     </div>
