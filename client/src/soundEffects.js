@@ -1,7 +1,19 @@
-// Modern AAA Arcade / Racing UI & Esports Sound Design Engine (Asphalt 9 Style)
-// Pure Web Audio API: algorithmic stereo ConvolverNode reverb, sub-punch synthesis,
-// sculpted band-pass/low-pass filtered noise transients, and lush detuned harmonic pads.
-// Zero external audio files, zero 8-bit chiptune square/sawtooth bleeps.
+// Hybrid Custom MP3 AudioBuffer + Modern AAA Arcade / Racing Web Audio Fallback Engine
+// Preloads & decodes custom MP3s from /sfx/ during SplashLoading for 0ms latency playback,
+// routed through sfxVolume gain & DynamicsCompressorNode limiter, with Asphalt-9 Web Audio
+// synthesis fallback for any missing or un-decoded sound.
+
+const SFX_FILE_MAP = {
+  click: '/sfx/click.mp3',
+  hover: '/sfx/hover.mp3',
+  modalOpen: '/sfx/modal-open.mp3',
+  modalClose: '/sfx/modal-close.mp3',
+  callerJoin: '/sfx/caller-join.mp3',
+  promptAppear: '/sfx/prompt-appear.mp3',
+  timerTick: '/sfx/timer-tick.mp3',
+  timerUrgent: '/sfx/timer-urgent.mp3',
+  victory: '/sfx/victory.mp3',
+};
 
 class ModernArcadeSfxEngine {
   constructor() {
@@ -18,21 +30,27 @@ class ModernArcadeSfxEngine {
     this.muted = false;
     this.noiseBuffer = null;
 
-    // Rate-limit / burst trackers
-    this.lastHoverAt = 0;
-    this.lastClickAt = 0;
-    this.lastVoteAt = 0;
-    this.lastCallerAt = 0;
+    // Preloaded custom MP3 AudioBuffers & active monophonic voice handles
+    this.buffers = new Map();
+    this.rawBuffers = new Map();
+    this.activeVoices = new Map(); // key -> { src, gain }
+    this.preloadPromise = null;
+
+    // Rate-limit / burst trackers (initialized negative so first call never throttles right after page load)
+    this.lastHoverAt = -10000;
+    this.lastClickAt = -10000;
+    this.lastVoteAt = -10000;
+    this.lastCallerAt = -10000;
     this.callerBurstCount = 0;
-    this.lastTimerTickAt = 0;
-    this.lastPromptAt = 0;
-    this.lastSceneShiftAt = 0;
+    this.lastTimerTickAt = -10000;
+    this.lastPromptAt = -10000;
+    this.lastSceneShiftAt = -10000;
   }
 
   _buildReverbImpulse(ctx, durationSec = 1.15, decay = 2.8) {
     const rate = ctx.sampleRate;
     const length = Math.floor(rate * durationSec);
-    const preDelaySamples = Math.floor(rate * 0.012); // 12ms glossy studio pre-delay
+    const preDelaySamples = Math.floor(rate * 0.012);
     const impulse = ctx.createBuffer(2, length, rate);
 
     for (let ch = 0; ch < 2; ch++) {
@@ -45,7 +63,6 @@ class ModernArcadeSfxEngine {
         }
         const t = (i - preDelaySamples) / (length - preDelaySamples);
         const env = Math.pow(1 - t, decay);
-        // Gently damped stereo-decorrelated noise for silky, non-metallic hall sheen
         const white = Math.random() * 2 - 1;
         lp = lp * 0.42 + white * 0.58;
         data[i] = lp * env * 0.85;
@@ -54,7 +71,7 @@ class ModernArcadeSfxEngine {
     return impulse;
   }
 
-  _ensureContext() {
+  _ensureContext(tryResume = true) {
     if (typeof window === 'undefined') return null;
     const AudioCtx = window.AudioContext || window.webkitAudioContext;
     if (!AudioCtx) return null;
@@ -77,7 +94,7 @@ class ModernArcadeSfxEngine {
       this.dryGain.gain.setValueAtTime(1.0, ctx.currentTime);
       this.dryGain.connect(this.masterGain);
 
-      // Algorithmic Stereo Reverb Bus (HPF 180Hz + LPF 5200Hz keeps the tail sleek & uncluttered)
+      // Algorithmic Stereo Reverb Bus for synthesized fallbacks & spacious sheen
       this.reverbSend = ctx.createGain();
       this.reverbSend.gain.setValueAtTime(1.0, ctx.currentTime);
 
@@ -106,7 +123,7 @@ class ModernArcadeSfxEngine {
       this.compressor.connect(ctx.destination);
     }
 
-    if (this.ctx.state === 'suspended') {
+    if (tryResume && this.ctx.state === 'suspended') {
       this.ctx.resume().catch(() => {});
     }
     return this.ctx;
@@ -133,8 +150,74 @@ class ModernArcadeSfxEngine {
     return buffer;
   }
 
+  async _decodeStoredRawBuffers(ctx) {
+    if (!ctx || this.rawBuffers.size === 0) return;
+    const entries = Array.from(this.rawBuffers.entries());
+    await Promise.all(
+      entries.map(async ([key, arrBuf]) => {
+        if (this.buffers.has(key)) {
+          this.rawBuffers.delete(key);
+          return;
+        }
+        try {
+          const decoded = await ctx.decodeAudioData(arrBuf.slice(0));
+          this.buffers.set(key, decoded);
+          this.rawBuffers.delete(key);
+        } catch {}
+      })
+    );
+  }
+
+  /**
+   * Preloads & decodes all custom MP3 files from /sfx/ into AudioBuffers during SplashLoading
+   * so every sound triggers with 0ms latency. Silently falls back to Web Audio synth if any fails.
+   */
+  preloadAll(onProgress) {
+    if (this.preloadPromise) return this.preloadPromise;
+    if (typeof window === 'undefined' || typeof fetch !== 'function') {
+      return Promise.resolve();
+    }
+
+    const entries = Object.entries(SFX_FILE_MAP);
+    const total = entries.length;
+    let completed = 0;
+
+    // Create AudioContext early (decodeAudioData works even while ctx.state === 'suspended')
+    const ctx = this._ensureContext(false);
+
+    this.preloadPromise = Promise.all(
+      entries.map(async ([key, url]) => {
+        try {
+          const res = await fetch(url);
+          if (!res.ok) return;
+          const arrBuf = await res.arrayBuffer();
+          if (ctx && typeof ctx.decodeAudioData === 'function') {
+            try {
+              const decoded = await ctx.decodeAudioData(arrBuf.slice(0));
+              this.buffers.set(key, decoded);
+            } catch {
+              this.rawBuffers.set(key, arrBuf);
+            }
+          } else {
+            this.rawBuffers.set(key, arrBuf);
+          }
+        } catch {
+          // Keep Web Audio synth fallback for this sound
+        } finally {
+          completed += 1;
+          onProgress?.(completed, total);
+        }
+      })
+    );
+
+    return this.preloadPromise;
+  }
+
   unlock() {
-    this._ensureContext();
+    const ctx = this._ensureContext(true);
+    if (ctx && this.rawBuffers.size > 0) {
+      this._decodeStoredRawBuffers(ctx);
+    }
   }
 
   setVolume(vol) {
@@ -157,12 +240,62 @@ class ModernArcadeSfxEngine {
     }
   }
 
+  stop(key, fadeOutMs = 200) {
+    const active = this.activeVoices.get(key);
+    if (!active || !this.ctx) return;
+    this.activeVoices.delete(key);
+    const now = this.ctx.currentTime;
+    const fadeSec = Math.max(0.01, fadeOutMs / 1000);
+    try {
+      active.gain.gain.cancelScheduledValues(now);
+      active.gain.gain.setValueAtTime(Math.max(0.0001, active.gain.gain.value || 0.5), now);
+      active.gain.gain.exponentialRampToValueAtTime(0.0001, now + fadeSec);
+      active.src.stop(now + fadeSec + 0.02);
+    } catch {}
+  }
+
   _canPlay(requireRunning = false) {
     if (this.muted || this.volume <= 0.001) return null;
-    const ctx = this._ensureContext();
+    const ctx = this._ensureContext(true);
     if (!ctx) return null;
     if (requireRunning && ctx.state !== 'running') return null;
     return ctx;
+  }
+
+  _playBuffer(ctx, key, { gain = 0.9, playbackRate = 1.0, monophonic = false, fadeOutPrevMs = 18 } = {}) {
+    const buffer = this.buffers.get(key);
+    if (!buffer) return false;
+
+    if (monophonic) {
+      this.stop(key, fadeOutPrevMs);
+    }
+
+    const t0 = ctx.currentTime;
+    const src = ctx.createBufferSource();
+    src.buffer = buffer;
+    if (playbackRate !== 1.0) {
+      src.playbackRate.setValueAtTime(playbackRate, t0);
+    }
+
+    const voiceGain = ctx.createGain();
+    voiceGain.gain.setValueAtTime(gain, t0);
+
+    // Route straight through dryGain -> masterGain (sfxVolume) -> DynamicsCompressorNode -> destination
+    src.connect(voiceGain);
+    voiceGain.connect(this.dryGain);
+
+    if (monophonic) {
+      const handle = { src, gain: voiceGain };
+      this.activeVoices.set(key, handle);
+      src.onended = () => {
+        if (this.activeVoices.get(key) === handle) {
+          this.activeVoices.delete(key);
+        }
+      };
+    }
+
+    src.start(t0);
+    return true;
   }
 
   _routeNode(ctx, node, wetAmount = 0) {
@@ -175,7 +308,7 @@ class ModernArcadeSfxEngine {
     }
   }
 
-  // Tight sine sub-punch for tactile AAA weight & low-end impact
+  // Tight sine sub-punch for tactile AAA weight & low-end impact (synth fallback primitive)
   _playSubPunch(
     ctx,
     { freqStart = 160, freqEnd = 45, startOffset = 0, duration = 0.04, gain = 0.38, wet = 0 }
@@ -198,7 +331,6 @@ class ModernArcadeSfxEngine {
     osc.stop(t0 + duration + 0.02);
   }
 
-  // Sculpted filtered noise (band-pass / high-pass) for crisp snaps, hydraulic slides & nitro sweeps
   _playFilteredNoise(
     ctx,
     {
@@ -241,7 +373,6 @@ class ModernArcadeSfxEngine {
     src.stop(t0 + duration + 0.03);
   }
 
-  // Clean glassy harmonic ping (pure sine fundamental + softly decaying harmonic shimmer)
   _playGlassTone(
     ctx,
     {
@@ -293,7 +424,6 @@ class ModernArcadeSfxEngine {
     }
   }
 
-  // Lush detuned filtered synth pad chord (warm, glossy AAA racing harmonic swell)
   _playWarmChord(
     ctx,
     {
@@ -328,7 +458,6 @@ class ModernArcadeSfxEngine {
 
     const perVoice = 1 / Math.max(1, freqs.length * 1.45);
     freqs.forEach((f) => {
-      // Gently detuned stereo-feel warm triangle + sine pair (smooth, never buzzy 8-bit)
       [-6, 6].forEach((cents, idx) => {
         const osc = ctx.createOscillator();
         const vg = ctx.createGain();
@@ -345,7 +474,7 @@ class ModernArcadeSfxEngine {
   }
 
   // =========================================================================
-  // 1. BUTTON CLICK — Tight, tactile mechanical/glassy AAA UI thud
+  // 1. BUTTON CLICK — /sfx/click.mp3 (or AAA mechanical/glass thud fallback)
   // =========================================================================
   click() {
     const now = performance.now();
@@ -355,16 +484,9 @@ class ModernArcadeSfxEngine {
     const ctx = this._canPlay();
     if (!ctx) return;
 
-    // Fast pitch-dropping sine sub-punch (165Hz -> 44Hz over 36ms)
-    this._playSubPunch(ctx, {
-      freqStart: 165,
-      freqEnd: 44,
-      duration: 0.036,
-      gain: 0.42,
-      wet: 0.04,
-    });
+    if (this._playBuffer(ctx, 'click', { gain: 0.9 })) return;
 
-    // Crisp band-pass filtered mechanical/glass snap transient
+    this._playSubPunch(ctx, { freqStart: 165, freqEnd: 44, duration: 0.036, gain: 0.42, wet: 0.04 });
     this._playFilteredNoise(ctx, {
       filterType: 'bandpass',
       freqStart: 3600,
@@ -375,8 +497,6 @@ class ModernArcadeSfxEngine {
       gain: 0.24,
       wet: 0.06,
     });
-
-    // Subtle glassy high transient sheen
     this._playGlassTone(ctx, {
       freqStart: 2250,
       freqEnd: 1180,
@@ -390,7 +510,7 @@ class ModernArcadeSfxEngine {
   }
 
   // =========================================================================
-  // 2. HOVER — Ultra-subtle, airy micro-tick (barely audible, sleek)
+  // 2. HOVER — /sfx/hover.mp3 (monophonic subtle, or airy micro-tick fallback)
   // =========================================================================
   hover() {
     const now = performance.now();
@@ -400,7 +520,8 @@ class ModernArcadeSfxEngine {
     const ctx = this._canPlay(true);
     if (!ctx) return;
 
-    // Ultra-short high-passed silky air whisper
+    if (this._playBuffer(ctx, 'hover', { gain: 0.42, monophonic: true, fadeOutPrevMs: 20 })) return;
+
     this._playFilteredNoise(ctx, {
       filterType: 'highpass',
       freqStart: 5400,
@@ -411,8 +532,6 @@ class ModernArcadeSfxEngine {
       gain: 0.048,
       wet: 0.04,
     });
-
-    // Barely-there glassy sine micro-glint
     this._playGlassTone(ctx, {
       freqStart: 3200,
       freqEnd: 3750,
@@ -425,13 +544,14 @@ class ModernArcadeSfxEngine {
   }
 
   // =========================================================================
-  // 3. SCREEN REVEAL — Cinematic Asphalt-9 nitro/UI sweep + sub impact + lush pad
+  // 3. SCREEN REVEAL — Custom MP3 if available, else Asphalt-9 nitro sweep synth
   // =========================================================================
   screenReveal() {
     const ctx = this._canPlay();
     if (!ctx) return;
 
-    // Smooth band-pass filtered white-noise nitro/UI sweep
+    if (this._playBuffer(ctx, 'screenReveal', { gain: 0.85 })) return;
+
     this._playFilteredNoise(ctx, {
       filterType: 'bandpass',
       freqStart: 260,
@@ -443,8 +563,6 @@ class ModernArcadeSfxEngine {
       gain: 0.2,
       wet: 0.48,
     });
-
-    // Deep sub-bass impact landing at peak of sweep
     this._playSubPunch(ctx, {
       freqStart: 118,
       freqEnd: 38,
@@ -453,8 +571,6 @@ class ModernArcadeSfxEngine {
       gain: 0.38,
       wet: 0.12,
     });
-
-    // Warm, filtered harmonic pad swell (D-sus2/9 glossy sheen)
     this._playWarmChord(ctx, {
       freqs: [293.66, 440.0, 659.25],
       startOffset: 0.04,
@@ -470,13 +586,14 @@ class ModernArcadeSfxEngine {
   }
 
   // =========================================================================
-  // 4. MODAL OPEN / CLOSE — Sleek hydraulic/glassy slide + soft low-end thump
+  // 4. MODAL OPEN / CLOSE — /sfx/modal-open.mp3 & /sfx/modal-close.mp3 (or hydraulic synth)
   // =========================================================================
   modalOpen() {
     const ctx = this._canPlay();
     if (!ctx) return;
 
-    // Fast upward hydraulic/glassy filtered air sweep
+    if (this._playBuffer(ctx, 'modalOpen', { gain: 0.85, monophonic: true })) return;
+
     this._playFilteredNoise(ctx, {
       filterType: 'bandpass',
       freqStart: 520,
@@ -487,17 +604,7 @@ class ModernArcadeSfxEngine {
       gain: 0.17,
       wet: 0.28,
     });
-
-    // Soft tactile low-end seat thump
-    this._playSubPunch(ctx, {
-      freqStart: 128,
-      freqEnd: 46,
-      duration: 0.055,
-      gain: 0.28,
-      wet: 0.06,
-    });
-
-    // Subtle glassy accent
+    this._playSubPunch(ctx, { freqStart: 128, freqEnd: 46, duration: 0.055, gain: 0.28, wet: 0.06 });
     this._playGlassTone(ctx, {
       freqStart: 740,
       freqEnd: 1174.66,
@@ -514,7 +621,8 @@ class ModernArcadeSfxEngine {
     const ctx = this._canPlay();
     if (!ctx) return;
 
-    // Fast downward hydraulic air sweep
+    if (this._playBuffer(ctx, 'modalClose', { gain: 0.85, monophonic: true })) return;
+
     this._playFilteredNoise(ctx, {
       filterType: 'bandpass',
       freqStart: 2600,
@@ -525,8 +633,6 @@ class ModernArcadeSfxEngine {
       gain: 0.15,
       wet: 0.2,
     });
-
-    // Muted low-end release thump
     this._playSubPunch(ctx, {
       freqStart: 108,
       freqEnd: 42,
@@ -538,13 +644,14 @@ class ModernArcadeSfxEngine {
   }
 
   // =========================================================================
-  // 5. VICTORY — Glossy racing/esports podium fanfare with sweeping LPF & reverb
+  // 5. VICTORY — /sfx/victory.mp3 (or glossy podium fanfare synth fallback)
   // =========================================================================
   victory() {
     const ctx = this._canPlay();
     if (!ctx) return;
 
-    // Cinematic sub-bass podium drop (D2 -> D1 weight)
+    if (this._playBuffer(ctx, 'victory', { gain: 0.95, monophonic: true, fadeOutPrevMs: 80 })) return;
+
     this._playSubPunch(ctx, {
       freqStart: 112,
       freqEnd: 36.71,
@@ -553,8 +660,6 @@ class ModernArcadeSfxEngine {
       gain: 0.44,
       wet: 0.15,
     });
-
-    // Sweeping nitro air bloom into the fanfare
     this._playFilteredNoise(ctx, {
       filterType: 'bandpass',
       freqStart: 420,
@@ -567,8 +672,6 @@ class ModernArcadeSfxEngine {
       gain: 0.18,
       wet: 0.6,
     });
-
-    // Lush detuned Dmaj9 podium chord with sweeping low-pass filter
     this._playWarmChord(ctx, {
       freqs: [146.83, 220.0, 293.66, 369.99, 440.0, 659.25],
       startOffset: 0.03,
@@ -581,14 +684,11 @@ class ModernArcadeSfxEngine {
       gain: 0.26,
       wet: 0.72,
     });
-
-    // Shimmering glassy podium highlights cascading into the reverb tail
-    const shimmerNotes = [
+    [
       { freq: 880.0, offset: 0.1, dur: 0.45, gain: 0.14 },
       { freq: 1174.66, offset: 0.2, dur: 0.55, gain: 0.16 },
       { freq: 1479.98, offset: 0.31, dur: 0.8, gain: 0.17 },
-    ];
-    shimmerNotes.forEach((n) => {
+    ].forEach((n) => {
       this._playGlassTone(ctx, {
         freqStart: n.freq,
         freqEnd: n.freq * 1.003,
@@ -604,7 +704,7 @@ class ModernArcadeSfxEngine {
   }
 
   // =========================================================================
-  // 6. CALLER JOIN — Modern HUD telemetry lock-on ping (burst-safe)
+  // 6. CALLER JOIN — /sfx/caller-join.mp3 (burst-safe, subtle pitch climb on rapid joins)
   // =========================================================================
   callerJoin(team = 'click') {
     const now = performance.now();
@@ -619,19 +719,13 @@ class ModernArcadeSfxEngine {
     const ctx = this._canPlay();
     if (!ctx) return;
 
+    const playbackRate = 1 + this.callerBurstCount * 0.025 + (team === 'click' ? 0.015 : -0.015);
+    if (this._playBuffer(ctx, 'callerJoin', { gain: 0.85, playbackRate })) return;
+
     const pitchScale = 1 + this.callerBurstCount * 0.045;
     const base = (team === 'click' ? 659.25 : 587.33) * pitchScale;
 
-    // Crisp percussive lock-on transient knock
-    this._playSubPunch(ctx, {
-      freqStart: 220,
-      freqEnd: 78,
-      duration: 0.028,
-      gain: 0.22,
-      wet: 0.05,
-    });
-
-    // Sleek telemetry lock-on glassy double-step (clean, zero buzz)
+    this._playSubPunch(ctx, { freqStart: 220, freqEnd: 78, duration: 0.028, gain: 0.22, wet: 0.05 });
     this._playGlassTone(ctx, {
       freqStart: base,
       freqEnd: base * 1.01,
@@ -654,7 +748,7 @@ class ModernArcadeSfxEngine {
   }
 
   // =========================================================================
-  // 7. LIVE VOTE — Crisp percussive HUD telemetry tick (throttled for rapid bursts)
+  // 7. LIVE VOTE — Custom MP3 if available, else crisp percussive HUD tick fallback
   // =========================================================================
   liveVote(team = 'click', choice = 1) {
     const now = performance.now();
@@ -664,10 +758,12 @@ class ModernArcadeSfxEngine {
     const ctx = this._canPlay();
     if (!ctx) return;
 
+    const rate = choice === 1 ? 1.04 : 0.96;
+    if (this._playBuffer(ctx, 'liveVote', { gain: 0.72, playbackRate: rate })) return;
+
     const snapFreq = choice === 1 ? 3100 : 2300;
     const bodyFreq = (choice === 1 ? 740 : 590) * (team === 'click' ? 1.04 : 0.96);
 
-    // Crisp micro-percussive digital tick
     this._playFilteredNoise(ctx, {
       filterType: 'bandpass',
       freqStart: snapFreq,
@@ -678,8 +774,6 @@ class ModernArcadeSfxEngine {
       gain: 0.14,
       wet: 0.04,
     });
-
-    // Clean rounded percussive glass pop
     this._playGlassTone(ctx, {
       freqStart: bodyFreq,
       freqEnd: bodyFreq * 0.78,
@@ -692,7 +786,7 @@ class ModernArcadeSfxEngine {
   }
 
   // =========================================================================
-  // 8. ACTION PROMPT APPEARS — Glossy HUD event chime + air swipe + reverb
+  // 8. ACTION PROMPT APPEARS — /sfx/prompt-appear.mp3 (or glossy HUD chime fallback)
   // =========================================================================
   promptAppear() {
     const now = performance.now();
@@ -702,7 +796,8 @@ class ModernArcadeSfxEngine {
     const ctx = this._canPlay();
     if (!ctx) return;
 
-    // Fast glossy air swipe into chime
+    if (this._playBuffer(ctx, 'promptAppear', { gain: 0.9, monophonic: true })) return;
+
     this._playFilteredNoise(ctx, {
       filterType: 'bandpass',
       freqStart: 950,
@@ -713,17 +808,7 @@ class ModernArcadeSfxEngine {
       gain: 0.12,
       wet: 0.38,
     });
-
-    // Subtle low anchor thud
-    this._playSubPunch(ctx, {
-      freqStart: 145,
-      freqEnd: 52,
-      duration: 0.085,
-      gain: 0.26,
-      wet: 0.1,
-    });
-
-    // Two-note crystalline racing HUD alert (A5 -> D6) with spacious reverb tail
+    this._playSubPunch(ctx, { freqStart: 145, freqEnd: 52, duration: 0.085, gain: 0.26, wet: 0.1 });
     this._playGlassTone(ctx, {
       freqStart: 880.0,
       harmonicRatio: 2.0,
@@ -747,11 +832,14 @@ class ModernArcadeSfxEngine {
   }
 
   // =========================================================================
-  // 9. COUNTDOWN TIMER — Tight modern HUD pulse; filter opens & tightens in final 3–5s
+  // 9. COUNTDOWN TIMER — /sfx/timer-tick.mp3 (>5s) & /sfx/timer-urgent.mp3 (<=5s)
   // =========================================================================
+  timerUrgent() {
+    this.timerTick(3);
+  }
+
   timerTick(secondsLeft) {
     const now = performance.now();
-    // Deduplicate near-simultaneous ticks when both split-screen teams tick together
     if (now - this.lastTimerTickAt < 240) return;
     this.lastTimerTickAt = now;
 
@@ -761,15 +849,32 @@ class ModernArcadeSfxEngine {
     const sec = Math.max(1, Math.round(Number(secondsLeft) || 1));
     const isUrgent = sec <= 5;
 
+    if (isUrgent) {
+      // Slightly escalate playbackRate across the final 5 seconds for added tension
+      const urgentRate = 1.0 + (5 - sec) * 0.03;
+      if (
+        this._playBuffer(ctx, 'timerUrgent', {
+          gain: 0.92,
+          playbackRate: urgentRate,
+          monophonic: true,
+          fadeOutPrevMs: 18,
+        })
+      ) {
+        return;
+      }
+    } else if (
+      this._playBuffer(ctx, 'timerTick', {
+        gain: 0.72,
+        monophonic: true,
+        fadeOutPrevMs: 20,
+      })
+    ) {
+      return;
+    }
+
+    // Synth fallback if MP3 buffer is missing
     if (!isUrgent) {
-      // Restrained, sleek muffled HUD thud-tick
-      this._playSubPunch(ctx, {
-        freqStart: 145,
-        freqEnd: 58,
-        duration: 0.036,
-        gain: 0.2,
-        wet: 0.03,
-      });
+      this._playSubPunch(ctx, { freqStart: 145, freqEnd: 58, duration: 0.036, gain: 0.2, wet: 0.03 });
       this._playFilteredNoise(ctx, {
         filterType: 'lowpass',
         freqStart: 980,
@@ -783,12 +888,10 @@ class ModernArcadeSfxEngine {
       return;
     }
 
-    // Final 5 -> 1 seconds: filter cutoff opens wide & punch tightens for tension
-    const intensity = (6 - sec) / 5; // 0.2 at 5s -> 1.0 at 1s
-    const cutoff = 1400 + intensity * 4200; // 2240Hz -> 5600Hz
+    const intensity = (6 - sec) / 5;
+    const cutoff = 1400 + intensity * 4200;
     const pulseFreq = 680 + intensity * 520;
 
-    // Tight modern percussive HUD pulse
     this._playSubPunch(ctx, {
       freqStart: 175 + intensity * 45,
       freqEnd: 52,
@@ -796,8 +899,6 @@ class ModernArcadeSfxEngine {
       gain: 0.26 + intensity * 0.12,
       wet: 0.06,
     });
-
-    // Opening resonant filter snap
     this._playFilteredNoise(ctx, {
       filterType: 'bandpass',
       freqStart: cutoff,
@@ -808,8 +909,6 @@ class ModernArcadeSfxEngine {
       gain: 0.15 + intensity * 0.1,
       wet: 0.12,
     });
-
-    // Clean glassy HUD accent
     this._playGlassTone(ctx, {
       freqStart: pulseFreq,
       freqEnd: pulseFreq * 0.92,
@@ -819,8 +918,6 @@ class ModernArcadeSfxEngine {
       gain: 0.1 + intensity * 0.08,
       wet: 0.16,
     });
-
-    // Tight crisp double-pulse in final 3 seconds
     if (sec <= 3) {
       this._playFilteredNoise(ctx, {
         filterType: 'bandpass',
@@ -847,7 +944,7 @@ class ModernArcadeSfxEngine {
   }
 
   // =========================================================================
-  // 10. SCENE TRANSITION — Energetic nitro whoosh + sub-bass kick + warm harmonic swell
+  // 10. SCENE TRANSITION — Custom MP3 if available, else nitro shift synth fallback
   // =========================================================================
   sceneTransition() {
     const now = performance.now();
@@ -857,7 +954,8 @@ class ModernArcadeSfxEngine {
     const ctx = this._canPlay();
     if (!ctx) return;
 
-    // Energetic racing nitro sweep
+    if (this._playBuffer(ctx, 'sceneTransition', { gain: 0.85 })) return;
+
     this._playFilteredNoise(ctx, {
       filterType: 'bandpass',
       freqStart: 320,
@@ -869,8 +967,6 @@ class ModernArcadeSfxEngine {
       gain: 0.21,
       wet: 0.42,
     });
-
-    // Punchy sub-bass shift impact
     this._playSubPunch(ctx, {
       freqStart: 142,
       freqEnd: 40,
@@ -879,8 +975,6 @@ class ModernArcadeSfxEngine {
       gain: 0.36,
       wet: 0.1,
     });
-
-    // Sleek warm filtered harmonic lift (A4 + D5)
     this._playWarmChord(ctx, {
       freqs: [440.0, 587.33],
       startOffset: 0.03,

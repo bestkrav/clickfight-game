@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { sfx } from '../soundEffects.js';
 
 export function AnimatedChevrons({ direction = 'right', className = '', color = '#d8b4fe' }) {
   const isLeft = direction === 'left';
@@ -67,14 +68,14 @@ export default function SplashLoading({ customLogoUrl, customBackgroundUrl, onCo
       criticalAssets.push(customBackgroundUrl);
     }
 
-    const totalTasks = criticalAssets.length + 1; // +1 for document.fonts.ready
+    const totalTasks = criticalAssets.length + 2; // +1 fonts, +1 custom MP3 SFX decode
     let completedTasks = 0;
 
     const bumpProgress = () => {
       if (cancelled) return;
       completedTasks += 1;
       const ratio = Math.min(1, completedTasks / totalTasks);
-      setProgress((prev) => Math.max(prev, Math.round(18 + ratio * 72)));
+      setProgress((prev) => Math.max(prev, Math.round(18 + ratio * 74)));
     };
 
     const assetPromises = criticalAssets.map((src) =>
@@ -83,13 +84,17 @@ export default function SplashLoading({ customLogoUrl, customBackgroundUrl, onCo
     const fontsPromise = (document.fonts?.ready || Promise.resolve())
       .catch(() => {})
       .then(bumpProgress);
+    const sfxPromise = sfx
+      .preloadAll()
+      .catch(() => {})
+      .then(bumpProgress);
 
-    // Ensure smooth visual progression and guaranteed decode of title-logo.png before exit
+    // Ensure smooth visual progression and guaranteed decode of title-logo.png & /sfx/*.mp3 before exit
     const minDurationPromise = new Promise((r) => setTimeout(r, 1500));
-    const maxCapPromise = new Promise((r) => setTimeout(r, 3400));
+    const maxCapPromise = new Promise((r) => setTimeout(r, 3800));
 
     Promise.race([
-      Promise.all([Promise.all(assetPromises), fontsPromise, minDurationPromise]),
+      Promise.all([Promise.all(assetPromises), fontsPromise, sfxPromise, minDurationPromise]),
       maxCapPromise,
     ]).then(() => {
       if (cancelled) return;

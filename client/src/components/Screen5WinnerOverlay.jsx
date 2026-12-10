@@ -136,12 +136,18 @@ export default function Screen5WinnerOverlay({
   // Continuous Falling Confetti Animation (runs continuously until exiting screen!)
   const showCelebration = stage === 'celebration' && (celebrationReady || !celebrationVideoSrc);
 
-  // Electronic Victory Triumph Sting when celebration reveals
+  // Electronic Victory Triumph Sting / Custom victory.mp3 when celebration reveals (clean fade-out on exit)
   useEffect(() => {
     if (!showCelebration || muted || victorySfxPlayedRef.current) return;
     victorySfxPlayedRef.current = true;
     sfx.victory();
   }, [showCelebration, muted]);
+
+  useEffect(() => {
+    return () => {
+      sfx.stop('victory', 250);
+    };
+  }, []);
   useEffect(() => {
     if (!showCelebration) return;
     const canvas = canvasRef.current;
