@@ -349,7 +349,11 @@ export default function Screen4SplitGame({
         videoEl.addEventListener('error', markReady, { once: true });
       }
 
-      const fallbackMs = forcePairSync && holdPlaybackRef.current ? 5800 : 2500;
+      // Resilient sync fallback:
+      // - Initial Scene 0 behind TransitionLoader gets up to 4.5s for pair lockstep.
+      // - Mid-game transitions wait at most 1.1s for the other team before starting independently
+      //   so a brief buffer on one side NEVER freezes both screens!
+      const fallbackMs = forcePairSync && holdPlaybackRef.current ? 4500 : 1100;
       const fallbackTimer = setTimeout(() => {
         if (entry.cancelled || entry.started) return;
         entry.ready = true;
@@ -359,10 +363,10 @@ export default function Screen4SplitGame({
         }
         if (holdPlaybackRef.current) return;
         const other = syncBarrierRef.current[otherTeam];
-        if (other && !other.cancelled && !other.started && other.syncKey === entry.syncKey) {
-          other.ready = true;
+        if (other && !other.cancelled && !other.started && other.syncKey === entry.syncKey && other.ready) {
           startPairEntries(entry, other);
         } else {
+          // Start this team smoothly without blocking on a buffering partner
           startSingleEntry(entry);
         }
       }, fallbackMs);

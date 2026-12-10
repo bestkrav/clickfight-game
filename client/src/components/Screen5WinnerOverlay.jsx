@@ -3,6 +3,7 @@ import { Home } from 'lucide-react';
 import { ShatterGlowingX } from './MainMenu.jsx';
 import { AnimatedChevrons } from './SplashLoading.jsx';
 import { sfx } from '../soundEffects.js';
+import { releaseVideoElement, videoPrefetch } from '../videoPrefetch.js';
 
 export default function Screen5WinnerOverlay({
   winner,
@@ -44,6 +45,8 @@ export default function Screen5WinnerOverlay({
   useEffect(() => {
     return () => {
       if (hideEndingTimerRef.current) clearTimeout(hideEndingTimerRef.current);
+      releaseVideoElement(endingVideoRef.current);
+      releaseVideoElement(celebrationVideoRef.current);
     };
   }, []);
 
@@ -344,7 +347,7 @@ export default function Screen5WinnerOverlay({
       {twoStageVictory && (
         <video
           ref={endingVideoRef}
-          src={story.winnerVideoUrl}
+          src={videoPrefetch.resolveUrl(story.winnerVideoUrl)}
           preload="auto"
           playsInline
           muted={stage !== 'ending' || muted}
@@ -372,7 +375,7 @@ export default function Screen5WinnerOverlay({
         >
           <video
             ref={celebrationVideoRef}
-            src={celebrationVideoSrc}
+            src={videoPrefetch.resolveUrl(celebrationVideoSrc)}
             preload="auto"
             playsInline
             muted={stage !== 'celebration' || muted}

@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState, useCallback } from 'react';
 import { ArrowRight, Play, Pause } from 'lucide-react';
 import { getVideoDisplayStyle } from '../videoDisplay.js';
+import { videoPrefetch, releaseVideoElement } from '../videoPrefetch.js';
 
 export default function Screen3Prologue({
   story,
@@ -152,6 +153,8 @@ export default function Screen3Prologue({
   useEffect(() => {
     return () => {
       if (hideTimerRef.current) clearTimeout(hideTimerRef.current);
+      videoPrefetch.setPlaybackBuffering('prologue', false);
+      releaseVideoElement(videoRef.current);
     };
   }, []);
 
@@ -167,7 +170,7 @@ export default function Screen3Prologue({
       {hasVideo ? (
         <video
           ref={videoRef}
-          src={story.prologueVideoUrl}
+          src={videoPrefetch.resolveUrl(story.prologueVideoUrl)}
           preload="auto"
           playsInline
           style={getVideoDisplayStyle(settings)}
@@ -178,7 +181,12 @@ export default function Screen3Prologue({
           onPlaying={() => {
             reportReady();
             setIsPlaying(true);
+            videoPrefetch.setPlaybackBuffering('prologue', false);
+            if (firstSceneMainUrl && firstSceneMainUrl !== story.prologueVideoUrl) {
+              videoPrefetch.enqueue([firstSceneMainUrl]);
+            }
           }}
+          onWaiting={() => videoPrefetch.setPlaybackBuffering('prologue', true)}
           onError={reportReady}
           onEnded={triggerComplete}
           onPlay={() => setIsPlaying(true)}
@@ -193,32 +201,6 @@ export default function Screen3Prologue({
         />
       ) : (
         <div className="w-full h-full bg-black" />
-      )}
-
-      {/* Targeted Preload: warm up Scene 0 mainVideo while prologue plays */}
-      {firstSceneMainUrl && firstSceneMainUrl !== story.prologueVideoUrl && (
-        <div
-          aria-hidden="true"
-          style={{
-            position: 'fixed',
-            width: 2,
-            height: 2,
-            opacity: 0.001,
-            pointerEvents: 'none',
-            overflow: 'hidden',
-            left: -9999,
-            top: -9999,
-          }}
-        >
-          <video
-            src={firstSceneMainUrl}
-            preload="auto"
-            muted
-            playsInline
-            width={2}
-            height={2}
-          />
-        </div>
       )}
 
       {/* Hover-Only Minimal Icon Controls: Back Arrow & Play/Pause */}

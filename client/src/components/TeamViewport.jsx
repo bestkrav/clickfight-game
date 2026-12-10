@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState, useCallback } from 'react';
 import { sfx } from '../soundEffects.js';
+import { videoPrefetch, releaseVideoElement } from '../videoPrefetch.js';
 
 export default function TeamViewport({
   team,
@@ -31,9 +32,11 @@ export default function TeamViewport({
   const [runNonce, setRunNonce] = useState(0);
   const [votePromptCount, setVotePromptCount] = useState(0);
   const [questionStage, setQuestionStage] = useState('hidden'); // 'hidden' | 'showing' | 'exiting'
+  const [isBuffering, setIsBuffering] = useState(false);
 
   // Double-buffered A/B video deck: keeps the outgoing clip's last frame frozen underneath
   // while the incoming clip loads & starts playing on the top layer (zero black frames).
+  // After the 200ms crossfade, the finished outgoing slot is aggressively released (src="" + load()).
   const [deck, setDeck] = useState(() => ({
     activeSlot: 0,
     visibleSlot: 0,
@@ -42,10 +45,11 @@ export default function TeamViewport({
     slots: [
       {
         clipKey: initialMainUrl ? `0:main:0:${initialMainUrl}` : '',
-        src: initialMainUrl,
+        rawUrl: initialMainUrl,
+        src: videoPrefetch.resolveUrl(initialMainUrl),
         role: initialMainUrl ? 'main' : null,
       },
-      { clipKey: '', src: '', role: null },
+      { clipKey: '', rawUrl: '', src: '', role: null },
     ],
   }));
 
@@ -53,6 +57,9 @@ export default function TeamViewport({
   const slotRefs = useRef([null, null]);
   const fadeCleanupRef = useRef(null);
   const safetyRevealRef = useRef(null);
+  const bufferingDelayRef = useRef(null);
+  const stallRecoveryRef = useRef(null);
+  const prefetchScheduledKeyRef = useRef('');
   const [videoOverlayRect, setVideoOverlayRect] = useState(null);
 
   const deckRef = useRef(deck);
@@ -103,46 +110,104 @@ export default function TeamViewport({
     ? `${sceneIndex}:${phase}:${runNonce}:${activeVideoUrl}`
     : '';
 
-  // Targeted Preloading: ONLY preload the immediate next possible clips for the current state
+  // Ordered immediate next clip candidates for sequential throttled prefetch (1 at a time, ONLY after active video plays smoothly)
   const nextSceneMainUrl =
     sceneIndex + 1 < totalScenes
       ? scenes[sceneIndex + 1]?.mainVideo || scenes[sceneIndex + 1]?.actionVideoUrl || ''
       : '';
   const isLastScene = sceneIndex + 1 >= totalScenes;
-  const loadedSlotUrls = new Set(deck.slots.map((s) => s.src).filter(Boolean));
-  const preloadUrls = Array.from(
+  const nextPrefetchQueue = Array.from(
     new Set(
       (phase === 'main'
         ? [
-            choice1VideoUrl,
-            choice2VideoUrl,
-            failureVideoUrl,
+            // Prioritize the single most immediate likely next clip first
+            sceneMode === 'direct_failure'
+              ? nextSceneMainUrl || failureVideoUrl
+              : choice1VideoUrl || choice2VideoUrl,
+            sceneMode === 'direct_failure' ? failureVideoUrl : choice2VideoUrl,
             nextSceneMainUrl,
             isLastScene ? story.winnerVideoUrl || '' : '',
-            isLastScene ? story.finalVictoryVideo || '' : '',
           ]
         : phase === 'outcome'
         ? [
             nextSceneMainUrl,
             isLastScene ? story.winnerVideoUrl || '' : '',
-            isLastScene ? story.finalVictoryVideo || '' : '',
           ]
         : []
-      ).filter((u) => u && u !== activeVideoUrl && !loadedSlotUrls.has(u))
+      ).filter((u) => u && u !== activeVideoUrl)
     )
   );
+  const nextPrefetchQueueRef = useRef(nextPrefetchQueue);
+  nextPrefetchQueueRef.current = nextPrefetchQueue;
 
-  // Cleanup pending timers on unmount
+  // Pin active URL in Blob LRU cache so it is never evicted mid-playback
+  useEffect(() => {
+    if (!activeVideoUrl) return;
+    videoPrefetch.pinUrl(activeVideoUrl);
+    return () => videoPrefetch.unpinUrl(activeVideoUrl);
+  }, [activeVideoUrl]);
+
+  // Helper to mark buffering state with debounce (avoids flicker on tiny <350ms dips) + stall recovery nudge
+  const markBuffering = useCallback(
+    (buffering) => {
+      if (bufferingDelayRef.current) {
+        clearTimeout(bufferingDelayRef.current);
+        bufferingDelayRef.current = null;
+      }
+      if (stallRecoveryRef.current) {
+        clearTimeout(stallRecoveryRef.current);
+        stallRecoveryRef.current = null;
+      }
+
+      videoPrefetch.setPlaybackBuffering(team, buffering);
+
+      if (!buffering) {
+        setIsBuffering(false);
+        return;
+      }
+
+      bufferingDelayRef.current = setTimeout(() => {
+        setIsBuffering(true);
+      }, 350);
+
+      // Gentle stall recovery if network hiccup freezes playback for >3.5s
+      stallRecoveryRef.current = setTimeout(() => {
+        const el = slotRefs.current[activeSlotRef.current];
+        if (!el || winnerRef.current) return;
+        try {
+          if (el.readyState >= 2) {
+            el.play().catch(() => {});
+          } else if (el.buffered && el.buffered.length > 0) {
+            const ahead = el.buffered.start(el.buffered.length - 1);
+            if (ahead > el.currentTime + 0.05) {
+              el.currentTime = ahead + 0.02;
+            }
+            el.play().catch(() => {});
+          }
+        } catch {}
+      }, 3500);
+    },
+    [team]
+  );
+
+  // Aggressive decoder & timer cleanup on unmount
   useEffect(() => {
     return () => {
       if (fadeCleanupRef.current) clearTimeout(fadeCleanupRef.current);
       if (safetyRevealRef.current) clearTimeout(safetyRevealRef.current);
+      if (bufferingDelayRef.current) clearTimeout(bufferingDelayRef.current);
+      if (stallRecoveryRef.current) clearTimeout(stallRecoveryRef.current);
+      videoPrefetch.setPlaybackBuffering(team, false);
+      slotRefs.current.forEach((el) => releaseVideoElement(el));
     };
-  }, []);
+  }, [team]);
 
   // Load any new target clip into the standby double-buffer slot while keeping the outgoing frame frozen
   useEffect(() => {
     if (!activeVideoUrl || !activeClipKey) return;
+
+    prefetchScheduledKeyRef.current = '';
+    const resolvedSrc = videoPrefetch.resolveUrl(activeVideoUrl);
 
     setDeck((prev) => {
       if (prev.slots[prev.activeSlot]?.clipKey === activeClipKey) return prev;
@@ -161,7 +226,8 @@ export default function TeamViewport({
       const nextSlots = [...prev.slots];
       nextSlots[nextSlot] = {
         clipKey: activeClipKey,
-        src: activeVideoUrl,
+        rawUrl: activeVideoUrl,
+        src: resolvedSrc,
         role: phase,
       };
 
@@ -175,7 +241,8 @@ export default function TeamViewport({
     });
   }, [activeClipKey, activeVideoUrl, phase]);
 
-  // Reveal the incoming video slot cleanly on top of the frozen outgoing slot once decoded/playing
+  // Reveal the incoming video slot cleanly on top of the frozen outgoing slot once decoded/playing,
+  // then aggressively clear src="" + load() on the finished old slot after the 200ms fade to free GPU decoders & RAM!
   const revealSlot = useCallback((slotId, clipKey) => {
     if (safetyRevealRef.current) {
       clearTimeout(safetyRevealRef.current);
@@ -191,10 +258,19 @@ export default function TeamViewport({
       if (fadeCleanupRef.current) clearTimeout(fadeCleanupRef.current);
       if (prevVisible !== null && prevVisible !== slotId) {
         fadeCleanupRef.current = setTimeout(() => {
-          setDeck((cur) =>
-            cur.fadingOutSlot === prevVisible ? { ...cur, fadingOutSlot: null } : cur
-          );
-        }, 200);
+          // Aggressively release old hardware decoder & RAM as soon as the 200ms fade completes
+          releaseVideoElement(slotRefs.current[prevVisible]);
+          setDeck((cur) => {
+            if (cur.activeSlot === prevVisible) return cur;
+            const cleanedSlots = [...cur.slots];
+            cleanedSlots[prevVisible] = { clipKey: '', rawUrl: '', src: '', role: null };
+            return {
+              ...cur,
+              fadingOutSlot: cur.fadingOutSlot === prevVisible ? null : cur.fadingOutSlot,
+              slots: cleanedSlots,
+            };
+          });
+        }, 210);
       }
 
       return {
@@ -730,6 +806,7 @@ export default function TeamViewport({
             data-slot-active={String(isActive)}
             onCanPlay={(e) => {
               if (slotId !== activeSlotRef.current) return;
+              markBuffering(false);
               // Initial clip (no previous frame) or already playing -> reveal immediately
               if (deckRef.current.visibleSlot === slotId || !e.currentTarget.paused) {
                 revealSlot(slotId, slot.clipKey);
@@ -737,7 +814,16 @@ export default function TeamViewport({
             }}
             onPlaying={() => {
               if (slotId !== activeSlotRef.current) return;
+              markBuffering(false);
               revealSlot(slotId, slot.clipKey);
+            }}
+            onWaiting={() => {
+              if (slotId !== activeSlotRef.current || winnerRef.current) return;
+              markBuffering(true);
+            }}
+            onStalled={() => {
+              if (slotId !== activeSlotRef.current || winnerRef.current) return;
+              markBuffering(true);
             }}
             onLoadedMetadata={() => {
               if (slotId !== activeSlotRef.current) return;
@@ -746,14 +832,26 @@ export default function TeamViewport({
             }}
             onTimeUpdate={(e) => {
               if (slotId !== activeSlotRef.current) return;
-              if (!revealedRef.current && e.currentTarget.currentTime > 0) {
-                revealSlot(slotId, slot.clipKey);
+              const ct = e.currentTarget.currentTime;
+              if (ct > 0) {
+                if (isBuffering) markBuffering(false);
+                if (!revealedRef.current) {
+                  revealSlot(slotId, slot.clipKey);
+                }
+                // Only enqueue sequential background prefetch AFTER active video is playing smoothly (>0.45s)
+                if (ct >= 0.45 && prefetchScheduledKeyRef.current !== slot.clipKey) {
+                  prefetchScheduledKeyRef.current = slot.clipKey;
+                  if (nextPrefetchQueueRef.current.length > 0) {
+                    videoPrefetch.enqueue(nextPrefetchQueueRef.current);
+                  }
+                }
               }
               if (slot.role === 'main') syncMainVideoTime();
               else if (slot.role === 'outcome') syncOutcomeVideoTime();
             }}
             onEnded={() => {
               if (slotId !== activeSlotRef.current) return;
+              markBuffering(false);
               if (slot.role === 'main') lockVotesAndTransition();
               else if (slot.role === 'outcome') completeOutcome();
             }}
@@ -762,33 +860,21 @@ export default function TeamViewport({
         );
       })}
 
-      {/* Targeted Preloader Pool (offscreen 2x2 non-display:none so browsers reliably buffer preload="auto") */}
-      <div
-        aria-hidden="true"
-        data-testid={`targeted-preloader-${team}`}
-        style={{
-          position: 'fixed',
-          width: 2,
-          height: 2,
-          opacity: 0.001,
-          pointerEvents: 'none',
-          overflow: 'hidden',
-          left: -9999,
-          top: -9999,
-        }}
-      >
-        {preloadUrls.map((url) => (
-          <video
-            key={url}
-            src={url}
-            preload="auto"
-            muted
-            playsInline
-            width={2}
-            height={2}
+      {/* Sleek Non-Blocking Buffering Indicator (shown ONLY if active clip stalls >350ms) */}
+      {isBuffering && !gameWinner && (
+        <div
+          data-testid={`buffering-indicator-${team}`}
+          className="pointer-events-none absolute top-16 left-1/2 -translate-x-1/2 z-[32] px-3.5 py-1.5 rounded-full bg-[#09061a]/78 backdrop-blur-md ring-1 ring-white/15 flex items-center gap-2 shadow-xl animate-fade-in"
+        >
+          <span
+            className="w-3.5 h-3.5 rounded-full border-2 border-t-transparent animate-spin"
+            style={{ borderColor: `${teamColor} transparent ${teamColor} ${teamColor}` }}
           />
-        ))}
-      </div>
+          <span className="text-[11px] font-display font-bold text-white/85 tracking-wide">
+            טוען...
+          </span>
+        </div>
+      )}
 
       {/* ===================== VISUAL CHOICE SVG POLYGON MASK OVERLAY (YELLOW = 1, CYAN = 2) ===================== */}
       {phase === 'main' && votingActive && !gameWinner && hasPolygons && (

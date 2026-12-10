@@ -2,6 +2,7 @@ import React, { useEffect, useState, useRef, useCallback } from 'react';
 import { ArrowRight, Play, UserPlus, RotateCcw, PhoneCall } from 'lucide-react';
 import { api, socket } from '../api.js';
 import { sfx } from '../soundEffects.js';
+import { videoPrefetch } from '../videoPrefetch.js';
 import { BrandBackground } from './BrandingMedia.jsx';
 import { AnimatedChevrons } from './SplashLoading.jsx';
 import { ShatterGlowingX } from './MainMenu.jsx';
@@ -40,6 +41,13 @@ export default function Screen2Lobby({
   const firstSceneMainUrl =
     story?.scenes?.[0]?.mainVideo || story?.scenes?.[0]?.actionVideoUrl || '';
   const storyLobbyImage = story?.lobbyImageUrl || '';
+
+  // Warm ONLY the single immediate Scene 0 mainVideo via the sequential prefetcher while idle in Lobby
+  useEffect(() => {
+    if (firstSceneMainUrl) {
+      videoPrefetch.enqueue([firstSceneMainUrl]);
+    }
+  }, [firstSceneMainUrl]);
 
   const triggerCallerJoinEffect = useCallback((team, callerId) => {
     if (team !== 'click' && team !== 'fight') return;
@@ -362,32 +370,6 @@ export default function Screen2Lobby({
           </div>
         </div>
       </main>
-
-      {/* Targeted Preload: warm up Scene 0 mainVideo while waiting in the Lobby */}
-      {firstSceneMainUrl && (
-        <div
-          aria-hidden="true"
-          style={{
-            position: 'fixed',
-            width: 2,
-            height: 2,
-            opacity: 0.001,
-            pointerEvents: 'none',
-            overflow: 'hidden',
-            left: -9999,
-            top: -9999,
-          }}
-        >
-          <video
-            src={firstSceneMainUrl}
-            preload="auto"
-            muted
-            playsInline
-            width={2}
-            height={2}
-          />
-        </div>
-      )}
 
       {/* Hidden Dev Simulator (Toggled ONLY via 'D' key) */}
       {showSimulator && (
