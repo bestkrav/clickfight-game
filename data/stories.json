@@ -19,7 +19,10 @@
         "correctChoice": 1,
         "failureVideo": "/uploads/1796676811720-828897-_________1_____________.mp4",
         "choice1Video": "",
-        "choice2Video": ""
+        "choice2Video": "",
+        "question": "",
+        "choice1Polygon": [],
+        "choice2Polygon": []
       },
       {
         "id": "scene-2",
@@ -32,7 +35,10 @@
         "correctChoice": 2,
         "failureVideo": "",
         "choice1Video": "/uploads/1796675052755-432061-_________2__________________.mp4",
-        "choice2Video": "/uploads/1796675063063-132325-_________2____________________.mp4"
+        "choice2Video": "/uploads/1796675063063-132325-_________2____________________.mp4",
+        "question": "",
+        "choice1Polygon": [],
+        "choice2Polygon": []
       },
       {
         "id": "scene-3",
@@ -45,9 +51,14 @@
         "correctChoice": 1,
         "failureVideo": "/uploads/1796676993856-184627-____________.mp4",
         "choice1Video": "",
-        "choice2Video": ""
+        "choice2Video": "",
+        "question": "",
+        "choice1Polygon": [],
+        "choice2Polygon": []
       }
     ],
-    "finalVictoryVideo": "/uploads/1796676650300-912171-_______________________.mp4"
+    "finalVictoryVideo": "/uploads/1796676650300-912171-_______________________.mp4",
+    "coverImageUrl": "",
+    "lobbyImageUrl": ""
   }
 ]

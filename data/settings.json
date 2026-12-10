@@ -2,6 +2,8 @@
   "phoneNumber": "077-229-6928",
   "ivrPrompt": "חייגו עכשיו מהנייד שלכם כדי להיכנס לקבוצה, והקישו 1 או 2 בזמן ההצבעה!",
   "defaultVoteDuration": 15,
+  "teamIntroDuration": 4,
+  "sfxVolume": 0.75,
   "duckingVolume": 0.35,
   "clickVolume": 1,
   "fightVolume": 1,

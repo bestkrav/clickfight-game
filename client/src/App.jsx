@@ -6,6 +6,11 @@ import {
   loadLocalVideoDisplay,
   saveLocalVideoDisplay,
 } from './videoDisplay.js';
+import {
+  loadClientBackup,
+  saveClientBackup,
+  isFactoryDefaultStories,
+} from './localBackup.js';
 import SplashLoading from './components/SplashLoading.jsx';
 import TransitionLoader, {
   isImageAssetUrl,
@@ -138,16 +143,62 @@ export default function App() {
 
   useEffect(() => {
     let mounted = true;
-    Promise.all([api.getStories(), api.getSettings(), api.getSession()])
-      .then(([storiesData, settingsData, sessionData]) => {
+    Promise.all([
+      api.getStories(),
+      api.getSettings(),
+      api.getSession(),
+      api.getHealth().catch(() => null),
+    ])
+      .then(async ([storiesData, settingsData, sessionData, healthData]) => {
         if (!mounted) return;
-        setStories(storiesData);
-        if (storiesData[0]) setSelectedStoryId(storiesData[0].id);
         const localDisplay = loadLocalVideoDisplay();
-        setSettings((prev) => ({
-          ...prev,
+        const clientBackup = loadClientBackup();
+        const serverIsEphemeral = !healthData?.storage?.persistent;
+
+        // Secondary client-side fallback: if an ephemeral Render deploy reset stories back to the
+        // untouched factory demo while this browser has saved user stories in localStorage, restore automatically!
+        let finalStories = storiesData;
+        let finalSettings = {
           ...settingsData,
           ...(localDisplay || {}),
+        };
+
+        if (
+          serverIsEphemeral &&
+          isFactoryDefaultStories(storiesData) &&
+          Array.isArray(clientBackup?.stories) &&
+          clientBackup.stories.length > 0 &&
+          !isFactoryDefaultStories(clientBackup.stories)
+        ) {
+          try {
+            const restored = await api.importBackup({
+              stories: clientBackup.stories,
+              settings: clientBackup.settings
+                ? { ...clientBackup.settings, ...(localDisplay || {}) }
+                : finalSettings,
+            });
+            if (!mounted) return;
+            finalStories = restored.stories || clientBackup.stories;
+            finalSettings = {
+              ...(restored.settings || finalSettings),
+              ...(localDisplay || {}),
+            };
+          } catch {
+            // Even if server sync fails, still display browser-mirrored stories cleanly
+            finalStories = clientBackup.stories;
+            if (clientBackup.settings) {
+              finalSettings = { ...clientBackup.settings, ...(localDisplay || {}) };
+            }
+          }
+        } else if (!isFactoryDefaultStories(storiesData)) {
+          saveClientBackup({ stories: storiesData, settings: finalSettings });
+        }
+
+        setStories(finalStories);
+        if (finalStories[0]) setSelectedStoryId(finalStories[0].id);
+        setSettings((prev) => ({
+          ...prev,
+          ...finalSettings,
         }));
         if (sessionData.lobby) setLobby(sessionData.lobby);
         if (sessionData.votes) setVotes(sessionData.votes);
@@ -165,8 +216,17 @@ export default function App() {
     };
     const onLobbyUpdate = (nextLobby) => setLobby(nextLobby);
     const onVotesUpdate = (nextVotes) => setVotes(nextVotes);
-    const onStoriesUpdate = (nextStories) => setStories(nextStories);
-    const onSettingsUpdate = (nextSettings) => setSettings((prev) => ({ ...prev, ...nextSettings }));
+    const onStoriesUpdate = (nextStories) => {
+      setStories(nextStories);
+      saveClientBackup({ stories: nextStories });
+    };
+    const onSettingsUpdate = (nextSettings) => {
+      setSettings((prev) => {
+        const merged = { ...prev, ...nextSettings };
+        saveClientBackup({ settings: merged });
+        return merged;
+      });
+    };
 
     socket.on('session:state', onSessionState);
     socket.on('lobby:update', onLobbyUpdate);
@@ -491,10 +551,17 @@ export default function App() {
         stories={stories}
         settings={settings}
         onClose={handleBackToMenu}
-        onStoriesChanged={setStories}
+        onStoriesChanged={(nextStories) => {
+          setStories(nextStories);
+          saveClientBackup({ stories: nextStories });
+        }}
         onSettingsChanged={(next) => {
           saveLocalVideoDisplay(next);
-          setSettings((prev) => ({ ...prev, ...next }));
+          setSettings((prev) => {
+            const merged = { ...prev, ...next };
+            saveClientBackup({ settings: merged });
+            return merged;
+          });
         }}
       />
     );

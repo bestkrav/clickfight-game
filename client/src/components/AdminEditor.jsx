@@ -16,9 +16,13 @@ import {
   Sliders,
   Film,
   Layers,
+  Download,
+  HardDriveUpload,
+  Database,
 } from 'lucide-react';
 import { api } from '../api.js';
 import { sfx } from '../soundEffects.js';
+import { saveClientBackup } from '../localBackup.js';
 import { isVideoAsset, BrandLogo } from './BrandingMedia.jsx';
 import PolygonHighlightEditor from './PolygonHighlightEditor.jsx';
 import {
@@ -248,6 +252,70 @@ export default function AdminEditor({
   const [settingsDraft, setSettingsDraft] = useState(settings);
   const [savingSettings, setSavingSettings] = useState(false);
   const [videoDurations, setVideoDurations] = useState({});
+  const [storageInfo, setStorageInfo] = useState(null);
+  const [importingBackup, setImportingBackup] = useState(false);
+
+  useEffect(() => {
+    api
+      .getHealth()
+      .then((res) => {
+        if (res?.storage) setStorageInfo(res.storage);
+      })
+      .catch(() => {});
+  }, []);
+
+  const handleExportBackup = async () => {
+    try {
+      const data = await api.exportBackup();
+      const payload = {
+        version: data.version || 1,
+        exportedAt: data.exportedAt || new Date().toISOString(),
+        stories: data.stories || stories,
+        settings: data.settings || settingsDraft,
+      };
+      const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      const dateStr = new Date().toISOString().slice(0, 10);
+      a.href = url;
+      a.download = `clickfight-backup-${dateStr}.json`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+      showToast('הגיבוי הורד למחשב');
+    } catch (err) {
+      showToast(err.message || 'שגיאה בייצוא גיבוי');
+    }
+  };
+
+  const handleImportBackupFile = async (e) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    setImportingBackup(true);
+    try {
+      const text = await file.text();
+      const parsed = JSON.parse(text);
+      const res = await api.importBackup(parsed);
+      if (Array.isArray(res.stories)) {
+        onStoriesChanged(res.stories);
+      }
+      if (res.settings) {
+        setSettingsDraft(res.settings);
+        saveLocalVideoDisplay(res.settings);
+        onSettingsChanged(res.settings);
+      }
+      saveClientBackup({ stories: res.stories, settings: res.settings });
+      setDraft(null);
+      setSelectedId(null);
+      showToast('הגיבוי שוחזר בהצלחה!');
+    } catch (err) {
+      showToast(err.message || 'קובץ גיבוי לא תקין');
+    } finally {
+      setImportingBackup(false);
+    }
+  };
 
   const recordVideoDuration = (url, dur) => {
     if (!url || !Number.isFinite(dur) || dur <= 0) return;
@@ -795,8 +863,92 @@ export default function AdminEditor({
           </div>
         </main>
       ) : activeTab === 'advanced' ? (
-        /* ===================== TAB: מתקדם (AUDIO VOLUMES + TEAM INTRO DURATION + DEFAULTS) ===================== */
+        /* ===================== TAB: מתקדם (BACKUP & CLOUD + AUDIO VOLUMES + TEAM INTRO DURATION) ===================== */
         <main className="flex-1 max-w-4xl w-full mx-auto px-6 sm:px-10 py-8 space-y-7 animate-fade-in">
+          {/* Backup / Restore & Persistent Storage Status Card */}
+          <div className="soft-glass rounded-2xl p-6 sm:p-8 space-y-5">
+            <div className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-white/[0.08]">
+              <div className="flex items-center gap-3">
+                <div className="w-10 h-10 rounded-xl bg-emerald-500/15 ring-1 ring-emerald-400/35 flex items-center justify-center text-emerald-300">
+                  <Database className="w-5 h-5" />
+                </div>
+                <div>
+                  <h2 className="text-lg font-display font-bold text-white">
+                    גיבוי, שחזור ואחסון ענן
+                  </h2>
+                  <p className="text-xs text-white/55">
+                    ייצוא ושחזור מיידי של כל הסיפורים וההגדרות בקובץ JSON אחד + גיבוי אוטומטי בדפדפן
+                  </p>
+                </div>
+              </div>
+
+              {storageInfo && (
+                <span
+                  data-testid="storage-status-badge"
+                  className={`px-3 py-1 rounded-full text-[11px] font-display font-bold ${
+                    storageInfo.persistent
+                      ? 'bg-emerald-500/20 text-emerald-300 ring-1 ring-emerald-400/40'
+                      : 'bg-amber-500/15 text-amber-200 ring-1 ring-amber-400/35'
+                  }`}
+                >
+                  {storageInfo.persistent
+                    ? `אחסון ענן קבוע פעיל (${storageInfo.backend})`
+                    : 'אחסון מקומי + גיבוי דפדפן'}
+                </span>
+              )}
+            </div>
+
+            <div className="flex flex-wrap items-center gap-3">
+              <button
+                type="button"
+                onClick={handleExportBackup}
+                data-testid="export-backup-btn"
+                className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-gradient-to-r from-[#22d3ee] to-[#c084fc] text-[#09061a] font-display font-bold text-xs sm:text-sm hover:scale-[1.02] active:scale-95 transition-all shadow-[0_0_20px_rgba(34,211,238,0.28)]"
+              >
+                <Download className="w-4 h-4" strokeWidth={2.4} />
+                <span>ייצא גיבוי (JSON)</span>
+              </button>
+
+              <label
+                data-testid="import-backup-btn"
+                className="cursor-pointer inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-white/[0.08] hover:bg-white/15 ring-1 ring-white/15 text-white font-display font-bold text-xs sm:text-sm transition-all"
+              >
+                <HardDriveUpload className="w-4 h-4 text-[#22d3ee]" strokeWidth={2.2} />
+                <span>{importingBackup ? 'משחזר...' : 'ייבא גיבוי (JSON)'}</span>
+                <input
+                  type="file"
+                  accept="application/json,.json"
+                  disabled={importingBackup}
+                  onChange={handleImportBackupFile}
+                  data-testid="import-backup-input"
+                  className="hidden"
+                />
+              </label>
+            </div>
+
+            {!storageInfo?.persistent && (
+              <p className="text-[11px] text-white/50 leading-relaxed">
+                לשמירה קבועה בענן בין עדכוני Render ללא תלות בדפדפן, ניתן להגדיר ב-Render משתני סביבה של{' '}
+                <span dir="ltr" className="font-mono text-[#67e8f9]">
+                  UPSTASH_REDIS_REST_URL
+                </span>{' '}
+                +{' '}
+                <span dir="ltr" className="font-mono text-[#67e8f9]">
+                  UPSTASH_REDIS_REST_TOKEN
+                </span>{' '}
+                או{' '}
+                <span dir="ltr" className="font-mono text-[#c084fc]">
+                  SUPABASE_URL
+                </span>{' '}
+                +{' '}
+                <span dir="ltr" className="font-mono text-[#c084fc]">
+                  SUPABASE_SERVICE_ROLE_KEY
+                </span>
+                .
+              </p>
+            )}
+          </div>
+
           {/* Gameplay Team-Side Intro Duration */}
           <div className="soft-glass rounded-2xl p-6 sm:p-8 space-y-6">
             <div className="flex items-center gap-3 pb-4 border-b border-white/[0.08]">

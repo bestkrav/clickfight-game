@@ -13,6 +13,15 @@ const STORIES_FILE = path.join(DATA_DIR, 'stories.json');
 const SETTINGS_FILE = path.join(DATA_DIR, 'settings.json');
 const RELEASE_MANIFEST_FILE = path.join(__dirname, 'releaseAssets.json');
 
+const UPSTASH_STORIES_KEY = 'clickfight:stories';
+const UPSTASH_SETTINGS_KEY = 'clickfight:settings';
+const SUPABASE_TABLE = process.env.SUPABASE_STATE_TABLE || 'clickfight_state';
+
+// In-memory write-through cache hydrated from external DB (if configured) or local JSON
+let cachedStories = null;
+let cachedSettings = null;
+let lastRemoteError = null;
+
 /**
  * Automatically routes `/uploads/...` URLs to GitHub Releases CDN when running on Render
  * (where Render sets `process.env.RENDER === 'true'`), or when `USE_GITHUB_RELEASES=true`.
@@ -20,6 +29,23 @@ const RELEASE_MANIFEST_FILE = path.join(__dirname, 'releaseAssets.json');
  */
 export function isUsingReleaseCdn() {
   return process.env.RENDER === 'true' || process.env.USE_GITHUB_RELEASES === 'true';
+}
+
+export function getStorageInfo() {
+  const hasUpstash = Boolean(
+    process.env.UPSTASH_REDIS_REST_URL && process.env.UPSTASH_REDIS_REST_TOKEN
+  );
+  const hasSupabase = Boolean(
+    process.env.SUPABASE_URL &&
+      (process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.SUPABASE_ANON_KEY)
+  );
+  const backend = hasUpstash ? 'upstash' : hasSupabase ? 'supabase' : 'local';
+  return {
+    backend,
+    persistent: backend !== 'local',
+    isRender: process.env.RENDER === 'true',
+    lastError: lastRemoteError,
+  };
 }
 
 let cachedManifest = null;
@@ -177,7 +203,10 @@ export function normalizeScene(scene, index = 0, defaultTimer = 15) {
     id: scene.id || `scene-${index + 1}`,
     title: scene.title || `סצנה ${index + 1}`,
     mainVideo: scene.mainVideo ?? scene.actionVideoUrl ?? '',
-    timerDuration: Math.max(1, Number(scene.timerDuration ?? scene.voteDuration ?? defaultTimer) || defaultTimer),
+    timerDuration: Math.max(
+      1,
+      Number(scene.timerDuration ?? scene.voteDuration ?? defaultTimer) || defaultTimer
+    ),
     mode,
     choice1Label: scene.choice1Label ?? scene.choice1?.label ?? 'אפשרות 1',
     choice2Label: scene.choice2Label ?? scene.choice2?.label ?? 'אפשרות 2',
@@ -258,10 +287,107 @@ export function createDemoStory() {
   };
 }
 
-export function loadStories() {
+// ========================
+// External Persistent DB Adapters (Zero Dependencies — Built-in fetch)
+// Supports: Upstash Redis REST & Supabase REST
+// ========================
+async function upstashGet(key) {
+  const baseUrl = process.env.UPSTASH_REDIS_REST_URL.replace(/\/+$/, '');
+  const token = process.env.UPSTASH_REDIS_REST_TOKEN;
+  const res = await fetch(`${baseUrl}/get/${encodeURIComponent(key)}`, {
+    headers: { Authorization: `Bearer ${token}` },
+  });
+  if (!res.ok) throw new Error(`Upstash GET ${key} failed (${res.status})`);
+  const json = await res.json();
+  if (!json || json.result == null) return null;
+  return typeof json.result === 'string' ? JSON.parse(json.result) : json.result;
+}
+
+async function upstashSet(key, value) {
+  const baseUrl = process.env.UPSTASH_REDIS_REST_URL.replace(/\/+$/, '');
+  const token = process.env.UPSTASH_REDIS_REST_TOKEN;
+  const res = await fetch(baseUrl, {
+    method: 'POST',
+    headers: {
+      Authorization: `Bearer ${token}`,
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify(['SET', key, JSON.stringify(value)]),
+  });
+  if (!res.ok) throw new Error(`Upstash SET ${key} failed (${res.status})`);
+}
+
+async function supabaseGet(id) {
+  const baseUrl = process.env.SUPABASE_URL.replace(/\/+$/, '');
+  const key = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.SUPABASE_ANON_KEY;
+  const res = await fetch(
+    `${baseUrl}/rest/v1/${encodeURIComponent(SUPABASE_TABLE)}?id=eq.${encodeURIComponent(id)}&select=data`,
+    {
+      headers: {
+        apikey: key,
+        Authorization: `Bearer ${key}`,
+      },
+    }
+  );
+  if (!res.ok) throw new Error(`Supabase GET ${id} failed (${res.status})`);
+  const rows = await res.json();
+  return Array.isArray(rows) && rows[0]?.data != null ? rows[0].data : null;
+}
+
+async function supabaseSet(id, data) {
+  const baseUrl = process.env.SUPABASE_URL.replace(/\/+$/, '');
+  const key = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.SUPABASE_ANON_KEY;
+  const res = await fetch(
+    `${baseUrl}/rest/v1/${encodeURIComponent(SUPABASE_TABLE)}?on_conflict=id`,
+    {
+      method: 'POST',
+      headers: {
+        apikey: key,
+        Authorization: `Bearer ${key}`,
+        'Content-Type': 'application/json',
+        Prefer: 'resolution=merge-duplicates,return=minimal',
+      },
+      body: JSON.stringify({
+        id,
+        data,
+        updated_at: new Date().toISOString(),
+      }),
+    }
+  );
+  if (!res.ok) throw new Error(`Supabase UPSERT ${id} failed (${res.status})`);
+}
+
+async function remoteReadKey(kind) {
+  const { backend } = getStorageInfo();
+  if (backend === 'upstash') {
+    return upstashGet(kind === 'stories' ? UPSTASH_STORIES_KEY : UPSTASH_SETTINGS_KEY);
+  }
+  if (backend === 'supabase') {
+    return supabaseGet(kind);
+  }
+  return null;
+}
+
+async function remoteWriteKey(kind, value) {
+  const { backend } = getStorageInfo();
+  if (backend === 'local') return;
+  try {
+    if (backend === 'upstash') {
+      await upstashSet(kind === 'stories' ? UPSTASH_STORIES_KEY : UPSTASH_SETTINGS_KEY, value);
+    } else if (backend === 'supabase') {
+      await supabaseSet(kind, value);
+    }
+    lastRemoteError = null;
+  } catch (err) {
+    lastRemoteError = err.message || String(err);
+    console.error(`[Store] Remote ${backend} write (${kind}) failed:`, lastRemoteError);
+  }
+}
+
+function readLocalStoriesDisk() {
   ensureDirectories();
   if (!fs.existsSync(STORIES_FILE)) {
-    const initial = [createDemoStory()];
+    const initial = [normalizeStory(createDemoStory())];
     fs.writeFileSync(STORIES_FILE, JSON.stringify(initial, null, 2), 'utf-8');
     return initial;
   }
@@ -274,15 +400,98 @@ export function loadStories() {
   } catch (err) {
     console.error('Failed to parse stories.json, recreating default:', err);
   }
-  const fallback = [createDemoStory()];
+  const fallback = [normalizeStory(createDemoStory())];
   fs.writeFileSync(STORIES_FILE, JSON.stringify(fallback, null, 2), 'utf-8');
   return fallback;
+}
+
+function readLocalSettingsDisk() {
+  ensureDirectories();
+  if (!fs.existsSync(SETTINGS_FILE)) {
+    fs.writeFileSync(SETTINGS_FILE, JSON.stringify(DEFAULT_SETTINGS, null, 2), 'utf-8');
+    return { ...DEFAULT_SETTINGS };
+  }
+  try {
+    const raw = fs.readFileSync(SETTINGS_FILE, 'utf-8');
+    return { ...DEFAULT_SETTINGS, ...JSON.parse(raw) };
+  } catch {
+    return { ...DEFAULT_SETTINGS };
+  }
+}
+
+/**
+ * Hydrates in-memory & local JSON cache from external DB (Upstash / Supabase) on server boot.
+ * Falls back cleanly to local JSON when no external DB env vars are configured.
+ */
+export async function initStore() {
+  ensureDirectories();
+  const info = getStorageInfo();
+
+  const localStories = readLocalStoriesDisk();
+  const localSettings = readLocalSettingsDisk();
+
+  cachedStories = localStories;
+  cachedSettings = localSettings;
+
+  if (!info.persistent) {
+    console.log(
+      '[Store] Using local JSON storage (set UPSTASH_REDIS_REST_URL + UPSTASH_REDIS_REST_TOKEN or SUPABASE_URL + SUPABASE_SERVICE_ROLE_KEY for cloud persistence).'
+    );
+    return info;
+  }
+
+  try {
+    const [remoteStories, remoteSettings] = await Promise.all([
+      remoteReadKey('stories'),
+      remoteReadKey('settings'),
+    ]);
+
+    if (Array.isArray(remoteStories) && remoteStories.length > 0) {
+      cachedStories = remoteStories.map((s) =>
+        mapStoryMediaUrls(normalizeStory(s), toPortableMediaUrl)
+      );
+      fs.writeFileSync(STORIES_FILE, JSON.stringify(cachedStories, null, 2), 'utf-8');
+      console.log(`[Store] Hydrated ${cachedStories.length} stories from ${info.backend}.`);
+    } else {
+      await remoteWriteKey('stories', localStories);
+      console.log(`[Store] Seeded ${localStories.length} initial stories to ${info.backend}.`);
+    }
+
+    if (remoteSettings && typeof remoteSettings === 'object') {
+      cachedSettings = {
+        ...DEFAULT_SETTINGS,
+        ...mapSettingsMediaUrls(remoteSettings, toPortableMediaUrl),
+      };
+      fs.writeFileSync(SETTINGS_FILE, JSON.stringify(cachedSettings, null, 2), 'utf-8');
+      console.log(`[Store] Hydrated settings from ${info.backend}.`);
+    } else {
+      await remoteWriteKey('settings', localSettings);
+      console.log(`[Store] Seeded initial settings to ${info.backend}.`);
+    }
+    lastRemoteError = null;
+  } catch (err) {
+    lastRemoteError = err.message || String(err);
+    console.error(`[Store] Failed to hydrate from ${info.backend}, falling back to local JSON:`, lastRemoteError);
+  }
+
+  return getStorageInfo();
+}
+
+export function loadStories() {
+  if (Array.isArray(cachedStories) && cachedStories.length > 0) {
+    return cachedStories.map(normalizeStory);
+  }
+  cachedStories = readLocalStoriesDisk();
+  return cachedStories.map(normalizeStory);
 }
 
 export function saveStories(stories) {
   ensureDirectories();
   const normalized = stories.map((s) => mapStoryMediaUrls(normalizeStory(s), toPortableMediaUrl));
+  cachedStories = normalized;
   fs.writeFileSync(STORIES_FILE, JSON.stringify(normalized, null, 2), 'utf-8');
+  // Persist asynchronously to external DB if configured
+  remoteWriteKey('stories', normalized);
   return normalized;
 }
 
@@ -341,23 +550,68 @@ export function deleteStory(id) {
 }
 
 export function loadSettings() {
-  ensureDirectories();
-  if (!fs.existsSync(SETTINGS_FILE)) {
-    fs.writeFileSync(SETTINGS_FILE, JSON.stringify(DEFAULT_SETTINGS, null, 2), 'utf-8');
-    return { ...DEFAULT_SETTINGS };
+  if (cachedSettings && typeof cachedSettings === 'object') {
+    return { ...DEFAULT_SETTINGS, ...cachedSettings };
   }
-  try {
-    const raw = fs.readFileSync(SETTINGS_FILE, 'utf-8');
-    return { ...DEFAULT_SETTINGS, ...JSON.parse(raw) };
-  } catch {
-    return { ...DEFAULT_SETTINGS };
-  }
+  cachedSettings = readLocalSettingsDisk();
+  return { ...DEFAULT_SETTINGS, ...cachedSettings };
 }
 
 export function saveSettings(updates) {
   ensureDirectories();
   const portable = mapSettingsMediaUrls(updates || {}, toPortableMediaUrl);
   const next = { ...loadSettings(), ...portable };
+  cachedSettings = next;
   fs.writeFileSync(SETTINGS_FILE, JSON.stringify(next, null, 2), 'utf-8');
+  // Persist asynchronously to external DB if configured
+  remoteWriteKey('settings', next);
   return next;
+}
+
+export function exportBackup() {
+  const stories = loadStories().map((s) => mapStoryMediaUrls(s, toPortableMediaUrl));
+  const settings = mapSettingsMediaUrls(loadSettings(), toPortableMediaUrl);
+  return {
+    version: 1,
+    exportedAt: new Date().toISOString(),
+    stories,
+    settings,
+  };
+}
+
+export async function importBackup(payload) {
+  if (!payload || typeof payload !== 'object') {
+    throw new Error('קובץ גיבוי לא תקין');
+  }
+
+  const hasStories = Array.isArray(payload.stories) && payload.stories.length > 0;
+  const hasSettings = payload.settings && typeof payload.settings === 'object';
+
+  if (!hasStories && !hasSettings) {
+    throw new Error('הגיבוי אינו מכיל סיפורים או הגדרות תקינות');
+  }
+
+  let nextStories = loadStories();
+  let nextSettings = loadSettings();
+
+  if (hasStories) {
+    nextStories = payload.stories.map((s) =>
+      mapStoryMediaUrls(normalizeStory(s), toPortableMediaUrl)
+    );
+    cachedStories = nextStories;
+    ensureDirectories();
+    fs.writeFileSync(STORIES_FILE, JSON.stringify(nextStories, null, 2), 'utf-8');
+    await remoteWriteKey('stories', nextStories);
+  }
+
+  if (hasSettings) {
+    const portable = mapSettingsMediaUrls(payload.settings, toPortableMediaUrl);
+    nextSettings = { ...DEFAULT_SETTINGS, ...portable };
+    cachedSettings = nextSettings;
+    ensureDirectories();
+    fs.writeFileSync(SETTINGS_FILE, JSON.stringify(nextSettings, null, 2), 'utf-8');
+    await remoteWriteKey('settings', nextSettings);
+  }
+
+  return { stories: nextStories, settings: nextSettings };
 }

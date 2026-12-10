@@ -16,6 +16,10 @@ import {
   deleteStory,
   loadSettings,
   saveSettings,
+  initStore,
+  getStorageInfo,
+  exportBackup,
+  importBackup,
   isUsingReleaseCdn,
   toPublicMediaUrl,
   mapStoryMediaUrls,
@@ -86,10 +90,40 @@ const upload = multer({
 });
 
 // ========================
-// Health Check
+// Health Check & Backup / Restore API
 // ========================
 app.get('/api/health', (_req, res) => {
-  res.json({ ok: true, service: 'clickfight-server', timestamp: new Date().toISOString() });
+  res.json({
+    ok: true,
+    service: 'clickfight-server',
+    storage: getStorageInfo(),
+    timestamp: new Date().toISOString(),
+  });
+});
+
+app.get('/api/backup', (_req, res) => {
+  res.json({
+    ...exportBackup(),
+    storage: getStorageInfo(),
+  });
+});
+
+app.post('/api/backup/import', async (req, res) => {
+  try {
+    const { stories, settings } = await importBackup(req.body || {});
+    const publicStories = stories.map((s) => mapStoryMediaUrls(s, toPublicMediaUrl));
+    const publicSettings = mapSettingsMediaUrls(settings, toPublicMediaUrl);
+    io.emit('stories:update', publicStories);
+    io.emit('settings:update', publicSettings);
+    res.json({
+      ok: true,
+      stories: publicStories,
+      settings: publicSettings,
+      storage: getStorageInfo(),
+    });
+  } catch (err) {
+    res.status(400).json({ ok: false, error: err.message || 'Invalid backup payload' });
+  }
 });
 
 // ========================
@@ -463,7 +497,11 @@ if (fs.existsSync(clientDist)) {
 }
 
 const PORT = Number(process.env.PORT) || 3001;
-server.listen(PORT, () => {
-  console.log(`ClickFight server listening on http://localhost:${PORT}`);
-  console.log(`Serving local videos from: ${UPLOADS_DIR}`);
-});
+initStore()
+  .catch((err) => console.error('[Store] initStore error:', err))
+  .finally(() => {
+    server.listen(PORT, () => {
+      console.log(`ClickFight server listening on http://localhost:${PORT}`);
+      console.log(`Serving local videos from: ${UPLOADS_DIR}`);
+    });
+  });

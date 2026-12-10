@@ -21,6 +21,11 @@ async function request(url, options = {}) {
 }
 
 export const api = {
+  getHealth: () => request('/api/health'),
+  exportBackup: () => request('/api/backup'),
+  importBackup: (payload) =>
+    request('/api/backup/import', { method: 'POST', body: JSON.stringify(payload) }),
+
   getStories: () => request('/api/stories'),
   getStory: (id) => request(`/api/stories/${id}`),
   createStory: (story) => request('/api/stories', { method: 'POST', body: JSON.stringify(story) }),
