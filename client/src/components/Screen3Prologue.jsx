@@ -1,11 +1,13 @@
 import React, { useEffect, useRef, useState, useCallback } from 'react';
 import { ArrowRight, Play, Pause } from 'lucide-react';
 import { getVideoDisplayStyle } from '../videoDisplay.js';
-import { videoPrefetch, releaseVideoElement } from '../videoPrefetch.js';
+import { releaseVideoElement } from '../videoPrefetch.js';
+import { resolveStoryVideoUrl } from '../storyPreloader.js';
 
 export default function Screen3Prologue({
   story,
   settings,
+  videoBlobMap,
   holdPlayback = false,
   onReady,
   onBack,
@@ -25,8 +27,7 @@ export default function Screen3Prologue({
   const [showControls, setShowControls] = useState(false);
 
   const hasVideo = Boolean(story.prologueVideoUrl);
-  const firstSceneMainUrl =
-    story.scenes?.[0]?.mainVideo || story.scenes?.[0]?.actionVideoUrl || '';
+  const prologueSrc = resolveStoryVideoUrl(story.prologueVideoUrl, videoBlobMap);
 
   const reportReady = useCallback(() => {
     setVideoReady(true);
@@ -153,7 +154,6 @@ export default function Screen3Prologue({
   useEffect(() => {
     return () => {
       if (hideTimerRef.current) clearTimeout(hideTimerRef.current);
-      videoPrefetch.setPlaybackBuffering('prologue', false);
       releaseVideoElement(videoRef.current);
     };
   }, []);
@@ -166,11 +166,11 @@ export default function Screen3Prologue({
       data-prologue-ended={String(ended)}
       className="fixed inset-0 bg-black flex items-center justify-center overflow-hidden select-none"
     >
-      {/* Pure Fullscreen Video on Pure Black (#000000), decoded before reveal & frozen/covered on end */}
+      {/* Pure Fullscreen Video on Pure Black (#000000), played 100% locally from RAM Blob URL */}
       {hasVideo ? (
         <video
           ref={videoRef}
-          src={videoPrefetch.resolveUrl(story.prologueVideoUrl)}
+          src={prologueSrc}
           preload="auto"
           playsInline
           style={getVideoDisplayStyle(settings)}
@@ -181,12 +181,7 @@ export default function Screen3Prologue({
           onPlaying={() => {
             reportReady();
             setIsPlaying(true);
-            videoPrefetch.setPlaybackBuffering('prologue', false);
-            if (firstSceneMainUrl && firstSceneMainUrl !== story.prologueVideoUrl) {
-              videoPrefetch.enqueue([firstSceneMainUrl]);
-            }
           }}
-          onWaiting={() => videoPrefetch.setPlaybackBuffering('prologue', true)}
           onError={reportReady}
           onEnded={triggerComplete}
           onPlay={() => setIsPlaying(true)}

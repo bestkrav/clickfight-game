@@ -11,6 +11,12 @@ import {
   saveClientBackup,
   isFactoryDefaultStories,
 } from './localBackup.js';
+import {
+  collectStoryVideoUrls,
+  preloadStoryVideos,
+  isStoryPreloaded,
+  revokeStoryVideos,
+} from './storyPreloader.js';
 import SplashLoading from './components/SplashLoading.jsx';
 import TransitionLoader, {
   isImageAssetUrl,
@@ -43,7 +49,9 @@ export default function App() {
     fadingOut: false,
     progress: 0,
     targetScreen: '',
+    statusText: '',
   });
+  const [videoBlobMap, setVideoBlobMap] = useState({});
 
   const [stories, setStories] = useState([]);
   const [selectedStoryId, setSelectedStoryId] = useState(null);
@@ -247,6 +255,7 @@ export default function App() {
     return () => {
       if (transitionTimerRef.current) clearTimeout(transitionTimerRef.current);
       clearLoaderTimers();
+      revokeStoryVideos();
     };
   }, [clearLoaderTimers]);
 
@@ -279,7 +288,7 @@ export default function App() {
       const seq = ++transitionSeqRef.current;
 
       if (!ASSET_GATED_SCREENS.has(nextScreen)) {
-        setLoader({ active: false, fadingOut: false, progress: 0, targetScreen: '' });
+        setLoader({ active: false, fadingOut: false, progress: 0, targetScreen: '', statusText: '' });
         setIsTransitioning(true);
         transitionTimerRef.current = setTimeout(() => {
           if (seq !== transitionSeqRef.current) return;
@@ -297,8 +306,9 @@ export default function App() {
       setLoader({
         active: true,
         fadingOut: false,
-        progress: 14,
+        progress: 6,
         targetScreen: nextScreen,
+        statusText: '',
       });
 
       const finishReveal = () => {
@@ -312,7 +322,7 @@ export default function App() {
         }, 120);
         scheduleLoaderTimer(() => {
           if (seq !== transitionSeqRef.current) return;
-          setLoader({ active: false, fadingOut: false, progress: 0, targetScreen: '' });
+          setLoader({ active: false, fadingOut: false, progress: 0, targetScreen: '', statusText: '' });
         }, 560);
       };
 
@@ -408,25 +418,63 @@ export default function App() {
           return;
         }
 
-        // 3. PROLOGUE / GAMEPLAY: mount underneath with holdPlayback=true, wait for mounted video(s) readyState >= 3 (canplay)
+        // 3. PROLOGUE / GAMEPLAY:
+        //    First download ALL unique video URLs for this story into in-memory Blob URLs (2 at a time)
+        //    showing real progress ("טוען סרטונים... X/Y"), then mount screen reading 100% from RAM!
         if (nextScreen === 'prologue' || nextScreen === 'game') {
-          const videoReadyPromise = new Promise((resolve) => {
-            mountedScreenReadyRef.current = resolve;
-          });
+          const totalVideos = collectStoryVideoUrls(targetStory).length;
+          const needsFullPreload = totalVideos > 0 && !isStoryPreloaded(targetStory);
 
-          beforeSwitch?.();
-          setScreen(nextScreen);
-          bumpProgress(32);
+          const mountAndRevealFromRam = () => {
+            if (seq !== transitionSeqRef.current) return;
+            const videoReadyPromise = new Promise((resolve) => {
+              mountedScreenReadyRef.current = resolve;
+            });
 
-          // Safety cap so a broken/unreachable video URL never traps the loading overlay
-          const maxWaitMs = nextScreen === 'game' ? 6500 : 5500;
-          Promise.race([
-            Promise.all([videoReadyPromise, minDisplayPromise]),
-            new Promise((r) => scheduleLoaderTimer(r, maxWaitMs)),
-          ]).then(() => {
-            mountedScreenReadyRef.current = null;
-            finishReveal();
-          });
+            beforeSwitch?.();
+            setScreen(nextScreen);
+            bumpProgress(needsFullPreload ? 96 : 45);
+
+            // Because videos are already cached as local RAM Blob URLs, readyState >= 3 arrives in milliseconds
+            const maxWaitMs = nextScreen === 'game' ? 4500 : 3500;
+            Promise.race([
+              Promise.all([videoReadyPromise, minDisplayPromise]),
+              new Promise((r) => scheduleLoaderTimer(r, maxWaitMs)),
+            ]).then(() => {
+              mountedScreenReadyRef.current = null;
+              finishReveal();
+            });
+          };
+
+          if (needsFullPreload) {
+            setLoader((prev) => ({
+              ...prev,
+              progress: 8,
+              statusText: `טוען סרטונים... 0/${totalVideos}`,
+            }));
+
+            preloadStoryVideos(targetStory, {
+              concurrency: 2,
+              onProgress: ({ loaded, total, pct }) => {
+                if (seq !== transitionSeqRef.current) return;
+                setLoader((prev) =>
+                  prev.active && !prev.fadingOut
+                    ? {
+                        ...prev,
+                        progress: Math.max(8, Math.min(95, Math.round(8 + pct * 0.87))),
+                        statusText: `טוען סרטונים... ${loaded}/${total}`,
+                      }
+                    : prev
+                );
+              },
+            }).then((nextBlobMap) => {
+              if (seq !== transitionSeqRef.current) return;
+              setVideoBlobMap(nextBlobMap);
+              mountAndRevealFromRam();
+            });
+          } else {
+            mountAndRevealFromRam();
+          }
         }
       }, 140);
     },
@@ -476,15 +524,20 @@ export default function App() {
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [handleToggleFullscreen]);
 
+  const releaseCachedStoryBlobs = useCallback(() => {
+    revokeStoryVideos();
+    setVideoBlobMap({});
+  }, []);
+
   const handleOpenStories = useCallback(() => {
     sfx.modalOpen();
-    transitionTo('stories');
-  }, [transitionTo]);
+    transitionTo('stories', releaseCachedStoryBlobs);
+  }, [transitionTo, releaseCachedStoryBlobs]);
 
   const handleBackToStories = useCallback(() => {
     sfx.modalClose();
-    transitionTo('stories');
-  }, [transitionTo]);
+    transitionTo('stories', releaseCachedStoryBlobs);
+  }, [transitionTo, releaseCachedStoryBlobs]);
 
   const handleSelectStory = useCallback(
     (story) => {
@@ -518,13 +571,13 @@ export default function App() {
 
   const handleBackToMenu = useCallback(() => {
     sfx.modalClose();
-    transitionTo('menu');
-  }, [transitionTo]);
+    transitionTo('menu', releaseCachedStoryBlobs);
+  }, [transitionTo, releaseCachedStoryBlobs]);
 
   const handleOpenAdmin = useCallback(() => {
     sfx.modalOpen();
-    transitionTo('admin');
-  }, [transitionTo]);
+    transitionTo('admin', releaseCachedStoryBlobs);
+  }, [transitionTo, releaseCachedStoryBlobs]);
 
   const handleVideoDisplayUpdate = useCallback((patch, persistRemote = false) => {
     setSettings((prev) => {
@@ -579,6 +632,7 @@ export default function App() {
       <Screen3Prologue
         story={selectedStory}
         settings={settings}
+        videoBlobMap={videoBlobMap}
         holdPlayback={holdMediaPlayback}
         onReady={handleMountedScreenReady}
         onBack={handleBackToStories}
@@ -602,6 +656,7 @@ export default function App() {
         story={selectedStory}
         settings={settings}
         votes={votes}
+        videoBlobMap={videoBlobMap}
         holdPlayback={holdMediaPlayback}
         onReady={handleMountedScreenReady}
         onLoadProgress={handleMountedScreenProgress}
@@ -640,6 +695,7 @@ export default function App() {
         fadingOut={loader.fadingOut}
         progress={loader.progress}
         targetScreen={loader.targetScreen}
+        statusText={loader.statusText}
       />
 
       {/* Initial Splash / Loading Screen preloads critical UI assets & fades out smoothly over MainMenu */}

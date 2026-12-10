@@ -2,7 +2,6 @@ import React, { useEffect, useState, useRef, useCallback } from 'react';
 import { ArrowRight, Play, UserPlus, RotateCcw, PhoneCall } from 'lucide-react';
 import { api, socket } from '../api.js';
 import { sfx } from '../soundEffects.js';
-import { videoPrefetch } from '../videoPrefetch.js';
 import { BrandBackground } from './BrandingMedia.jsx';
 import { AnimatedChevrons } from './SplashLoading.jsx';
 import { ShatterGlowingX } from './MainMenu.jsx';
@@ -38,16 +37,7 @@ export default function Screen2Lobby({
   const popupTimersRef = useRef(new Set());
   const prevCountsRef = useRef({ click: lobby.click, fight: lobby.fight });
 
-  const firstSceneMainUrl =
-    story?.scenes?.[0]?.mainVideo || story?.scenes?.[0]?.actionVideoUrl || '';
   const storyLobbyImage = story?.lobbyImageUrl || '';
-
-  // Warm ONLY the single immediate Scene 0 mainVideo via the sequential prefetcher while idle in Lobby
-  useEffect(() => {
-    if (firstSceneMainUrl) {
-      videoPrefetch.enqueue([firstSceneMainUrl]);
-    }
-  }, [firstSceneMainUrl]);
 
   const triggerCallerJoinEffect = useCallback((team, callerId) => {
     if (team !== 'click' && team !== 'fight') return;

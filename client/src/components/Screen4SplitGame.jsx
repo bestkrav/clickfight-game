@@ -17,6 +17,7 @@ export default function Screen4SplitGame({
   story,
   settings,
   votes,
+  videoBlobMap,
   holdPlayback = false,
   onReady,
   onLoadProgress,
@@ -539,6 +540,7 @@ export default function Screen4SplitGame({
             key={`click-${gameKey}`}
             team="click"
             story={story}
+            videoBlobMap={videoBlobMap}
             votes={votes.click}
             muted={audioState.clickMuted}
             volume={audioState.clickVolume}
@@ -557,6 +559,7 @@ export default function Screen4SplitGame({
             <Screen5WinnerOverlay
               winner="click"
               story={story}
+              videoBlobMap={videoBlobMap}
               muted={masterMuted}
               videoDisplayStyle={videoDisplayStyle}
               onBackToHome={onBackToHome}
@@ -595,6 +598,7 @@ export default function Screen4SplitGame({
             key={`fight-${gameKey}`}
             team="fight"
             story={story}
+            videoBlobMap={videoBlobMap}
             votes={votes.fight}
             muted={audioState.fightMuted}
             volume={audioState.fightVolume}
@@ -613,6 +617,7 @@ export default function Screen4SplitGame({
             <Screen5WinnerOverlay
               winner="fight"
               story={story}
+              videoBlobMap={videoBlobMap}
               muted={masterMuted}
               videoDisplayStyle={videoDisplayStyle}
               onBackToHome={onBackToHome}
@@ -624,6 +629,7 @@ export default function Screen4SplitGame({
           <Screen5WinnerOverlay
             winner="tie"
             story={story}
+            videoBlobMap={videoBlobMap}
             muted={masterMuted}
             videoDisplayStyle={videoDisplayStyle}
             onBackToHome={onBackToHome}

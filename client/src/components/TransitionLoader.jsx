@@ -51,6 +51,7 @@ export default function TransitionLoader({
   fadingOut = false,
   progress = 15,
   targetScreen = '',
+  statusText = '',
 }) {
   if (!visible) return null;
 
@@ -76,15 +77,27 @@ export default function TransitionLoader({
           className="w-[min(58vw,360px)] sm:w-[min(36vw,410px)] h-auto object-contain animate-mascot-breath"
         />
 
-        <div
-          dir="ltr"
-          data-testid="transition-loader-bar"
-          className="w-64 sm:w-80 h-[4px] rounded-full bg-white/15 overflow-hidden ring-1 ring-white/10"
-        >
+        <div className="flex flex-col items-center gap-3">
           <div
-            className="h-full rounded-full bg-gradient-to-r from-[#a855f7] via-[#7c3aed] to-[#22d3ee] shadow-[0_0_16px_rgba(34,211,238,0.85)] transition-[width] duration-300 ease-out"
-            style={{ width: `${clampedProgress}%` }}
-          />
+            dir="ltr"
+            data-testid="transition-loader-bar"
+            className="w-64 sm:w-80 h-[4px] rounded-full bg-white/15 overflow-hidden ring-1 ring-white/10"
+          >
+            <div
+              className="h-full rounded-full bg-gradient-to-r from-[#a855f7] via-[#7c3aed] to-[#22d3ee] shadow-[0_0_16px_rgba(34,211,238,0.85)] transition-[width] duration-300 ease-out"
+              style={{ width: `${clampedProgress}%` }}
+            />
+          </div>
+
+          {statusText && (
+            <div
+              dir="rtl"
+              data-testid="transition-loader-status"
+              className="text-xs sm:text-sm font-display font-bold tracking-wider text-white/80 tabular-nums clean-shadow"
+            >
+              {statusText}
+            </div>
+          )}
         </div>
       </div>
     </div>

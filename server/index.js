@@ -5,6 +5,7 @@ import cors from 'cors';
 import multer from 'multer';
 import path from 'path';
 import fs from 'fs';
+import { Readable } from 'stream';
 import {
   ROOT_DIR,
   UPLOADS_DIR,
@@ -43,6 +44,44 @@ const gameManager = new GameManager();
 app.use(cors());
 app.use(express.json({ limit: '10mb' }));
 app.use(express.urlencoded({ extended: true }));
+
+// Same-origin stream proxy for GitHub Releases video assets so client fetch() can cache them
+// into in-memory Blob URLs without cross-origin CORS restrictions (strictly allowlisted to this repo's releases).
+const ALLOWED_RELEASE_PREFIX = 'https://github.com/bestkrav/clickfight-game/releases/download/';
+app.get('/api/video-blob', async (req, res) => {
+  const targetUrl = String(req.query?.url || '').trim();
+  if (!targetUrl.startsWith(ALLOWED_RELEASE_PREFIX)) {
+    return res.status(400).json({ error: 'URL not in allowed release assets scope' });
+  }
+  const controller = new AbortController();
+  req.on('close', () => {
+    if (!res.writableEnded) controller.abort();
+  });
+  try {
+    const upstream = await fetch(targetUrl, {
+      redirect: 'follow',
+      signal: controller.signal,
+    });
+    if (!upstream.ok || !upstream.body) {
+      return res.status(upstream.status || 502).end();
+    }
+    const contentLength = upstream.headers.get('content-length');
+    res.setHeader('Content-Type', 'video/mp4');
+    res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
+    if (contentLength) {
+      res.setHeader('Content-Length', contentLength);
+    }
+    const nodeStream = Readable.fromWeb(upstream.body);
+    nodeStream.on('error', () => {
+      if (!res.writableEnded) res.end();
+    });
+    nodeStream.pipe(res);
+  } catch (err) {
+    if (!res.headersSent) {
+      res.status(err?.name === 'AbortError' ? 499 : 502).end();
+    }
+  }
+});
 
 // On Render (or USE_GITHUB_RELEASES=true), redirect any /uploads/* video request present in the GitHub Release straight to the CDN
 app.use('/uploads', (req, res, next) => {

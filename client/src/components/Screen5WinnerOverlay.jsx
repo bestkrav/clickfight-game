@@ -4,10 +4,12 @@ import { ShatterGlowingX } from './MainMenu.jsx';
 import { AnimatedChevrons } from './SplashLoading.jsx';
 import { sfx } from '../soundEffects.js';
 import { releaseVideoElement, videoPrefetch } from '../videoPrefetch.js';
+import { resolveStoryVideoUrl } from '../storyPreloader.js';
 
 export default function Screen5WinnerOverlay({
   winner,
   story,
+  videoBlobMap,
   muted,
   videoDisplayStyle,
   onBackToHome,
@@ -347,7 +349,7 @@ export default function Screen5WinnerOverlay({
       {twoStageVictory && (
         <video
           ref={endingVideoRef}
-          src={videoPrefetch.resolveUrl(story.winnerVideoUrl)}
+          src={resolveStoryVideoUrl(story.winnerVideoUrl, videoBlobMap) || videoPrefetch.resolveUrl(story.winnerVideoUrl)}
           preload="auto"
           playsInline
           muted={stage !== 'ending' || muted}
@@ -375,7 +377,7 @@ export default function Screen5WinnerOverlay({
         >
           <video
             ref={celebrationVideoRef}
-            src={videoPrefetch.resolveUrl(celebrationVideoSrc)}
+            src={resolveStoryVideoUrl(celebrationVideoSrc, videoBlobMap) || videoPrefetch.resolveUrl(celebrationVideoSrc)}
             preload="auto"
             playsInline
             muted={stage !== 'celebration' || muted}

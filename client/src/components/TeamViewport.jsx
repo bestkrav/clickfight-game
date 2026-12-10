@@ -1,10 +1,12 @@
 import React, { useEffect, useRef, useState, useCallback } from 'react';
 import { sfx } from '../soundEffects.js';
 import { videoPrefetch, releaseVideoElement } from '../videoPrefetch.js';
+import { resolveStoryVideoUrl } from '../storyPreloader.js';
 
 export default function TeamViewport({
   team,
   story,
+  videoBlobMap,
   votes,
   muted,
   volume = 1,
@@ -46,7 +48,7 @@ export default function TeamViewport({
       {
         clipKey: initialMainUrl ? `0:main:0:${initialMainUrl}` : '',
         rawUrl: initialMainUrl,
-        src: videoPrefetch.resolveUrl(initialMainUrl),
+        src: resolveStoryVideoUrl(initialMainUrl, videoBlobMap) || videoPrefetch.resolveUrl(initialMainUrl),
         role: initialMainUrl ? 'main' : null,
       },
       { clipKey: '', rawUrl: '', src: '', role: null },
@@ -202,12 +204,13 @@ export default function TeamViewport({
     };
   }, [team]);
 
-  // Load any new target clip into the standby double-buffer slot while keeping the outgoing frame frozen
+  // Load any new target clip into the standby double-buffer slot (100% local RAM Blob URL when preloaded)
   useEffect(() => {
     if (!activeVideoUrl || !activeClipKey) return;
 
     prefetchScheduledKeyRef.current = '';
-    const resolvedSrc = videoPrefetch.resolveUrl(activeVideoUrl);
+    const resolvedSrc =
+      resolveStoryVideoUrl(activeVideoUrl, videoBlobMap) || videoPrefetch.resolveUrl(activeVideoUrl);
 
     setDeck((prev) => {
       if (prev.slots[prev.activeSlot]?.clipKey === activeClipKey) return prev;
@@ -239,7 +242,7 @@ export default function TeamViewport({
         slots: nextSlots,
       };
     });
-  }, [activeClipKey, activeVideoUrl, phase]);
+  }, [activeClipKey, activeVideoUrl, phase, videoBlobMap]);
 
   // Reveal the incoming video slot cleanly on top of the frozen outgoing slot once decoded/playing,
   // then aggressively clear src="" + load() on the finished old slot after the 200ms fade to free GPU decoders & RAM!
@@ -838,11 +841,14 @@ export default function TeamViewport({
                 if (!revealedRef.current) {
                   revealSlot(slotId, slot.clipKey);
                 }
-                // Only enqueue sequential background prefetch AFTER active video is playing smoothly (>0.45s)
+                // Only enqueue fallback prefetch if any upcoming clip was NOT already preloaded into videoBlobMap
                 if (ct >= 0.45 && prefetchScheduledKeyRef.current !== slot.clipKey) {
                   prefetchScheduledKeyRef.current = slot.clipKey;
-                  if (nextPrefetchQueueRef.current.length > 0) {
-                    videoPrefetch.enqueue(nextPrefetchQueueRef.current);
+                  const uncachedNext = nextPrefetchQueueRef.current.filter(
+                    (u) => !(videoBlobMap && videoBlobMap[u])
+                  );
+                  if (uncachedNext.length > 0) {
+                    videoPrefetch.enqueue(uncachedNext);
                   }
                 }
               }
