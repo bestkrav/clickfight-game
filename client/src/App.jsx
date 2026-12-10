@@ -91,7 +91,9 @@ export default function App() {
     const handleClick = (e) => {
       sfx.unlock();
       const target = e.target?.closest?.(INTERACTIVE_SELECTOR);
-      if (!target || target.dataset?.noSfx === 'true') return;
+      if (!target || target.dataset?.noSfx === 'true' || target.dataset?.noClickSfx === 'true') {
+        return;
+      }
       sfx.click();
     };
 
@@ -415,11 +417,18 @@ export default function App() {
   }, [handleToggleFullscreen]);
 
   const handleOpenStories = useCallback(() => {
+    sfx.modalOpen();
+    transitionTo('stories');
+  }, [transitionTo]);
+
+  const handleBackToStories = useCallback(() => {
+    sfx.modalClose();
     transitionTo('stories');
   }, [transitionTo]);
 
   const handleSelectStory = useCallback(
     (story) => {
+      sfx.modalOpen();
       transitionTo(
         'prologue',
         () => {
@@ -436,6 +445,7 @@ export default function App() {
   }, [transitionTo]);
 
   const handleStartGame = useCallback(() => {
+    sfx.modalOpen();
     transitionTo('game', () => {
       socket.emit('team:resetVotes', { team: 'click' });
       socket.emit('team:resetVotes', { team: 'fight' });
@@ -447,10 +457,12 @@ export default function App() {
   }, []);
 
   const handleBackToMenu = useCallback(() => {
+    sfx.modalClose();
     transitionTo('menu');
   }, [transitionTo]);
 
   const handleOpenAdmin = useCallback(() => {
+    sfx.modalOpen();
     transitionTo('admin');
   }, [transitionTo]);
 
@@ -502,7 +514,7 @@ export default function App() {
         settings={settings}
         holdPlayback={holdMediaPlayback}
         onReady={handleMountedScreenReady}
-        onBack={handleOpenStories}
+        onBack={handleBackToStories}
         onComplete={handlePrologueComplete}
       />
     );
@@ -512,7 +524,7 @@ export default function App() {
         story={selectedStory}
         settings={settings}
         lobby={lobby}
-        onBack={handleOpenStories}
+        onBack={handleBackToStories}
         onStartGame={handleStartGame}
         onResetSession={handleResetSession}
       />

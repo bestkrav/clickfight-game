@@ -23,7 +23,10 @@ export default function Screen4SplitGame({
   onVideoDisplayChange,
   onBackToHome,
 }) {
-  const [winner, setWinner] = useState(null); // null | 'click' | 'fight'
+  const [winner, setWinner] = useState(null); // null | 'click' | 'fight' | 'tie'
+  const winnerRef = useRef(null);
+  winnerRef.current = winner;
+  const pendingWinRef = useRef({ team: null, timer: null });
   const [masterMuted, setMasterMuted] = useState(false);
   const [leadingTeam, setLeadingTeam] = useState('click'); // Sticky leader: never flips when trailing team catches up!
   const [manualAudioTeam, setManualAudioTeam] = useState(null); // null = smart auto | 'click' | 'fight'
@@ -386,8 +389,34 @@ export default function Screen4SplitGame({
     socket.emit('team:closeVoting', { team });
   }, []);
 
+  useEffect(() => {
+    return () => {
+      if (pendingWinRef.current.timer) {
+        clearTimeout(pendingWinRef.current.timer);
+      }
+    };
+  }, []);
+
+  // Simultaneous-finish tie detector (350ms window so two lockstep videos ending together result in a fair Tie)
   const handleTeamWin = useCallback((winningTeam) => {
-    setWinner((prev) => prev || winningTeam);
+    if (winnerRef.current) return;
+    const pending = pendingWinRef.current;
+
+    if (pending.team && pending.team !== winningTeam) {
+      if (pending.timer) clearTimeout(pending.timer);
+      pendingWinRef.current = { team: null, timer: null };
+      setWinner('tie');
+      return;
+    }
+
+    if (pending.team === winningTeam) return;
+
+    const timer = setTimeout(() => {
+      pendingWinRef.current = { team: null, timer: null };
+      setWinner((prev) => prev || winningTeam);
+    }, 350);
+
+    pendingWinRef.current = { team: winningTeam, timer };
   }, []);
 
   const handleStatusChange = useCallback((team, status) => {
@@ -408,6 +437,10 @@ export default function Screen4SplitGame({
   }, []);
 
   const handleRestartGame = useCallback(() => {
+    if (pendingWinRef.current.timer) {
+      clearTimeout(pendingWinRef.current.timer);
+    }
+    pendingWinRef.current = { team: null, timer: null };
     setWinner(null);
     setLeadingTeam('click');
     setManualAudioTeam(null);
@@ -448,20 +481,24 @@ export default function Screen4SplitGame({
   }, [winner, triggerSimVote]);
 
   const fightStyle = {
-    width: winner === null ? '50%' : winner === 'fight' ? '100%' : '0%',
+    width: winner === null || winner === 'tie' ? '50%' : winner === 'fight' ? '100%' : '0%',
   };
 
   const clickStyle = {
-    width: winner === null ? '50%' : winner === 'click' ? '100%' : '0%',
+    width: winner === null || winner === 'tie' ? '50%' : winner === 'click' ? '100%' : '0%',
   };
 
   const fightClasses =
-    winner === null || winner === 'fight'
+    winner === 'tie'
+      ? 'opacity-90 scale-[1.03] brightness-110 pointer-events-none'
+      : winner === null || winner === 'fight'
       ? 'opacity-100 blur-0 scale-100'
       : 'opacity-0 blur-2xl scale-95 grayscale pointer-events-none';
 
   const clickClasses =
-    winner === null || winner === 'click'
+    winner === 'tie'
+      ? 'opacity-90 scale-[1.03] brightness-110 pointer-events-none'
+      : winner === null || winner === 'click'
       ? 'opacity-100 blur-0 scale-100'
       : 'opacity-0 blur-2xl scale-95 grayscale pointer-events-none';
 
@@ -578,9 +615,17 @@ export default function Screen4SplitGame({
             />
           )}
         </div>
+        {/* FULL-SCREEN MERGED TIE OVERLAY (when both teams finish simultaneously) */}
+        {winner === 'tie' && (
+          <Screen5WinnerOverlay
+            winner="tie"
+            story={story}
+            muted={masterMuted}
+            videoDisplayStyle={videoDisplayStyle}
+            onBackToHome={onBackToHome}
+          />
+        )}
       </div>
-
-      {/* ===================== LARGE NON-OBSTRUCTIVE LED "VS" ALONG CENTER SEAM ===================== */}
       {!winner && (
         <div
           dir="ltr"
@@ -749,6 +794,7 @@ export default function Screen4SplitGame({
               </button>
               <button
                 onClick={onBackToHome}
+                data-no-click-sfx="true"
                 className="p-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-white"
                 title="בית"
               >

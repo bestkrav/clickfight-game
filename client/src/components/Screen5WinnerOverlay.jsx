@@ -17,9 +17,11 @@ export default function Screen5WinnerOverlay({
   const hideEndingTimerRef = useRef(null);
   const victorySfxPlayedRef = useRef(false);
 
+  const isTie = winner === 'tie';
   const isClick = winner === 'click';
-  const teamLabel = isClick ? 'קליק' : 'פייט';
-  const teamColor = isClick ? '#22D3EE' : '#c084fc';
+  const headlineMain = isTie ? 'תיקו!' : isClick ? 'קליק' : 'פייט';
+  const teamColor = isTie ? '#22D3EE' : isClick ? '#22D3EE' : '#c084fc';
+  const secondaryColor = isTie ? '#c084fc' : teamColor;
 
   const hasEndingVideo = Boolean(story.winnerVideoUrl);
   const hasFinalVictoryVideo = Boolean(story.finalVictoryVideo);
@@ -136,7 +138,7 @@ export default function Screen5WinnerOverlay({
   // Continuous Falling Confetti Animation (runs continuously until exiting screen!)
   const showCelebration = stage === 'celebration' && (celebrationReady || !celebrationVideoSrc);
 
-  // Electronic Victory Triumph Sting / Custom victory.mp3 when celebration reveals (clean fade-out on exit)
+  // Victory SFX / Custom victory.mp3 when celebration reveals (clean fade-out on exit)
   useEffect(() => {
     if (!showCelebration || muted || victorySfxPlayedRef.current) return;
     victorySfxPlayedRef.current = true;
@@ -148,6 +150,7 @@ export default function Screen5WinnerOverlay({
       sfx.stop('victory', 250);
     };
   }, []);
+
   useEffect(() => {
     if (!showCelebration) return;
     const canvas = canvasRef.current;
@@ -163,7 +166,9 @@ export default function Screen5WinnerOverlay({
     resize();
     window.addEventListener('resize', resize);
 
-    const palette = isClick
+    const palette = isTie
+      ? ['#22D3EE', '#C084FC', '#FFFFFF', '#67E8F9', '#E879F9', '#FDE047']
+      : isClick
       ? ['#22D3EE', '#67E8F9', '#FFFFFF', '#38BDF8', '#C084FC', '#FDE047']
       : ['#C084FC', '#E879F9', '#FFFFFF', '#A855F7', '#22D3EE', '#FDE047'];
 
@@ -213,12 +218,10 @@ export default function Screen5WinnerOverlay({
       }
     };
 
-    // Opening celebratory bursts
     spawnBurst(canvas.width * 0.5, canvas.height * 0.42, 120);
     const t1 = setTimeout(() => spawnBurst(canvas.width * 0.25, canvas.height * 0.35, 70), 420);
     const t2 = setTimeout(() => spawnBurst(canvas.width * 0.75, canvas.height * 0.35, 70), 780);
 
-    // Continuous gentle confetti stream + periodic mini celebratory bursts
     const streamInterval = setInterval(() => {
       if (particles.length < 240) {
         spawnFallingConfetti(3);
@@ -272,38 +275,50 @@ export default function Screen5WinnerOverlay({
       clearInterval(periodicBurstInterval);
       window.removeEventListener('resize', resize);
     };
-  }, [showCelebration, isClick]);
+  }, [showCelebration, isClick, isTie]);
+
+  const stageBackground = isTie
+    ? 'radial-gradient(ellipse 65% 75% at 24% 45%, rgba(12,53,89,0.95) 0%, transparent 62%), radial-gradient(ellipse 65% 75% at 76% 45%, rgba(74,18,117,0.95) 0%, transparent 62%), linear-gradient(120deg, #091d38 0%, #150c3a 50%, #240b44 100%)'
+    : isClick
+    ? 'radial-gradient(ellipse 80% 70% at 50% 42%, #0c3559 0%, #0d163c 52%, #070518 100%)'
+    : 'radial-gradient(ellipse 80% 70% at 50% 42%, #4a1275 0%, #1c0c45 52%, #070518 100%)';
+
+  const mainTextClass = isTie ? 'led-text-tie' : isClick ? 'led-text-click' : 'led-text-fight';
+  const mainTextGlow = isTie
+    ? 'drop-shadow(0 0 32px rgba(34,211,238,0.8)) drop-shadow(0 0 60px rgba(192,132,252,0.65))'
+    : isClick
+    ? 'drop-shadow(0 0 34px rgba(34,211,238,0.85)) drop-shadow(0 0 64px rgba(34,211,238,0.4))'
+    : 'drop-shadow(0 0 34px rgba(192,132,252,0.85)) drop-shadow(0 0 64px rgba(192,132,252,0.45))';
 
   return (
     <div
       dir="rtl"
       data-testid="screen-winner"
       data-victory-stage={stage}
-      className={`absolute inset-0 z-50 flex flex-col items-center justify-center overflow-hidden transition-opacity duration-200 ${
+      data-winner-type={winner}
+      className={`absolute inset-0 z-50 flex flex-col items-center justify-center overflow-hidden transition-opacity duration-500 ${
         entryReady ? 'opacity-100' : 'opacity-0 pointer-events-none'
       }`}
-      style={{
-        background: isClick
-          ? 'radial-gradient(ellipse 80% 70% at 50% 42%, #0c3559 0%, #0d163c 52%, #070518 100%)'
-          : 'radial-gradient(ellipse 80% 70% at 50% 42%, #4a1275 0%, #1c0c45 52%, #070518 100%)',
-      }}
+      style={{ background: stageBackground }}
     >
-      {/* Rich Animated Theme-Colored Celebratory Gradient Layer (revealed cleanly as video fades out) */}
+      {/* Rich Animated Theme-Colored Celebratory Gradient Layer (Dual-Team balanced for Tie!) */}
       <div className="pointer-events-none absolute inset-0 z-0 overflow-hidden">
         <div
-          className="absolute -top-24 left-[15%] w-[52vw] h-[52vw] rounded-full blur-[130px] animate-ambient-a"
+          className="absolute -top-24 left-[12%] w-[52vw] h-[52vw] rounded-full blur-[130px] animate-ambient-a"
           style={{
-            background: isClick
-              ? 'radial-gradient(circle, rgba(34,211,238,0.45) 0%, transparent 70%)'
-              : 'radial-gradient(circle, rgba(192,132,252,0.5) 0%, transparent 70%)',
+            background:
+              isTie || isClick
+                ? 'radial-gradient(circle, rgba(34,211,238,0.45) 0%, transparent 70%)'
+                : 'radial-gradient(circle, rgba(192,132,252,0.5) 0%, transparent 70%)',
           }}
         />
         <div
-          className="absolute -bottom-28 right-[15%] w-[54vw] h-[54vw] rounded-full blur-[130px] animate-ambient-b"
+          className="absolute -bottom-28 right-[12%] w-[54vw] h-[54vw] rounded-full blur-[130px] animate-ambient-b"
           style={{
-            background: isClick
-              ? 'radial-gradient(circle, rgba(56,189,248,0.38) 0%, transparent 70%)'
-              : 'radial-gradient(circle, rgba(232,121,249,0.42) 0%, transparent 70%)',
+            background:
+              isTie || !isClick
+                ? 'radial-gradient(circle, rgba(192,132,252,0.48) 0%, transparent 70%)'
+                : 'radial-gradient(circle, rgba(56,189,248,0.38) 0%, transparent 70%)',
           }}
         />
         {/* Celebratory LED Border Rails */}
@@ -311,7 +326,7 @@ export default function Screen5WinnerOverlay({
           <div
             className="w-1/3 h-full animate-led-h"
             style={{
-              background: `linear-gradient(90deg, transparent, ${teamColor}, transparent)`,
+              background: `linear-gradient(90deg, transparent, ${teamColor}, ${secondaryColor}, transparent)`,
             }}
           />
         </div>
@@ -319,7 +334,7 @@ export default function Screen5WinnerOverlay({
           <div
             className="w-1/3 h-full animate-led-h-rev"
             style={{
-              background: `linear-gradient(90deg, transparent, ${teamColor}, transparent)`,
+              background: `linear-gradient(90deg, transparent, ${secondaryColor}, ${teamColor}, transparent)`,
             }}
           />
         </div>
@@ -379,13 +394,15 @@ export default function Screen5WinnerOverlay({
         </div>
       )}
 
-      {/* Celebration Overlay: Subtle Vignette + Theme Accents + Continuous Confetti + 2-Line Animated Headline + Subtle Home Icon */}
+      {/* Celebration Overlay: Subtle Vignette + Theme Accents + Continuous Confetti + 3-Line Kinetic Headline + Subtle Home Icon */}
       {showCelebration && (
         <>
           <div
             className="pointer-events-none absolute inset-0 z-30"
             style={{
-              background: isClick
+              background: isTie
+                ? 'radial-gradient(ellipse 68% 58% at 50% 48%, rgba(24,18,64,0.22) 0%, rgba(7,5,24,0.68) 100%)'
+                : isClick
                 ? 'radial-gradient(ellipse 68% 58% at 50% 48%, rgba(8,47,73,0.22) 0%, rgba(7,5,24,0.68) 100%)'
                 : 'radial-gradient(ellipse 68% 58% at 50% 48%, rgba(59,7,100,0.24) 0%, rgba(7,5,24,0.68) 100%)',
             }}
@@ -393,23 +410,24 @@ export default function Screen5WinnerOverlay({
 
           {/* Celebratory Theme Accents (Shattering X Marks & Chevrons) */}
           <div className="pointer-events-none absolute inset-0 z-30 overflow-hidden">
-            <div className="absolute left-[11%] top-1/2 -translate-y-1/2 opacity-65 hidden sm:block">
+            <div className="absolute left-[10%] top-1/2 -translate-y-1/2 opacity-70 hidden sm:block">
               <ShatterGlowingX idSuffix="winL" sizeClass="w-12 h-12" delay="0.2s" />
             </div>
-            <div className="absolute right-[11%] top-1/2 -translate-y-1/2 opacity-65 hidden sm:block">
+            <div className="absolute right-[10%] top-1/2 -translate-y-1/2 opacity-70 hidden sm:block">
               <ShatterGlowingX idSuffix="winR" sizeClass="w-12 h-12" delay="0.9s" />
             </div>
-            <div className="absolute bottom-[9%] left-1/2 -translate-x-1/2 opacity-70">
+            <div className="absolute bottom-[8.5%] left-1/2 -translate-x-1/2 opacity-75">
               <AnimatedChevrons color={teamColor} />
             </div>
           </div>
 
           <canvas ref={canvasRef} className="pointer-events-none absolute inset-0 z-40" />
 
-          {/* Subtle Clean Home Icon Button (Top-Left) */}
+          {/* Subtle Clean Home Icon Button (Top-Left, plays modalClose on exit) */}
           <button
             type="button"
             onClick={onBackToHome}
+            data-no-click-sfx="true"
             aria-label="תפריט ראשי"
             title="תפריט ראשי"
             data-testid="winner-home-btn"
@@ -418,36 +436,56 @@ export default function Screen5WinnerOverlay({
             <Home className="w-5 h-5" strokeWidth={1.9} />
           </button>
 
-          {/* 2-Line Animated Gaming-Theme Winner Typography */}
-          <div className="relative z-50 flex flex-col items-center text-center px-6 animate-slide-up select-none">
+          {/* 3-Line Kinetic Flying Entrance + Continuous Living LED Pulse Typography */}
+          <div className="relative z-50 flex flex-col items-center text-center px-6 select-none">
             <h1
               data-testid="winner-headline"
               className="flex flex-col items-center gap-2 sm:gap-3"
             >
-              <span className="text-4xl sm:text-6xl md:text-7xl font-display font-black tracking-[0.14em] led-text-white drop-shadow-[0_0_24px_rgba(255,255,255,0.45)]">
-                המנצחים
+              {/* Line 1: flies in from off-screen right */}
+              <span className="animate-winner-fly-right block">
+                <span className="animate-winner-breathe inline-block text-4xl sm:text-6xl md:text-7xl font-display font-black tracking-[0.14em] led-text-white drop-shadow-[0_0_24px_rgba(255,255,255,0.5)]">
+                  המנצחים
+                </span>
               </span>
+
+              {/* Line 2: Team name or תיקו! — flies in from off-screen left */}
+              <span className="animate-winner-fly-left block">
+                <span
+                  data-testid="winner-team-line"
+                  className={`animate-winner-breathe inline-block text-7xl sm:text-9xl md:text-[10.5rem] font-display font-black leading-[0.96] tracking-wider ${mainTextClass}`}
+                  style={{
+                    filter: mainTextGlow,
+                    animationDelay: '0.35s',
+                  }}
+                >
+                  {headlineMain}
+                </span>
+              </span>
+
+              {/* Glowing Energy Neon Bar */}
               <span
-                className={`text-7xl sm:text-9xl md:text-[10.5rem] font-display font-black leading-[0.95] tracking-wider ${
-                  isClick ? 'led-text-click' : 'led-text-fight'
-                }`}
+                className="animate-winner-fly-bottom block mt-2 mb-1 w-48 sm:w-72 h-[3px] rounded-full"
                 style={{
-                  filter: isClick
-                    ? 'drop-shadow(0 0 34px rgba(34,211,238,0.85)) drop-shadow(0 0 64px rgba(34,211,238,0.4))'
-                    : 'drop-shadow(0 0 34px rgba(192,132,252,0.85)) drop-shadow(0 0 64px rgba(192,132,252,0.45))',
+                  background: `linear-gradient(90deg, transparent, ${teamColor}, #ffffff, ${secondaryColor}, transparent)`,
+                  boxShadow: `0 0 20px ${teamColor}`,
                 }}
-              >
-                {teamLabel}
+              />
+
+              {/* Line 3: מזל טוב! — flies up from below off-screen */}
+              <span className="animate-winner-fly-bottom block" style={{ animationDelay: '0.52s' }}>
+                <span
+                  data-testid="winner-congrats-line"
+                  className="animate-winner-breathe inline-block text-3xl sm:text-5xl md:text-6xl font-display font-extrabold tracking-[0.12em] led-text-white"
+                  style={{
+                    filter: `drop-shadow(0 0 18px ${secondaryColor})`,
+                    animationDelay: '0.7s',
+                  }}
+                >
+                  מזל טוב!
+                </span>
               </span>
             </h1>
-
-            <div
-              className="mt-6 w-44 sm:w-64 h-[3px] rounded-full"
-              style={{
-                background: `linear-gradient(90deg, transparent, ${teamColor}, #ffffff, ${teamColor}, transparent)`,
-                boxShadow: `0 0 18px ${teamColor}`,
-              }}
-            />
           </div>
         </>
       )}

@@ -185,6 +185,7 @@ export default function Screen2Lobby({
         <button
           type="button"
           onClick={onBack}
+          data-no-click-sfx="true"
           aria-label="חזרה"
           data-testid="lobby-back-btn"
           className="w-11 h-11 rounded-full flex items-center justify-center text-white/70 hover:text-white hover:bg-white/10 transition-all"
@@ -329,6 +330,7 @@ export default function Screen2Lobby({
             <button
               type="button"
               onClick={onStartGame}
+              data-no-click-sfx="true"
               aria-label="התחל משחק"
               data-testid="start-game-btn"
               className="group relative overflow-hidden px-12 sm:px-16 py-4 sm:py-5 rounded-2xl bg-gradient-to-r from-[#0e1942] via-[#261157] to-[#13224f] ring-2 ring-[#22d3ee]/65 hover:ring-[#22d3ee] shadow-[0_0_42px_rgba(168,85,247,0.45),0_0_22px_rgba(34,211,238,0.35),0_18px_50px_rgba(0,0,0,0.6)] hover:scale-[1.04] active:scale-95 transition-all duration-300 flex items-center gap-4"

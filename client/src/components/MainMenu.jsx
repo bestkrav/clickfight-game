@@ -271,6 +271,7 @@ export default function MainMenu({
         <button
           type="button"
           onClick={onOpenAdmin}
+          data-no-click-sfx="true"
           aria-label="הגדרות"
           data-testid="open-admin-btn"
           className="group p-2 rounded-full text-white/40 hover:text-white/95 hover:drop-shadow-[0_0_12px_rgba(192,132,252,0.85)] transition-all"
@@ -298,6 +299,7 @@ export default function MainMenu({
         <button
           type="button"
           onClick={onOpenStories}
+          data-no-click-sfx="true"
           data-testid="nav-stories"
           className="relative py-1 text-base sm:text-lg md:text-xl font-display font-bold text-white/95 hover:text-white tracking-wider transition-all hover:drop-shadow-[0_0_14px_rgba(34,211,238,0.9)] after:content-[''] after:absolute after:bottom-0 after:right-0 after:w-0 hover:after:w-full after:h-[2px] after:bg-gradient-to-l after:from-[#22d3ee] after:to-[#c084fc] after:transition-all after:duration-300"
         >
@@ -307,7 +309,7 @@ export default function MainMenu({
         <button
           type="button"
           onClick={() => openInfoModal('guide')}
-          data-no-sfx="true"
+          data-no-click-sfx="true"
           data-testid="nav-guide"
           className="relative py-1 text-base sm:text-lg md:text-xl font-display font-bold text-white/90 hover:text-white tracking-wider transition-all hover:drop-shadow-[0_0_14px_rgba(192,132,252,0.9)] after:content-[''] after:absolute after:bottom-0 after:right-0 after:w-0 hover:after:w-full after:h-[2px] after:bg-gradient-to-l after:from-[#22d3ee] after:to-[#c084fc] after:transition-all after:duration-300"
         >
@@ -317,7 +319,7 @@ export default function MainMenu({
         <button
           type="button"
           onClick={() => openInfoModal('about')}
-          data-no-sfx="true"
+          data-no-click-sfx="true"
           data-testid="nav-about"
           className="relative py-1 text-base sm:text-lg md:text-xl font-display font-bold text-white/90 hover:text-white tracking-wider transition-all hover:drop-shadow-[0_0_14px_rgba(192,132,252,0.9)] after:content-[''] after:absolute after:bottom-0 after:right-0 after:w-0 hover:after:w-full after:h-[2px] after:bg-gradient-to-l after:from-[#22d3ee] after:to-[#c084fc] after:transition-all after:duration-300"
         >
@@ -327,7 +329,7 @@ export default function MainMenu({
         <button
           type="button"
           onClick={() => openInfoModal('credits')}
-          data-no-sfx="true"
+          data-no-click-sfx="true"
           data-testid="nav-credits"
           className="relative py-1 text-base sm:text-lg md:text-xl font-display font-bold text-white/90 hover:text-white tracking-wider transition-all hover:drop-shadow-[0_0_14px_rgba(192,132,252,0.9)] after:content-[''] after:absolute after:bottom-0 after:right-0 after:w-0 hover:after:w-full after:h-[2px] after:bg-gradient-to-l after:from-[#22d3ee] after:to-[#c084fc] after:transition-all after:duration-300"
         >
@@ -350,6 +352,7 @@ export default function MainMenu({
           onClick={onOpenStories}
           role="button"
           tabIndex={0}
+          data-no-click-sfx="true"
           onKeyDown={(e) => {
             if (e.key === 'Enter' || e.key === ' ') onOpenStories();
           }}
@@ -463,7 +466,7 @@ export default function MainMenu({
               <button
                 type="button"
                 onClick={closeInfoModal}
-                data-no-sfx="true"
+                data-no-click-sfx="true"
                 aria-label="סגור"
                 data-testid="close-info-modal"
                 className="w-9 h-9 rounded-full bg-white/[0.06] hover:bg-white/15 flex items-center justify-center text-white/75 hover:text-white transition-all"

@@ -419,6 +419,7 @@ export default function AdminEditor({
         <button
           type="button"
           onClick={onClose}
+          data-no-click-sfx="true"
           aria-label="חזרה"
           data-testid="admin-back-btn"
           className="w-10 h-10 rounded-full flex items-center justify-center text-white/65 hover:text-white hover:bg-white/10 transition-all"
@@ -879,7 +880,7 @@ export default function AdminEditor({
                 <div className="flex items-center gap-2.5">
                   <button
                     type="button"
-                    data-no-sfx="true"
+                    data-no-click-sfx="true"
                     data-testid="admin-test-sfx-btn"
                     onClick={() => {
                       sfx.setVolume(settingsDraft.sfxVolume ?? 0.75);

@@ -789,7 +789,7 @@ export default function TeamViewport({
                 {/* CHOICE 1 CARD */}
                 <button
                   type="button"
-                  data-no-sfx="true"
+                  data-no-click-sfx="true"
                   onClick={() => onQuickVote?.(team, 1)}
                   aria-label={choice1Label}
                   data-testid={`vote-bar-${team}-1`}
@@ -825,7 +825,7 @@ export default function TeamViewport({
                 {/* CHOICE 2 CARD */}
                 <button
                   type="button"
-                  data-no-sfx="true"
+                  data-no-click-sfx="true"
                   onClick={() => onQuickVote?.(team, 2)}
                   aria-label={choice2Label}
                   data-testid={`vote-bar-${team}-2`}

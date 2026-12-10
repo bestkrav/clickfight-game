@@ -21,6 +21,7 @@ export default function Screen1Home({
           <button
             type="button"
             onClick={onBack}
+            data-no-click-sfx="true"
             aria-label="חזרה לתפריט הראשי"
             data-testid="stories-back-btn"
             className="w-11 h-11 rounded-full flex items-center justify-center text-white/75 hover:text-white hover:bg-white/10 transition-all"
@@ -52,6 +53,7 @@ export default function Screen1Home({
                   key={story.id}
                   type="button"
                   onClick={() => onSelectStory(story)}
+                  data-no-click-sfx="true"
                   data-testid={`story-card-${story.id}`}
                   className="group text-right focus:outline-none"
                 >

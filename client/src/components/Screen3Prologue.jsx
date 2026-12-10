@@ -230,6 +230,7 @@ export default function Screen3Prologue({
         <button
           type="button"
           onClick={onBack}
+          data-no-click-sfx="true"
           aria-label="חזרה"
           data-testid="prologue-back-btn"
           className="w-11 h-11 rounded-full soft-glass-dark flex items-center justify-center text-white/80 hover:text-white hover:bg-white/15 transition-all"

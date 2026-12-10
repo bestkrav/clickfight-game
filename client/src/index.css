@@ -517,6 +517,102 @@
   animation: ledTextSweep 3.6s linear infinite;
 }
 
+.led-text-tie {
+  background: linear-gradient(
+    110deg,
+    #22d3ee 0%,
+    #67e8f9 22%,
+    #ffffff 44%,
+    #e879f9 64%,
+    #c084fc 84%,
+    #22d3ee 100%
+  );
+  background-size: 260% auto;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  animation: ledTextSweep 3.4s linear infinite;
+}
+
+/* ========================
+   Winner Screen Kinetic Off-Screen Fly-In & Continuous LED Pulse Animations
+   ======================== */
+@keyframes winnerFlyFromRight {
+  0% {
+    opacity: 0;
+    transform: translate3d(65vw, 0, 0) skewX(-12deg) scale(0.9);
+  }
+  72% {
+    opacity: 1;
+    transform: translate3d(-1.5vw, 0, 0) skewX(2deg) scale(1.03);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) skewX(0deg) scale(1);
+  }
+}
+
+@keyframes winnerFlyFromLeft {
+  0% {
+    opacity: 0;
+    transform: translate3d(-72vw, 0, 0) skewX(12deg) scale(1.16);
+  }
+  72% {
+    opacity: 1;
+    transform: translate3d(1.8vw, 0, 0) skewX(-2deg) scale(0.98);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) skewX(0deg) scale(1);
+  }
+}
+
+@keyframes winnerFlyFromBottom {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 42vh, 0) scale(0.84);
+  }
+  75% {
+    opacity: 1;
+    transform: translate3d(0, -8px, 0) scale(1.04);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@keyframes winnerLedBreathe {
+  0%,
+  100% {
+    transform: scale(1) translateY(0px);
+    opacity: 0.96;
+  }
+  50% {
+    transform: scale(1.032) translateY(-3px);
+    opacity: 1;
+  }
+}
+
+.animate-winner-fly-right {
+  opacity: 0;
+  animation: winnerFlyFromRight 0.78s cubic-bezier(0.16, 1, 0.3, 1) 0.05s forwards;
+}
+
+.animate-winner-fly-left {
+  opacity: 0;
+  animation: winnerFlyFromLeft 0.85s cubic-bezier(0.16, 1, 0.3, 1) 0.22s forwards;
+}
+
+.animate-winner-fly-bottom {
+  opacity: 0;
+  animation: winnerFlyFromBottom 0.78s cubic-bezier(0.16, 1, 0.3, 1) 0.44s forwards;
+}
+
+.animate-winner-breathe {
+  animation: winnerLedBreathe 2.8s ease-in-out infinite;
+}
+
 /* ========================
    Lobby Rapid Caller Join & Counter Pop Animations
    ======================== */
