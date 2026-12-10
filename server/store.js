@@ -138,6 +138,7 @@ export function normalizeScene(scene, index = 0, defaultTimer = 15) {
       failureVideo: '',
       choice1Video: '',
       choice2Video: '',
+      question: '',
       choice1Polygon: [],
       choice2Polygon: [],
     };
@@ -184,6 +185,7 @@ export function normalizeScene(scene, index = 0, defaultTimer = 15) {
     failureVideo: scene.failureVideo ?? legacyFailureVideo,
     choice1Video: scene.choice1Video ?? scene.choice1?.outcomeVideoUrl ?? '',
     choice2Video: scene.choice2Video ?? scene.choice2?.outcomeVideoUrl ?? '',
+    question: typeof scene.question === 'string' ? scene.question : '',
     choice1Polygon: normalizePolygon(scene.choice1Polygon),
     choice2Polygon: normalizePolygon(scene.choice2Polygon),
   };

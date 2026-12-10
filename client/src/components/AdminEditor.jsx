@@ -40,6 +40,7 @@ function makeEmptyScene(index) {
     failureVideo: '',
     choice1Video: '',
     choice2Video: '',
+    question: '',
     choice1Polygon: [],
     choice2Polygon: [],
   };
@@ -1367,6 +1368,35 @@ export default function AdminEditor({
                     onChange={(url) =>
                       updateScene(selectedSceneIdx, { ...selectedScene, mainVideo: url })
                     }
+                  />
+                </div>
+
+                {/* Optional Per-Scene Voting Question Input */}
+                <div className="max-w-2xl rounded-xl bg-white/[0.03] ring-1 ring-white/10 p-4 space-y-2">
+                  <div className="flex items-center justify-between gap-2">
+                    <label
+                      htmlFor={`scene-question-${selectedScene.id || selectedSceneIdx}`}
+                      className="text-xs font-display font-bold text-[#FEF08A]"
+                    >
+                      שאלת ההצבעה על המסך (אופציונלי)
+                    </label>
+                    <span className="text-[11px] text-white/45">
+                      מופיעה בענק ל-3.8 שניות בתחילת ההצבעה ונעלמת אוטומטית
+                    </span>
+                  </div>
+                  <input
+                    id={`scene-question-${selectedScene.id || selectedSceneIdx}`}
+                    type="text"
+                    data-testid="scene-question-input"
+                    value={selectedScene.question || ''}
+                    onChange={(e) =>
+                      updateScene(selectedSceneIdx, {
+                        ...selectedScene,
+                        question: e.target.value,
+                      })
+                    }
+                    placeholder="לדוגמה: לאן לפנות? / מה עושים עכשיו?"
+                    className="w-full px-4 py-2.5 rounded-xl bg-black/35 ring-1 ring-white/12 focus:ring-[#FACC15]/70 outline-none text-base font-display font-bold text-white placeholder:text-white/30 transition-all"
                   />
                 </div>
 

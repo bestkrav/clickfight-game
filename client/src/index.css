@@ -633,6 +633,48 @@
 }
 
 /* ========================
+   Per-Scene Voting Question Prominent Neon Gaming Overlay
+   ======================== */
+.led-text-question {
+  background: linear-gradient(
+    110deg,
+    #facc15 0%,
+    #fef08a 22%,
+    #ffffff 46%,
+    #67e8f9 68%,
+    #c084fc 88%,
+    #facc15 100%
+  );
+  background-size: 250% auto;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  animation: ledTextSweep 3.2s linear infinite;
+}
+
+@keyframes questionPopIn {
+  0% {
+    opacity: 0;
+    transform: scale(0.84) translateY(18px);
+    filter: blur(6px);
+  }
+  70% {
+    opacity: 1;
+    transform: scale(1.04) translateY(-2px);
+    filter: blur(0px);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+    filter: blur(0px);
+  }
+}
+
+.animate-question-pop {
+  animation: questionPopIn 0.55s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+/* ========================
    Lobby Rapid Caller Join & Counter Pop Animations
    ======================== */
 @keyframes counterPop {

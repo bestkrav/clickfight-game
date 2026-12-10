@@ -30,6 +30,7 @@ export default function TeamViewport({
   const [outcomeVideoUrl, setOutcomeVideoUrl] = useState('');
   const [runNonce, setRunNonce] = useState(0);
   const [votePromptCount, setVotePromptCount] = useState(0);
+  const [questionStage, setQuestionStage] = useState('hidden'); // 'hidden' | 'showing' | 'exiting'
 
   // Double-buffered A/B video deck: keeps the outgoing clip's last frame frozen underneath
   // while the incoming clip loads & starts playing on the top layer (zero black frames).
@@ -88,6 +89,7 @@ export default function TeamViewport({
   const correctChoice = Number(scene?.correctChoice) === 2 ? 2 : 1;
   const choice1Label = scene?.choice1Label ?? scene?.choice1?.label ?? 'אפשרות 1';
   const choice2Label = scene?.choice2Label ?? scene?.choice2?.label ?? 'אפשרות 2';
+  const sceneQuestion = typeof scene?.question === 'string' ? scene.question.trim() : '';
   const failureVideoUrl = scene?.failureVideo ?? '';
   const choice1VideoUrl = scene?.choice1Video ?? scene?.choice1?.outcomeVideoUrl ?? '';
   const choice2VideoUrl = scene?.choice2Video ?? scene?.choice2?.outcomeVideoUrl ?? '';
@@ -619,6 +621,23 @@ export default function TeamViewport({
     return () => ro.disconnect();
   }, [computeVideoOverlayRect, sceneIndex, phase, deck.activeSlot]);
 
+  // Show per-scene Voting Question prominently for ~3.8s with smooth fade-in and fade-out when voting opens
+  useEffect(() => {
+    if (phase !== 'main' || !votingActive || gameWinner || !sceneQuestion) {
+      setQuestionStage('hidden');
+      return;
+    }
+
+    setQuestionStage('showing');
+    const fadeOutTimer = setTimeout(() => setQuestionStage('exiting'), 3200);
+    const hideTimer = setTimeout(() => setQuestionStage('hidden'), 3850);
+
+    return () => {
+      clearTimeout(fadeOutTimer);
+      clearTimeout(hideTimer);
+    };
+  }, [phase, votingActive, gameWinner, sceneIndex, runNonce, sceneQuestion]);
+
   // Countdown Timer SFX: clean electronic tick each second, escalating in pitch during final 5s
   const countdownDisplaySec = Math.max(0, Math.ceil(remainingSec));
   useEffect(() => {
@@ -842,6 +861,36 @@ export default function TeamViewport({
           </div>
         </div>
       )}
+
+      {/* ===================== PROMINENT PER-SCENE VOTING QUESTION OVERLAY (~3.8s FADE IN/OUT) ===================== */}
+      {phase === 'main' &&
+        votingActive &&
+        !gameWinner &&
+        sceneQuestion &&
+        questionStage !== 'hidden' && (
+          <div
+            data-testid={`voting-question-${team}`}
+            data-question-stage={questionStage}
+            className={`pointer-events-none absolute inset-x-0 top-[24%] sm:top-[28%] z-[35] flex flex-col items-center justify-center px-5 text-center transition-all duration-700 ease-out ${
+              questionStage === 'exiting'
+                ? 'opacity-0 scale-105 -translate-y-3'
+                : 'opacity-100 scale-100 translate-y-0'
+            }`}
+          >
+            <div className="animate-question-pop relative max-w-[92%] px-6 sm:px-9 py-3.5 sm:py-4 rounded-2xl bg-[#09061a]/62 backdrop-blur-md ring-1 ring-[#FACC15]/40 shadow-[0_18px_50px_rgba(0,0,0,0.75),0_0_32px_rgba(34,211,238,0.28)]">
+              <div
+                className="text-5xl sm:text-6xl md:text-7xl font-lobby font-bold leading-[1.04] tracking-[0.04em] led-text-question"
+                style={{
+                  filter:
+                    'drop-shadow(0 4px 18px rgba(0,0,0,0.9)) drop-shadow(0 0 22px rgba(250,204,21,0.55)) drop-shadow(0 0 36px rgba(34,211,238,0.45))',
+                }}
+              >
+                {sceneQuestion}
+              </div>
+              <div className="mt-2.5 mx-auto w-28 sm:w-40 h-[3px] rounded-full bg-gradient-to-r from-transparent via-[#FACC15] to-[#22D3EE] shadow-[0_0_16px_rgba(250,204,21,0.8)]" />
+            </div>
+          </div>
+        )}
 
       {/* ===================== SLEEK COMPACT VOTING HUD + ACTION PROMPT ===================== */}
       {phase === 'main' && votingActive && !gameWinner && (
