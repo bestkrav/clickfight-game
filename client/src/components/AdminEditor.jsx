@@ -20,6 +20,7 @@ import {
 import { api } from '../api.js';
 import { sfx } from '../soundEffects.js';
 import { isVideoAsset, BrandLogo } from './BrandingMedia.jsx';
+import PolygonHighlightEditor from './PolygonHighlightEditor.jsx';
 import {
   DEFAULT_VIDEO_DISPLAY,
   getVideoDisplayStyle,
@@ -39,6 +40,8 @@ function makeEmptyScene(index) {
     failureVideo: '',
     choice1Video: '',
     choice2Video: '',
+    choice1Polygon: [],
+    choice2Polygon: [],
   };
 }
 
@@ -1366,6 +1369,24 @@ export default function AdminEditor({
                     }
                   />
                 </div>
+
+                {/* Visual Choice SVG Polygon Highlight Editor (Choice 1 = Neon Yellow, Choice 2 = Neon Cyan) */}
+                {selectedScene.mainVideo && (
+                  <PolygonHighlightEditor
+                    videoUrl={selectedScene.mainVideo}
+                    timerDuration={selectedScene.timerDuration ?? 15}
+                    choice1Polygon={selectedScene.choice1Polygon || []}
+                    choice2Polygon={selectedScene.choice2Polygon || []}
+                    choice1Label={selectedScene.choice1Label}
+                    choice2Label={selectedScene.choice2Label}
+                    onChangePolygon={(choiceNum, nextPts) =>
+                      updateScene(selectedSceneIdx, {
+                        ...selectedScene,
+                        [choiceNum === 1 ? 'choice1Polygon' : 'choice2Polygon']: nextPts,
+                      })
+                    }
+                  />
+                )}
 
                 {sceneMode === 'direct_failure' ? (
                   <div className="space-y-6 pt-2">

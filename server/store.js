@@ -104,6 +104,21 @@ export const DEFAULT_SETTINGS = {
   videoFitMode: 'cover',
 };
 
+export function normalizePolygon(points) {
+  if (!Array.isArray(points)) return [];
+  return points
+    .map((pt) => {
+      const x = Number(pt?.x);
+      const y = Number(pt?.y);
+      if (!Number.isFinite(x) || !Number.isFinite(y)) return null;
+      return {
+        x: Math.round(Math.max(0, Math.min(100, x)) * 100) / 100,
+        y: Math.round(Math.max(0, Math.min(100, y)) * 100) / 100,
+      };
+    })
+    .filter(Boolean);
+}
+
 /**
  * Normalizes any scene object (legacy or current) into the single-mainVideo, 2-mode schema:
  * - Mode A ('direct_failure'): Correct choice advances immediately to next scene; wrong choice plays failureVideo then advances.
@@ -123,6 +138,8 @@ export function normalizeScene(scene, index = 0, defaultTimer = 15) {
       failureVideo: '',
       choice1Video: '',
       choice2Video: '',
+      choice1Polygon: [],
+      choice2Polygon: [],
     };
   }
 
@@ -167,6 +184,8 @@ export function normalizeScene(scene, index = 0, defaultTimer = 15) {
     failureVideo: scene.failureVideo ?? legacyFailureVideo,
     choice1Video: scene.choice1Video ?? scene.choice1?.outcomeVideoUrl ?? '',
     choice2Video: scene.choice2Video ?? scene.choice2?.outcomeVideoUrl ?? '',
+    choice1Polygon: normalizePolygon(scene.choice1Polygon),
+    choice2Polygon: normalizePolygon(scene.choice2Polygon),
   };
 }
 

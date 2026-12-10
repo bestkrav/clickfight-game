@@ -48,9 +48,11 @@ export default function TeamViewport({
     ],
   }));
 
+  const containerRef = useRef(null);
   const slotRefs = useRef([null, null]);
   const fadeCleanupRef = useRef(null);
   const safetyRevealRef = useRef(null);
+  const [videoOverlayRect, setVideoOverlayRect] = useState(null);
 
   const deckRef = useRef(deck);
   const activeSlotRef = useRef(deck.activeSlot);
@@ -89,6 +91,9 @@ export default function TeamViewport({
   const failureVideoUrl = scene?.failureVideo ?? '';
   const choice1VideoUrl = scene?.choice1Video ?? scene?.choice1?.outcomeVideoUrl ?? '';
   const choice2VideoUrl = scene?.choice2Video ?? scene?.choice2?.outcomeVideoUrl ?? '';
+  const choice1Polygon = Array.isArray(scene?.choice1Polygon) ? scene.choice1Polygon : [];
+  const choice2Polygon = Array.isArray(scene?.choice2Polygon) ? scene.choice2Polygon : [];
+  const hasPolygons = choice1Polygon.length >= 3 || choice2Polygon.length >= 3;
 
   const activeVideoUrl =
     phase === 'main' ? mainVideoUrl : phase === 'outcome' ? outcomeVideoUrl : '';
@@ -562,6 +567,58 @@ export default function TeamViewport({
     completeOutcome,
   ]);
 
+  // Keep SVG polygon overlay aligned 1:1 with the rendered video pixels for both 'contain' and 'cover' fit modes
+  const computeVideoOverlayRect = useCallback(() => {
+    const container = containerRef.current;
+    const videoEl = slotRefs.current[activeSlotRef.current];
+    if (!container) return;
+    const cw = container.clientWidth;
+    const ch = container.clientHeight;
+    if (cw <= 0 || ch <= 0) return;
+
+    const vw = videoEl?.videoWidth || 16;
+    const vh = videoEl?.videoHeight || 9;
+    const ca = cw / ch;
+    const va = vw / vh;
+    const fitMode = videoDisplayStyle?.objectFit === 'contain' ? 'contain' : 'cover';
+
+    let rw = cw;
+    let rh = ch;
+    if (fitMode === 'contain') {
+      if (va > ca) {
+        rw = cw;
+        rh = cw / va;
+      } else {
+        rh = ch;
+        rw = ch * va;
+      }
+    } else {
+      if (va > ca) {
+        rh = ch;
+        rw = ch * va;
+      } else {
+        rw = cw;
+        rh = cw / va;
+      }
+    }
+
+    setVideoOverlayRect({
+      left: (cw - rw) / 2,
+      top: (ch - rh) / 2,
+      width: rw,
+      height: rh,
+    });
+  }, [videoDisplayStyle?.objectFit]);
+
+  useEffect(() => {
+    computeVideoOverlayRect();
+    const container = containerRef.current;
+    if (!container || typeof ResizeObserver === 'undefined') return;
+    const ro = new ResizeObserver(computeVideoOverlayRect);
+    ro.observe(container);
+    return () => ro.disconnect();
+  }, [computeVideoOverlayRect, sceneIndex, phase, deck.activeSlot]);
+
   // Countdown Timer SFX: clean electronic tick each second, escalating in pitch during final 5s
   const countdownDisplaySec = Math.max(0, Math.ceil(remainingSec));
   useEffect(() => {
@@ -603,6 +660,7 @@ export default function TeamViewport({
 
   return (
     <div
+      ref={containerRef}
       dir="rtl"
       data-team-muted={String(muted || Boolean(gameWinner) || volume <= 0.001)}
       data-team-volume={(muted || Boolean(gameWinner) ? 0 : volume).toFixed(2)}
@@ -664,6 +722,7 @@ export default function TeamViewport({
             }}
             onLoadedMetadata={() => {
               if (slotId !== activeSlotRef.current) return;
+              computeVideoOverlayRect();
               if (slot.role === 'main') syncMainVideoTime();
             }}
             onTimeUpdate={(e) => {
@@ -711,6 +770,78 @@ export default function TeamViewport({
           />
         ))}
       </div>
+
+      {/* ===================== VISUAL CHOICE SVG POLYGON MASK OVERLAY (YELLOW = 1, CYAN = 2) ===================== */}
+      {phase === 'main' && votingActive && !gameWinner && hasPolygons && (
+        <div
+          aria-hidden="true"
+          data-testid={`polygon-overlay-${team}`}
+          className="pointer-events-none absolute inset-0 z-[25] overflow-hidden animate-fade-in"
+        >
+          <div
+            className="absolute inset-0"
+            style={{
+              transform: videoDisplayStyle?.transform,
+              transformOrigin: 'center center',
+            }}
+          >
+            <svg
+              viewBox="0 0 100 100"
+              preserveAspectRatio="none"
+              className="absolute"
+              style={
+                videoOverlayRect
+                  ? {
+                      left: `${videoOverlayRect.left}px`,
+                      top: `${videoOverlayRect.top}px`,
+                      width: `${videoOverlayRect.width}px`,
+                      height: `${videoOverlayRect.height}px`,
+                    }
+                  : { inset: 0, width: '100%', height: '100%' }
+              }
+            >
+              {choice1Polygon.length >= 3 && (
+                <polygon
+                  data-testid={`polygon-choice1-${team}`}
+                  points={choice1Polygon.map((p) => `${p.x},${p.y}`).join(' ')}
+                  fill="#FACC15"
+                  stroke="#FACC15"
+                  strokeWidth={displayPct1 > displayPct2 ? 4 : 3}
+                  strokeLinejoin="round"
+                  vectorEffect="non-scaling-stroke"
+                  className="animate-polygon-pulse"
+                  style={{
+                    filter:
+                      displayPct1 > displayPct2
+                        ? 'drop-shadow(0 0 14px rgba(250,204,21,1)) drop-shadow(0 0 26px rgba(250,204,21,0.75))'
+                        : 'drop-shadow(0 0 10px rgba(250,204,21,0.92))',
+                  }}
+                />
+              )}
+
+              {choice2Polygon.length >= 3 && (
+                <polygon
+                  data-testid={`polygon-choice2-${team}`}
+                  points={choice2Polygon.map((p) => `${p.x},${p.y}`).join(' ')}
+                  fill="#22D3EE"
+                  stroke="#22D3EE"
+                  strokeWidth={displayPct2 > displayPct1 ? 4 : 3}
+                  strokeLinejoin="round"
+                  vectorEffect="non-scaling-stroke"
+                  className="animate-polygon-pulse"
+                  style={{
+                    animationDelay: '0.45s',
+                    filter:
+                      displayPct2 > displayPct1
+                        ? 'drop-shadow(0 0 14px rgba(34,211,238,1)) drop-shadow(0 0 26px rgba(34,211,238,0.75))'
+                        : 'drop-shadow(0 0 10px rgba(34,211,238,0.92))',
+                  }}
+                />
+              )}
+            </svg>
+          </div>
+        </div>
+      )}
 
       {/* ===================== SLEEK COMPACT VOTING HUD + ACTION PROMPT ===================== */}
       {phase === 'main' && votingActive && !gameWinner && (
@@ -783,10 +914,10 @@ export default function TeamViewport({
               </span>
             </div>
 
-            {/* Compact Dark-Glass Theme-Matched Choice Cards + Unified Tug-of-War Neon Percentage Bar */}
+            {/* Compact Dark-Glass Theme-Matched Choice Cards (Yellow = 1, Cyan = 2) + Unified Tug-of-War Neon Bar */}
             <div className="w-full pointer-events-auto rounded-2xl bg-[#09061a]/82 backdrop-blur-xl ring-1 ring-white/12 p-2.5 sm:p-3 shadow-[0_14px_40px_rgba(0,0,0,0.72)] space-y-2.5">
               <div className="grid grid-cols-2 gap-2.5">
-                {/* CHOICE 1 CARD */}
+                {/* CHOICE 1 CARD — NEON YELLOW (#FACC15) */}
                 <button
                   type="button"
                   data-no-click-sfx="true"
@@ -795,16 +926,16 @@ export default function TeamViewport({
                   data-testid={`vote-bar-${team}-1`}
                   className={`group relative overflow-hidden rounded-xl px-3 py-2.5 flex items-center justify-between gap-2.5 text-right transition-all duration-200 focus:outline-none ${
                     displayPct1 > displayPct2
-                      ? 'bg-[#22d3ee]/16 ring-1 ring-[#22d3ee]/70 shadow-[0_0_20px_rgba(34,211,238,0.22)]'
-                      : 'bg-white/[0.04] hover:bg-white/[0.09] ring-1 ring-white/10'
+                      ? 'bg-[#FACC15]/18 ring-1 ring-[#FACC15]/80 shadow-[0_0_22px_rgba(250,204,21,0.28)]'
+                      : 'bg-white/[0.04] hover:bg-[#FACC15]/[0.1] ring-1 ring-[#FACC15]/25'
                   }`}
                 >
                   <div className="flex items-center gap-2.5 min-w-0">
                     <span
                       className={`w-7 h-7 sm:w-8 sm:h-8 rounded-lg font-hud font-black text-sm sm:text-base flex items-center justify-center shrink-0 transition-transform group-hover:scale-110 ${
                         displayPct1 > displayPct2
-                          ? 'bg-[#22d3ee] text-[#070b18] shadow-[0_0_14px_rgba(34,211,238,0.75)]'
-                          : 'bg-[#22d3ee]/20 text-[#67e8f9] ring-1 ring-[#22d3ee]/45'
+                          ? 'bg-[#FACC15] text-[#09061a] shadow-[0_0_14px_rgba(250,204,21,0.85)]'
+                          : 'bg-[#FACC15]/20 text-[#FEF08A] ring-1 ring-[#FACC15]/50'
                       }`}
                     >
                       1
@@ -816,13 +947,13 @@ export default function TeamViewport({
                   <span
                     data-testid={`vote-pct-${team}-1`}
                     dir="ltr"
-                    className="shrink-0 text-sm sm:text-base font-hud font-black tabular-nums text-[#67e8f9]"
+                    className="shrink-0 text-sm sm:text-base font-hud font-black tabular-nums text-[#FEF08A]"
                   >
                     {displayPct1}%
                   </span>
                 </button>
 
-                {/* CHOICE 2 CARD */}
+                {/* CHOICE 2 CARD — NEON CYAN (#22D3EE) */}
                 <button
                   type="button"
                   data-no-click-sfx="true"
@@ -831,16 +962,16 @@ export default function TeamViewport({
                   data-testid={`vote-bar-${team}-2`}
                   className={`group relative overflow-hidden rounded-xl px-3 py-2.5 flex items-center justify-between gap-2.5 text-right transition-all duration-200 focus:outline-none ${
                     displayPct2 > displayPct1
-                      ? 'bg-[#c084fc]/18 ring-1 ring-[#c084fc]/70 shadow-[0_0_20px_rgba(192,132,252,0.24)]'
-                      : 'bg-white/[0.04] hover:bg-white/[0.09] ring-1 ring-white/10'
+                      ? 'bg-[#22D3EE]/18 ring-1 ring-[#22D3EE]/80 shadow-[0_0_22px_rgba(34,211,238,0.28)]'
+                      : 'bg-white/[0.04] hover:bg-[#22D3EE]/[0.1] ring-1 ring-[#22D3EE]/25'
                   }`}
                 >
                   <div className="flex items-center gap-2.5 min-w-0">
                     <span
                       className={`w-7 h-7 sm:w-8 sm:h-8 rounded-lg font-hud font-black text-sm sm:text-base flex items-center justify-center shrink-0 transition-transform group-hover:scale-110 ${
                         displayPct2 > displayPct1
-                          ? 'bg-[#c084fc] text-[#09061a] shadow-[0_0_14px_rgba(192,132,252,0.75)]'
-                          : 'bg-[#c084fc]/20 text-[#e9d5ff] ring-1 ring-[#c084fc]/45'
+                          ? 'bg-[#22D3EE] text-[#070b18] shadow-[0_0_14px_rgba(34,211,238,0.85)]'
+                          : 'bg-[#22D3EE]/20 text-[#67E8F9] ring-1 ring-[#22D3EE]/50'
                       }`}
                     >
                       2
@@ -852,34 +983,34 @@ export default function TeamViewport({
                   <span
                     data-testid={`vote-pct-${team}-2`}
                     dir="ltr"
-                    className="shrink-0 text-sm sm:text-base font-hud font-black tabular-nums text-[#e9d5ff]"
+                    className="shrink-0 text-sm sm:text-base font-hud font-black tabular-nums text-[#67E8F9]"
                   >
                     {displayPct2}%
                   </span>
                 </button>
               </div>
 
-              {/* Sleek Dual-Fill Theme-Matched Neon Percentage Bar */}
+              {/* Sleek Dual-Fill Yellow (1) vs Cyan (2) Neon Percentage Bar */}
               <div
                 dir="rtl"
-                className="relative w-full h-2 rounded-full bg-white/[0.08] overflow-hidden flex"
+                className="relative w-full h-2.5 rounded-full bg-white/[0.08] overflow-hidden flex"
               >
                 <div
                   className="h-full transition-all duration-300 ease-out"
                   style={{
                     width: `${totalVotes === 0 ? 50 : displayPct1}%`,
-                    background: 'linear-gradient(90deg, #0891b2, #22d3ee)',
-                    opacity: totalVotes === 0 ? 0.35 : 1,
-                    boxShadow: totalVotes > 0 ? '0 0 12px rgba(34,211,238,0.7)' : 'none',
+                    background: 'linear-gradient(90deg, #CA8A04, #FACC15)',
+                    opacity: totalVotes === 0 ? 0.38 : 1,
+                    boxShadow: totalVotes > 0 ? '0 0 12px rgba(250,204,21,0.75)' : 'none',
                   }}
                 />
-                <div className="w-[2px] h-full bg-white/80 shrink-0 shadow-[0_0_8px_#ffffff]" />
+                <div className="w-[2px] h-full bg-white/85 shrink-0 shadow-[0_0_8px_#ffffff]" />
                 <div
                   className="h-full flex-1 transition-all duration-300 ease-out"
                   style={{
-                    background: 'linear-gradient(90deg, #c084fc, #7c3aed)',
-                    opacity: totalVotes === 0 ? 0.35 : 1,
-                    boxShadow: totalVotes > 0 ? '0 0 12px rgba(192,132,252,0.7)' : 'none',
+                    background: 'linear-gradient(90deg, #22D3EE, #0891B2)',
+                    opacity: totalVotes === 0 ? 0.38 : 1,
+                    boxShadow: totalVotes > 0 ? '0 0 12px rgba(34,211,238,0.75)' : 'none',
                   }}
                 />
               </div>
