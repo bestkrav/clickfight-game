@@ -69,6 +69,7 @@ export default function Screen5WinnerOverlay({
       celebEl?.pause();
       endingEl.currentTime = 0;
       endingEl.muted = muted;
+      endingEl.volume = muted ? 0 : 1;
       endingEl.play().catch(() => {
         endingEl.muted = true;
         endingEl.play().catch(() => {});
@@ -79,6 +80,7 @@ export default function Screen5WinnerOverlay({
           endingEl.pause();
         } catch {}
         endingEl.muted = true;
+        endingEl.volume = 0;
       }
 
       if (celebEl) {
@@ -88,6 +90,8 @@ export default function Screen5WinnerOverlay({
         }
         celebEl.currentTime = 0;
         celebEl.muted = muted;
+        celebEl.volume = muted ? 0 : 1;
+        setVideoFadingOut(false);
         celebEl.play().catch(() => {
           celebEl.muted = true;
           celebEl.play().catch(() => {});
@@ -106,6 +110,31 @@ export default function Screen5WinnerOverlay({
       }
     }
   }, [stage, muted, story.winnerVideoUrl, story.finalVictoryVideo, twoStageVictory]);
+
+  // Smooth 60fps audio fade-out over the final ~1.8 seconds of the active ending/victory video
+  // so audio never cuts off abruptly (and resets cleanly to 1.0 on new game / Play Again)
+  useEffect(() => {
+    const AUDIO_FADE_SEC = 1.8;
+    let rafId;
+
+    const tickAudioFade = () => {
+      const activeEl = stage === 'ending' ? endingVideoRef.current : celebrationVideoRef.current;
+      if (activeEl && !muted && Number.isFinite(activeEl.duration) && activeEl.duration > 0) {
+        const remaining = Math.max(0, activeEl.duration - activeEl.currentTime);
+        if (remaining <= AUDIO_FADE_SEC) {
+          const ratio = Math.max(0, Math.min(1, remaining / AUDIO_FADE_SEC));
+          // Natural perceptual ease-out audio ramp down to 0
+          activeEl.volume = Math.pow(ratio, 1.35);
+        } else if (activeEl.volume !== 1) {
+          activeEl.volume = 1;
+        }
+      }
+      rafId = requestAnimationFrame(tickAudioFade);
+    };
+
+    rafId = requestAnimationFrame(tickAudioFade);
+    return () => cancelAnimationFrame(rafId);
+  }, [stage, muted, story.winnerVideoUrl, story.finalVictoryVideo]);
 
   const handleCelebrationReveal = () => {
     setEntryReady(true);
@@ -358,7 +387,10 @@ export default function Screen5WinnerOverlay({
           data-testid="victory-ending-video"
           onCanPlay={() => setEntryReady(true)}
           onPlaying={() => setEntryReady(true)}
-          onEnded={() => setStage('celebration')}
+          onEnded={() => {
+            if (endingVideoRef.current) endingVideoRef.current.volume = 0;
+            setStage('celebration');
+          }}
           className={`absolute inset-0 w-full h-full bg-black transition-opacity duration-200 ${
             endingHidden ? 'opacity-0 z-0 pointer-events-none' : 'opacity-100 z-10'
           }`}
@@ -394,7 +426,10 @@ export default function Screen5WinnerOverlay({
               if (stage === 'celebration') handleCelebrationReveal();
             }}
             onTimeUpdate={handleCelebrationTimeUpdate}
-            onEnded={() => setVideoFadingOut(true)}
+            onEnded={() => {
+              if (celebrationVideoRef.current) celebrationVideoRef.current.volume = 0;
+              setVideoFadingOut(true);
+            }}
             className="w-full h-full"
           />
         </div>

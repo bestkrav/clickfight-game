@@ -700,7 +700,7 @@ export default function TeamViewport({
     return () => ro.disconnect();
   }, [computeVideoOverlayRect, sceneIndex, phase, deck.activeSlot]);
 
-  // Show per-scene Voting Question prominently for ~3.8s with smooth fade-in and fade-out when voting opens
+  // Show per-scene Voting Question prominently for ~3.8s with digital glitch entrance & exit
   useEffect(() => {
     if (phase !== 'main' || !votingActive || gameWinner || !sceneQuestion) {
       setQuestionStage('hidden');
@@ -708,11 +708,11 @@ export default function TeamViewport({
     }
 
     setQuestionStage('showing');
-    const fadeOutTimer = setTimeout(() => setQuestionStage('exiting'), 3200);
+    const glitchOutTimer = setTimeout(() => setQuestionStage('exiting'), 3400);
     const hideTimer = setTimeout(() => setQuestionStage('hidden'), 3850);
 
     return () => {
-      clearTimeout(fadeOutTimer);
+      clearTimeout(glitchOutTimer);
       clearTimeout(hideTimer);
     };
   }, [phase, votingActive, gameWinner, sceneIndex, runNonce, sceneQuestion]);
@@ -954,7 +954,7 @@ export default function TeamViewport({
         </div>
       )}
 
-      {/* ===================== PROMINENT PER-SCENE VOTING QUESTION OVERLAY (~3.8s FADE IN/OUT) ===================== */}
+      {/* ===================== ANGLED CYBER-HUD VOTING QUESTION BANNER (GLITCH IN/OUT + LASER BORDER) ===================== */}
       {phase === 'main' &&
         votingActive &&
         !gameWinner &&
@@ -963,63 +963,98 @@ export default function TeamViewport({
           <div
             data-testid={`voting-question-${team}`}
             data-question-stage={questionStage}
-            className={`pointer-events-none absolute inset-x-0 top-[24%] sm:top-[28%] z-[35] flex flex-col items-center justify-center px-5 text-center transition-all duration-700 ease-out ${
-              questionStage === 'exiting'
-                ? 'opacity-0 scale-105 -translate-y-3'
-                : 'opacity-100 scale-100 translate-y-0'
-            }`}
+            className="pointer-events-none absolute inset-x-0 top-[24%] sm:top-[27%] z-[35] flex flex-col items-center justify-center px-5 text-center"
           >
-            <div className="animate-question-pop relative max-w-[92%] px-6 sm:px-9 py-3.5 sm:py-4 rounded-2xl bg-[#09061a]/62 backdrop-blur-md ring-1 ring-[#FACC15]/40 shadow-[0_18px_50px_rgba(0,0,0,0.75),0_0_32px_rgba(34,211,238,0.28)]">
-              <div
-                className="text-5xl sm:text-6xl md:text-7xl font-lobby font-bold leading-[1.04] tracking-[0.04em] led-text-question"
-                style={{
-                  filter:
-                    'drop-shadow(0 4px 18px rgba(0,0,0,0.9)) drop-shadow(0 0 22px rgba(250,204,21,0.55)) drop-shadow(0 0 36px rgba(34,211,238,0.45))',
-                }}
-              >
-                {sceneQuestion}
+            <div
+              key={`q-banner-${sceneIndex}-${runNonce}-${questionStage}`}
+              className={`relative max-w-[92%] ${
+                questionStage === 'exiting' ? 'animate-cyber-glitch-out' : 'animate-cyber-glitch-in'
+              }`}
+            >
+              {/* Angled Cyber-HUD Container */}
+              <div className="cyber-hud-clip relative overflow-hidden px-7 sm:px-11 py-4 sm:py-5 bg-[#060414]/84 backdrop-blur-xl shadow-[0_20px_54px_rgba(0,0,0,0.82),0_0_34px_rgba(34,211,238,0.28)]">
+                {/* Animated Top & Bottom Laser Streaks */}
+                <div className="pointer-events-none absolute top-0 left-0 right-0 h-[2px] bg-[#22d3ee]/25 overflow-hidden">
+                  <div className="w-1/2 h-full bg-gradient-to-r from-transparent via-[#FACC15] to-[#22d3ee] shadow-[0_0_14px_#FACC15] animate-led-h" style={{ animationDuration: '2.2s' }} />
+                </div>
+                <div className="pointer-events-none absolute bottom-0 left-0 right-0 h-[2px] bg-[#c084fc]/25 overflow-hidden">
+                  <div className="w-1/2 h-full bg-gradient-to-r from-transparent via-[#22d3ee] to-[#c084fc] shadow-[0_0_14px_#22d3ee] animate-led-h-rev" style={{ animationDuration: '2.4s' }} />
+                </div>
+
+                {/* Subtle Diagonal Cyber Scan Sheen */}
+                <div
+                  aria-hidden="true"
+                  className="pointer-events-none absolute inset-0 opacity-20"
+                  style={{
+                    background:
+                      'repeating-linear-gradient(0deg, rgba(255,255,255,0.06) 0px, rgba(255,255,255,0.06) 1px, transparent 1px, transparent 4px)',
+                  }}
+                />
+
+                {/* Animated Laser Perimeter SVG Outline Matching Angled Cyber Frame */}
+                <svg
+                  viewBox="0 0 200 60"
+                  preserveAspectRatio="none"
+                  aria-hidden="true"
+                  className="pointer-events-none absolute inset-0 w-full h-full"
+                >
+                  <polygon
+                    points="10,1 199,1 199,49 190,59 1,59 1,11"
+                    fill="none"
+                    stroke="rgba(34,211,238,0.38)"
+                    strokeWidth="1.5"
+                    vectorEffect="non-scaling-stroke"
+                  />
+                  <polygon
+                    points="10,1 199,1 199,49 190,59 1,59 1,11"
+                    fill="none"
+                    stroke="#FACC15"
+                    strokeWidth="2.4"
+                    vectorEffect="non-scaling-stroke"
+                    className="animate-laser-perimeter"
+                    style={{ filter: 'drop-shadow(0 0 6px #FACC15)' }}
+                  />
+                  <polygon
+                    points="10,1 199,1 199,49 190,59 1,59 1,11"
+                    fill="none"
+                    stroke="#22D3EE"
+                    strokeWidth="2.4"
+                    vectorEffect="non-scaling-stroke"
+                    className="animate-laser-perimeter"
+                    style={{ animationDelay: '-1.1s', filter: 'drop-shadow(0 0 6px #22D3EE)' }}
+                  />
+                </svg>
+
+                {/* Crisp, Large, High-Contrast Question Text */}
+                <div
+                  className="relative z-10 text-4xl sm:text-5xl md:text-6xl font-display font-black leading-[1.12] tracking-[0.02em] text-white"
+                  style={{
+                    textShadow:
+                      '0 2px 12px rgba(0,0,0,0.95), 0 0 22px rgba(34,211,238,0.65), 0 0 38px rgba(250,204,21,0.35)',
+                  }}
+                >
+                  {sceneQuestion}
+                </div>
               </div>
-              <div className="mt-2.5 mx-auto w-28 sm:w-40 h-[3px] rounded-full bg-gradient-to-r from-transparent via-[#FACC15] to-[#22D3EE] shadow-[0_0_16px_rgba(250,204,21,0.8)]" />
+
+              {/* Pulsing Corner LED Accents */}
+              <span className="pointer-events-none absolute -top-1 -right-1 w-3.5 h-3.5 border-t-2 border-r-2 border-[#FACC15] shadow-[0_0_10px_#FACC15] animate-pulse" />
+              <span className="pointer-events-none absolute -bottom-1 -left-1 w-3.5 h-3.5 border-b-2 border-l-2 border-[#22D3EE] shadow-[0_0_10px_#22D3EE] animate-pulse" />
             </div>
           </div>
         )}
 
-      {/* ===================== SLEEK COMPACT VOTING HUD + ACTION PROMPT ===================== */}
+      {/* ===================== CLEAN COMPACT CYBER-HUD BOTTOM VOTING BAR (NO HELPER TEXT CLUTTER) ===================== */}
       {phase === 'main' && votingActive && !gameWinner && (
         <div
           data-testid={`voting-overlay-${team}`}
-          className="absolute inset-0 z-30 pointer-events-none flex flex-col justify-between p-3 sm:p-5 animate-fade-in"
+          className="absolute inset-0 z-30 pointer-events-none flex flex-col justify-end p-3 sm:p-5 animate-fade-in"
         >
-          {/* Animated Gaming Action Prompt (Prominent on first vote, crisp reminder on subsequent votes) */}
-          <div className="flex justify-center pt-12 sm:pt-14">
-            <div
-              key={`prompt-${sceneIndex}-${votePromptCount}`}
-              data-testid={`action-prompt-${team}`}
-              className="animate-action-prompt relative overflow-hidden px-4 sm:px-5 py-1.5 sm:py-2 rounded-xl bg-[#0b0720]/80 backdrop-blur-xl ring-1 shadow-[0_10px_30px_rgba(0,0,0,0.6)] flex items-center gap-2.5"
-              style={{
-                borderColor: isClick ? 'rgba(34,211,238,0.55)' : 'rgba(192,132,252,0.55)',
-                boxShadow: isClick
-                  ? '0 0 24px rgba(34,211,238,0.28)'
-                  : '0 0 24px rgba(192,132,252,0.28)',
-              }}
-            >
-              <span
-                className="w-2 h-2 rounded-full animate-ping shrink-0"
-                style={{ backgroundColor: teamColor }}
-              />
-              <span className="text-xs sm:text-sm font-display font-bold tracking-wider text-white">
-                {votePromptCount <= 1
-                  ? 'הגיע זמן להצביע! הקישו 1 או 2 בטלפון'
-                  : 'הצביעו עכשיו • הקישו 1 או 2'}
-              </span>
-            </div>
-          </div>
-
           {/* Sleek Compact Bottom HUD (Unobtrusive — leaves center video clear!) */}
           <div className="w-full max-w-2xl mx-auto flex flex-col items-center gap-2.5 pb-1">
             {/* Compact Glowing Countdown Ring */}
             <div
-              className={`relative w-12 h-12 sm:w-14 sm:h-14 rounded-full flex items-center justify-center bg-[#09061a]/80 backdrop-blur-xl ring-1 ring-white/15 shadow-[0_8px_24px_rgba(0,0,0,0.65)] transition-transform duration-300 ${
+              className={`relative w-12 h-12 sm:w-14 sm:h-14 rounded-full flex items-center justify-center bg-[#09061a]/82 backdrop-blur-xl ring-1 ring-white/15 shadow-[0_8px_24px_rgba(0,0,0,0.65)] transition-transform duration-300 ${
                 isUrgent ? 'scale-110 ring-rose-500/60' : 'scale-100'
               }`}
             >
@@ -1055,8 +1090,8 @@ export default function TeamViewport({
               </span>
             </div>
 
-            {/* Compact Dark-Glass Theme-Matched Choice Cards (Yellow = 1, Cyan = 2) + Unified Tug-of-War Neon Bar */}
-            <div className="w-full pointer-events-auto rounded-2xl bg-[#09061a]/82 backdrop-blur-xl ring-1 ring-white/12 p-2.5 sm:p-3 shadow-[0_14px_40px_rgba(0,0,0,0.72)] space-y-2.5">
+            {/* Angled Cyber-HUD Choice Cards (Yellow = 1, Cyan = 2) + Unified Tug-of-War Neon Bar */}
+            <div className="cyber-hud-clip w-full pointer-events-auto bg-[#070518]/86 backdrop-blur-xl ring-1 ring-white/15 p-2.5 sm:p-3 shadow-[0_14px_40px_rgba(0,0,0,0.78)] space-y-2.5">
               <div className="grid grid-cols-2 gap-2.5">
                 {/* CHOICE 1 CARD — NEON YELLOW (#FACC15) */}
                 <button
@@ -1065,18 +1100,18 @@ export default function TeamViewport({
                   onClick={() => onQuickVote?.(team, 1)}
                   aria-label={choice1Label}
                   data-testid={`vote-bar-${team}-1`}
-                  className={`group relative overflow-hidden rounded-xl px-3 py-2.5 flex items-center justify-between gap-2.5 text-right transition-all duration-200 focus:outline-none ${
+                  className={`cyber-card-clip group relative overflow-hidden px-3 py-2.5 flex items-center justify-between gap-2.5 text-right transition-all duration-200 focus:outline-none ${
                     displayPct1 > displayPct2
-                      ? 'bg-[#FACC15]/18 ring-1 ring-[#FACC15]/80 shadow-[0_0_22px_rgba(250,204,21,0.28)]'
-                      : 'bg-white/[0.04] hover:bg-[#FACC15]/[0.1] ring-1 ring-[#FACC15]/25'
+                      ? 'bg-[#FACC15]/20 ring-1 ring-[#FACC15]/85 shadow-[0_0_22px_rgba(250,204,21,0.3)]'
+                      : 'bg-white/[0.05] hover:bg-[#FACC15]/[0.12] ring-1 ring-[#FACC15]/30'
                   }`}
                 >
                   <div className="flex items-center gap-2.5 min-w-0">
                     <span
-                      className={`w-7 h-7 sm:w-8 sm:h-8 rounded-lg font-hud font-black text-sm sm:text-base flex items-center justify-center shrink-0 transition-transform group-hover:scale-110 ${
+                      className={`w-7 h-7 sm:w-8 sm:h-8 rounded-md font-hud font-black text-sm sm:text-base flex items-center justify-center shrink-0 transition-transform group-hover:scale-110 ${
                         displayPct1 > displayPct2
                           ? 'bg-[#FACC15] text-[#09061a] shadow-[0_0_14px_rgba(250,204,21,0.85)]'
-                          : 'bg-[#FACC15]/20 text-[#FEF08A] ring-1 ring-[#FACC15]/50'
+                          : 'bg-[#FACC15]/22 text-[#FEF08A] ring-1 ring-[#FACC15]/55'
                       }`}
                     >
                       1
@@ -1101,18 +1136,18 @@ export default function TeamViewport({
                   onClick={() => onQuickVote?.(team, 2)}
                   aria-label={choice2Label}
                   data-testid={`vote-bar-${team}-2`}
-                  className={`group relative overflow-hidden rounded-xl px-3 py-2.5 flex items-center justify-between gap-2.5 text-right transition-all duration-200 focus:outline-none ${
+                  className={`cyber-card-clip group relative overflow-hidden px-3 py-2.5 flex items-center justify-between gap-2.5 text-right transition-all duration-200 focus:outline-none ${
                     displayPct2 > displayPct1
-                      ? 'bg-[#22D3EE]/18 ring-1 ring-[#22D3EE]/80 shadow-[0_0_22px_rgba(34,211,238,0.28)]'
-                      : 'bg-white/[0.04] hover:bg-[#22D3EE]/[0.1] ring-1 ring-[#22D3EE]/25'
+                      ? 'bg-[#22D3EE]/20 ring-1 ring-[#22D3EE]/85 shadow-[0_0_22px_rgba(34,211,238,0.3)]'
+                      : 'bg-white/[0.05] hover:bg-[#22D3EE]/[0.12] ring-1 ring-[#22D3EE]/30'
                   }`}
                 >
                   <div className="flex items-center gap-2.5 min-w-0">
                     <span
-                      className={`w-7 h-7 sm:w-8 sm:h-8 rounded-lg font-hud font-black text-sm sm:text-base flex items-center justify-center shrink-0 transition-transform group-hover:scale-110 ${
+                      className={`w-7 h-7 sm:w-8 sm:h-8 rounded-md font-hud font-black text-sm sm:text-base flex items-center justify-center shrink-0 transition-transform group-hover:scale-110 ${
                         displayPct2 > displayPct1
                           ? 'bg-[#22D3EE] text-[#070b18] shadow-[0_0_14px_rgba(34,211,238,0.85)]'
-                          : 'bg-[#22D3EE]/20 text-[#67E8F9] ring-1 ring-[#22D3EE]/50'
+                          : 'bg-[#22D3EE]/22 text-[#67E8F9] ring-1 ring-[#22D3EE]/55'
                       }`}
                     >
                       2

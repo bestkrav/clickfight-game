@@ -640,15 +640,19 @@ export default function Screen4SplitGame({
           />
         )}
       </div>
+      {/* ===================== LARGE BOLD HOLLOW NEON "VS" INTEGRATED HIGH ALONG CENTER DIVIDER ===================== */}
       {!winner && (
         <div
           dir="ltr"
           data-testid="center-team-header"
-          className="pointer-events-none fixed top-3 left-1/2 -translate-x-1/2 z-40 flex items-center justify-center select-none"
+          className="pointer-events-none fixed top-2 sm:top-3 left-1/2 -translate-x-1/2 z-40 flex flex-col items-center justify-center select-none"
         >
           <span
-            className="text-4xl sm:text-5xl md:text-6xl font-hud font-black tracking-[0.14em] led-text-white drop-shadow-[0_0_18px_rgba(34,211,238,0.65)] drop-shadow-[0_0_32px_rgba(192,132,252,0.55)] opacity-90"
-            style={{ WebkitTextStroke: '1px rgba(255,255,255,0.28)' }}
+            className="animate-vs-hollow text-6xl sm:text-7xl md:text-8xl font-hud font-black leading-none tracking-[0.1em]"
+            style={{
+              color: 'transparent',
+              WebkitTextStroke: '2.6px #67e8f9',
+            }}
           >
             VS
           </span>
@@ -666,10 +670,7 @@ export default function Screen4SplitGame({
         >
           {/* Left Side Intro: קליק */}
           <div className="flex flex-col items-center justify-center px-4">
-            <div className="animate-team-intro-in flex flex-col items-center gap-2 text-center">
-              <span className="px-4 py-1 rounded-full bg-[#061826]/70 ring-1 ring-[#22d3ee]/50 backdrop-blur-md text-xs sm:text-sm font-display font-bold tracking-[0.2em] text-[#67e8f9]">
-                צד שמאל
-              </span>
+            <div className="animate-team-intro-in flex flex-col items-center gap-3 text-center">
               <span className="text-6xl sm:text-8xl md:text-9xl font-display font-black led-text-click drop-shadow-[0_0_36px_rgba(34,211,238,0.85)]">
                 קליק
               </span>
@@ -680,12 +681,9 @@ export default function Screen4SplitGame({
           {/* Right Side Intro: פייט */}
           <div className="flex flex-col items-center justify-center px-4">
             <div
-              className="animate-team-intro-in flex flex-col items-center gap-2 text-center"
+              className="animate-team-intro-in flex flex-col items-center gap-3 text-center"
               style={{ animationDelay: '0.12s' }}
             >
-              <span className="px-4 py-1 rounded-full bg-[#220a3a]/70 ring-1 ring-[#c084fc]/50 backdrop-blur-md text-xs sm:text-sm font-display font-bold tracking-[0.2em] text-[#e9d5ff]">
-                צד ימין
-              </span>
               <span className="text-6xl sm:text-8xl md:text-9xl font-display font-black led-text-fight drop-shadow-[0_0_36px_rgba(192,132,252,0.85)]">
                 פייט
               </span>
