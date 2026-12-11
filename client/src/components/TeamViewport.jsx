@@ -1,7 +1,88 @@
-import React, { useEffect, useRef, useState, useCallback } from 'react';
+import React, { useEffect, useLayoutEffect, useRef, useState, useCallback } from 'react';
 import { sfx } from '../soundEffects.js';
 import { videoPrefetch, releaseVideoElement } from '../videoPrefetch.js';
 import { resolveStoryVideoUrl } from '../storyPreloader.js';
+
+/**
+ * Dynamically scales question typography so it ALWAYS fits cleanly on a single line
+ * (`white-space: nowrap`) without ever wrapping to 2 lines or clipping inside the SVG frame.
+ */
+function AutoFitQuestionText({ text }) {
+  const containerRef = useRef(null);
+  const textRef = useRef(null);
+  const [fontSize, setFontSize] = useState(40);
+
+  const fitText = useCallback(() => {
+    const box = containerRef.current;
+    const span = textRef.current;
+    if (!box || !span) return;
+
+    const availableWidth = box.clientWidth;
+    if (availableWidth <= 0) return;
+
+    // Max comfortable size scales with banner width (big & crisp on short questions)
+    const maxPx = Math.min(46, Math.max(22, Math.round(availableWidth * 0.088)));
+    const minPx = 13;
+
+    // Measure natural single-line width at maxPx
+    span.style.fontSize = `${maxPx}px`;
+    const naturalWidth = span.scrollWidth;
+
+    let nextSize = maxPx;
+    if (naturalWidth > availableWidth) {
+      nextSize = Math.max(minPx, Math.floor(maxPx * (availableWidth / naturalWidth) * 0.96));
+      span.style.fontSize = `${nextSize}px`;
+      // Second verification pass to guarantee zero overflow even with tight kerning
+      while (span.scrollWidth > availableWidth && nextSize > minPx) {
+        nextSize -= 1;
+        span.style.fontSize = `${nextSize}px`;
+      }
+    }
+
+    setFontSize(nextSize);
+  }, []);
+
+  useLayoutEffect(() => {
+    fitText();
+    const box = containerRef.current;
+    if (!box) return;
+
+    const ro = new ResizeObserver(() => fitText());
+    ro.observe(box);
+
+    let cancelled = false;
+    if (document.fonts && document.fonts.ready) {
+      document.fonts.ready.then(() => {
+        if (!cancelled) fitText();
+      });
+    }
+
+    return () => {
+      cancelled = true;
+      ro.disconnect();
+    };
+  }, [text, fitText]);
+
+  return (
+    <div
+      ref={containerRef}
+      dir="rtl"
+      className="relative z-10 w-full px-8 sm:px-11 flex items-center justify-center overflow-hidden"
+    >
+      <span
+        ref={textRef}
+        className="font-hud-hebrew font-black text-white whitespace-nowrap inline-block leading-none tracking-[-0.01em]"
+        style={{
+          fontSize: `${fontSize}px`,
+          textShadow:
+            '0 2px 10px rgba(0, 0, 0, 0.96), 0 0 18px rgba(34, 211, 238, 0.55), 0 0 34px rgba(103, 232, 249, 0.25)',
+        }}
+      >
+        {text}
+      </span>
+    </div>
+  );
+}
 
 export default function TeamViewport({
   team,
@@ -739,7 +820,7 @@ export default function TeamViewport({
     effectiveTimerSec > 0 ? Math.max(0, Math.min(1, remainingSec / effectiveTimerSec)) : 0;
   const isUrgent = votingActive && timeLeftSec <= 5;
 
-  const ringRadius = 26;
+  const ringRadius = 23.5;
   const ringCircumference = 2 * Math.PI * ringRadius;
   const ringOffset = ringCircumference * (1 - timerRatio);
 
@@ -954,7 +1035,7 @@ export default function TeamViewport({
         </div>
       )}
 
-      {/* ===================== ANGLED CYBER-HUD VOTING QUESTION BANNER (GLITCH IN/OUT + LASER BORDER) ===================== */}
+      {/* ===================== EXACT CYBER-HUD SVG QUESTION BANNER (GLITCH IN/OUT + LASER BORDER + SINGLE-LINE AUTO-FIT) ===================== */}
       {phase === 'main' &&
         votingActive &&
         !gameWinner &&
@@ -963,221 +1044,501 @@ export default function TeamViewport({
           <div
             data-testid={`voting-question-${team}`}
             data-question-stage={questionStage}
-            className="pointer-events-none absolute inset-x-0 top-[24%] sm:top-[27%] z-[35] flex flex-col items-center justify-center px-5 text-center"
+            className="pointer-events-none absolute inset-x-0 top-[18%] sm:top-[19%] z-[35] flex flex-col items-center justify-center px-4 sm:px-7 text-center"
           >
             <div
               key={`q-banner-${sceneIndex}-${runNonce}-${questionStage}`}
-              className={`relative max-w-[92%] ${
+              className={`relative w-[92%] max-w-[660px] h-[76px] sm:h-[92px] md:h-[106px] flex items-center justify-center ${
                 questionStage === 'exiting' ? 'animate-cyber-glitch-out' : 'animate-cyber-glitch-in'
               }`}
             >
-              {/* Angled Cyber-HUD Container */}
-              <div className="cyber-hud-clip relative overflow-hidden px-7 sm:px-11 py-4 sm:py-5 bg-[#060414]/84 backdrop-blur-xl shadow-[0_20px_54px_rgba(0,0,0,0.82),0_0_34px_rgba(34,211,238,0.28)]">
-                {/* Animated Top & Bottom Laser Streaks */}
-                <div className="pointer-events-none absolute top-0 left-0 right-0 h-[2px] bg-[#22d3ee]/25 overflow-hidden">
-                  <div className="w-1/2 h-full bg-gradient-to-r from-transparent via-[#FACC15] to-[#22d3ee] shadow-[0_0_14px_#FACC15] animate-led-h" style={{ animationDuration: '2.2s' }} />
-                </div>
-                <div className="pointer-events-none absolute bottom-0 left-0 right-0 h-[2px] bg-[#c084fc]/25 overflow-hidden">
-                  <div className="w-1/2 h-full bg-gradient-to-r from-transparent via-[#22d3ee] to-[#c084fc] shadow-[0_0_14px_#22d3ee] animate-led-h-rev" style={{ animationDuration: '2.4s' }} />
-                </div>
+              {/* Frosted Dark Translucent Chamfered Interior (clipped cleanly to exact SVG octagon) */}
+              <div
+                aria-hidden="true"
+                className="hud-question-clip pointer-events-none absolute inset-0 backdrop-blur-md"
+                style={{
+                  background:
+                    'linear-gradient(180deg, rgba(8, 22, 38, 0.78) 0%, rgba(5, 13, 26, 0.86) 52%, rgba(8, 28, 46, 0.80) 100%)',
+                  boxShadow: 'inset 0 0 28px rgba(34, 211, 238, 0.16)',
+                }}
+              />
 
-                {/* Subtle Diagonal Cyber Scan Sheen */}
-                <div
-                  aria-hidden="true"
-                  className="pointer-events-none absolute inset-0 opacity-20"
-                  style={{
-                    background:
-                      'repeating-linear-gradient(0deg, rgba(255,255,255,0.06) 0px, rgba(255,255,255,0.06) 1px, transparent 1px, transparent 4px)',
-                  }}
+              {/* Exact Angled Cyan Neon Double-Layered SVG Frame (No top header text) */}
+              <svg
+                viewBox="0 0 760 130"
+                preserveAspectRatio="none"
+                aria-hidden="true"
+                className="pointer-events-none absolute inset-0 w-full h-full overflow-visible"
+              >
+                <defs>
+                  <linearGradient id={`q-side-grad-${team}`} x1="0%" y1="0%" x2="0%" y2="100%">
+                    <stop offset="0%" stopColor="#22D3EE" />
+                    <stop offset="50%" stopColor="#A855F7" />
+                    <stop offset="100%" stopColor="#C084FC" />
+                  </linearGradient>
+                  <linearGradient id={`q-bottom-laser-${team}`} x1="0%" y1="0%" x2="100%" y2="0%">
+                    <stop offset="0%" stopColor="#22D3EE" stopOpacity="0" />
+                    <stop offset="20%" stopColor="#22D3EE" stopOpacity="1" />
+                    <stop offset="50%" stopColor="#E0F9FF" stopOpacity="1" />
+                    <stop offset="80%" stopColor="#22D3EE" stopOpacity="1" />
+                    <stop offset="100%" stopColor="#22D3EE" stopOpacity="0" />
+                  </linearGradient>
+                  <filter id={`q-cyan-glow-${team}`} x="-20%" y="-40%" width="140%" height="180%">
+                    <feGaussianBlur stdDeviation="3.2" result="blur" />
+                    <feMerge>
+                      <feMergeNode in="blur" />
+                      <feMergeNode in="SourceGraphic" />
+                    </feMerge>
+                  </filter>
+                </defs>
+
+                {/* Base Chamfered Octagon Frame */}
+                <polygon
+                  points="36,10 724,10 746,32 746,98 724,120 36,120 14,98 14,32"
+                  fill="none"
+                  stroke="rgba(34, 211, 238, 0.45)"
+                  strokeWidth="1.6"
                 />
 
-                {/* Animated Laser Perimeter SVG Outline Matching Angled Cyber Frame */}
-                <svg
-                  viewBox="0 0 200 60"
-                  preserveAspectRatio="none"
-                  aria-hidden="true"
-                  className="pointer-events-none absolute inset-0 w-full h-full"
-                >
-                  <polygon
-                    points="10,1 199,1 199,49 190,59 1,59 1,11"
-                    fill="none"
-                    stroke="rgba(34,211,238,0.38)"
-                    strokeWidth="1.5"
-                    vectorEffect="non-scaling-stroke"
-                  />
-                  <polygon
-                    points="10,1 199,1 199,49 190,59 1,59 1,11"
-                    fill="none"
-                    stroke="#FACC15"
-                    strokeWidth="2.4"
-                    vectorEffect="non-scaling-stroke"
-                    className="animate-laser-perimeter"
-                    style={{ filter: 'drop-shadow(0 0 6px #FACC15)' }}
-                  />
-                  <polygon
-                    points="10,1 199,1 199,49 190,59 1,59 1,11"
-                    fill="none"
-                    stroke="#22D3EE"
-                    strokeWidth="2.4"
-                    vectorEffect="non-scaling-stroke"
-                    className="animate-laser-perimeter"
-                    style={{ animationDelay: '-1.1s', filter: 'drop-shadow(0 0 6px #22D3EE)' }}
-                  />
-                </svg>
+                {/* Inner Inset Fine Tech Border */}
+                <polygon
+                  points="40,16 720,16 740,36 740,94 720,114 40,114 20,94 20,36"
+                  fill="none"
+                  stroke="rgba(103, 232, 249, 0.18)"
+                  strokeWidth="1"
+                />
 
-                {/* Crisp, Large, High-Contrast Question Text */}
-                <div
-                  className="relative z-10 text-4xl sm:text-5xl md:text-6xl font-display font-black leading-[1.12] tracking-[0.02em] text-white"
-                  style={{
-                    textShadow:
-                      '0 2px 12px rgba(0,0,0,0.95), 0 0 22px rgba(34,211,238,0.65), 0 0 38px rgba(250,204,21,0.35)',
-                  }}
-                >
-                  {sceneQuestion}
-                </div>
-              </div>
+                {/* Top Center Subtle Cyber Notch (Clean — NO text) + Slanted Tech Hashes */}
+                <polyline
+                  points="240,10 256,22 504,22 520,10"
+                  fill="none"
+                  stroke="rgba(34, 211, 238, 0.48)"
+                  strokeWidth="1.4"
+                />
+                <line
+                  x1="286"
+                  y1="10"
+                  x2="474"
+                  y2="10"
+                  stroke={`url(#q-bottom-laser-${team})`}
+                  strokeWidth="2.6"
+                  filter={`url(#q-cyan-glow-${team})`}
+                />
+                {/* Left & Right Top Tech Hash Ticks */}
+                <g stroke="#22D3EE" strokeWidth="2.4" strokeOpacity="0.82" strokeLinecap="square">
+                  <line x1="205" y1="18" x2="212" y2="11" />
+                  <line x1="214" y1="18" x2="221" y2="11" />
+                  <line x1="223" y1="18" x2="230" y2="11" />
+                  <line x1="530" y1="11" x2="537" y2="18" />
+                  <line x1="539" y1="11" x2="546" y2="18" />
+                  <line x1="548" y1="11" x2="555" y2="18" />
+                </g>
 
-              {/* Pulsing Corner LED Accents */}
-              <span className="pointer-events-none absolute -top-1 -right-1 w-3.5 h-3.5 border-t-2 border-r-2 border-[#FACC15] shadow-[0_0_10px_#FACC15] animate-pulse" />
-              <span className="pointer-events-none absolute -bottom-1 -left-1 w-3.5 h-3.5 border-b-2 border-l-2 border-[#22D3EE] shadow-[0_0_10px_#22D3EE] animate-pulse" />
+                {/* Double-Layered Glowing Cyan Corner Brackets (4 Corners) */}
+                <g
+                  fill="none"
+                  stroke="#22D3EE"
+                  strokeLinecap="square"
+                  strokeLinejoin="miter"
+                  className="animate-hud-led-pulse"
+                >
+                  {/* Top-Left Outer + Inner Corner */}
+                  <polyline points="14,56 14,32 36,10 144,10" strokeWidth="3.2" stroke="#67E8F9" />
+                  <polyline points="20,52 20,35 39,16 122,16" strokeWidth="1.4" strokeOpacity="0.72" />
+                  {/* Top-Right Outer + Inner Corner */}
+                  <polyline points="616,10 724,10 746,32 746,56" strokeWidth="3.2" stroke="#67E8F9" />
+                  <polyline points="638,16 721,16 740,35 740,52" strokeWidth="1.4" strokeOpacity="0.72" />
+                  {/* Bottom-Left Outer + Inner Corner */}
+                  <polyline points="14,74 14,98 36,120 156,120" strokeWidth="3.2" stroke="#67E8F9" />
+                  <polyline points="20,78 20,95 39,114 132,114" strokeWidth="1.4" strokeOpacity="0.72" />
+                  {/* Bottom-Right Outer + Inner Corner */}
+                  <polyline points="604,120 724,120 746,98 746,74" strokeWidth="3.2" stroke="#67E8F9" />
+                  <polyline points="628,114 721,114 740,95 740,78" strokeWidth="1.4" strokeOpacity="0.72" />
+                </g>
+
+                {/* Bottom Center Glowing Cyan Laser Core Bar */}
+                <line
+                  x1="218"
+                  y1="120"
+                  x2="542"
+                  y2="120"
+                  stroke={`url(#q-bottom-laser-${team})`}
+                  strokeWidth="4.2"
+                  strokeLinecap="round"
+                  filter={`url(#q-cyan-glow-${team})`}
+                />
+
+                {/* Left & Right Vertical Purple-Cyan Glowing Edge Pills (Exact Signature Accent) */}
+                <g className="animate-hud-side-pulse">
+                  <line
+                    x1="5"
+                    y1="40"
+                    x2="5"
+                    y2="90"
+                    stroke={`url(#q-side-grad-${team})`}
+                    strokeWidth="3.8"
+                    strokeLinecap="round"
+                  />
+                  <line
+                    x1="755"
+                    y1="40"
+                    x2="755"
+                    y2="90"
+                    stroke={`url(#q-side-grad-${team})`}
+                    strokeWidth="3.8"
+                    strokeLinecap="round"
+                  />
+                </g>
+
+                {/* Animated Laser Light Streaks Traveling Around the Full SVG Border */}
+                <path
+                  d="M 36,10 L 724,10 L 746,32 L 746,98 L 724,120 L 36,120 L 14,98 L 14,32 Z"
+                  pathLength="1000"
+                  fill="none"
+                  stroke="#67E8F9"
+                  strokeWidth="3.2"
+                  strokeLinecap="round"
+                  className="animate-hud-laser-cyan"
+                  style={{ filter: 'drop-shadow(0 0 8px #22D3EE)' }}
+                />
+                <path
+                  d="M 36,10 L 724,10 L 746,32 L 746,98 L 724,120 L 36,120 L 14,98 L 14,32 Z"
+                  pathLength="1000"
+                  fill="none"
+                  stroke="#C084FC"
+                  strokeWidth="2.6"
+                  strokeLinecap="round"
+                  className="animate-hud-laser-violet"
+                  style={{ filter: 'drop-shadow(0 0 8px #A855F7)' }}
+                />
+              </svg>
+
+              {/* Single-Line Auto-Fit Sharp High-Contrast Hebrew Question Text */}
+              <AutoFitQuestionText text={sceneQuestion} />
             </div>
           </div>
         )}
 
-      {/* ===================== CLEAN COMPACT CYBER-HUD BOTTOM VOTING BAR (NO HELPER TEXT CLUTTER) ===================== */}
+      {/* ===================== EXACT DUAL-PANEL BOTTOM CHOICE HUD + FLOATING MAGENTA TIMER RING ===================== */}
       {phase === 'main' && votingActive && !gameWinner && (
         <div
           data-testid={`voting-overlay-${team}`}
-          className="absolute inset-0 z-30 pointer-events-none flex flex-col justify-end p-3 sm:p-5 animate-fade-in"
+          className="absolute inset-0 z-30 pointer-events-none flex flex-col justify-end items-center px-3 sm:px-5 pb-3 sm:pb-5 animate-fade-in"
         >
-          {/* Sleek Compact Bottom HUD (Unobtrusive — leaves center video clear!) */}
-          <div className="w-full max-w-2xl mx-auto flex flex-col items-center gap-2.5 pb-1">
-            {/* Compact Glowing Countdown Ring */}
+          <div className="relative w-full max-w-[660px] flex flex-col items-center">
+            {/* Floating Purple/Magenta Glowing Circular Timer Ring (sits right above center seam) */}
             <div
-              className={`relative w-12 h-12 sm:w-14 sm:h-14 rounded-full flex items-center justify-center bg-[#09061a]/82 backdrop-blur-xl ring-1 ring-white/15 shadow-[0_8px_24px_rgba(0,0,0,0.65)] transition-transform duration-300 ${
-                isUrgent ? 'scale-110 ring-rose-500/60' : 'scale-100'
+              className={`relative z-20 -mb-4 w-14 h-14 sm:w-16 sm:h-16 rounded-full flex items-center justify-center transition-transform duration-300 ${
+                isUrgent ? 'scale-110' : 'scale-100'
               }`}
+              style={{
+                filter: isUrgent
+                  ? 'drop-shadow(0 0 14px rgba(244, 63, 94, 0.95))'
+                  : 'drop-shadow(0 0 12px rgba(217, 70, 239, 0.85)) drop-shadow(0 0 22px rgba(168, 85, 247, 0.55))',
+              }}
             >
-              <svg className="w-12 h-12 sm:w-14 sm:h-14 -rotate-90" viewBox="0 0 64 64">
-                <circle
-                  cx="32"
-                  cy="32"
-                  r={ringRadius}
-                  fill="none"
-                  stroke="rgba(255,255,255,0.12)"
-                  strokeWidth="4"
+              <svg viewBox="0 0 72 72" className="w-full h-full overflow-visible">
+                <defs>
+                  <radialGradient id={`timer-core-${team}`} cx="50%" cy="45%" r="55%">
+                    <stop offset="0%" stopColor="rgba(42, 14, 74, 0.92)" />
+                    <stop offset="100%" stopColor="rgba(12, 6, 26, 0.96)" />
+                  </radialGradient>
+                </defs>
+
+                {/* Subtle Stopwatch Crown Accent at 12 o'clock */}
+                <rect
+                  x="32"
+                  y="1.5"
+                  width="8"
+                  height="3.2"
+                  rx="1.2"
+                  fill={isUrgent ? '#F43F5E' : '#E879F9'}
                 />
+                <line
+                  x1="36"
+                  y1="4.7"
+                  x2="36"
+                  y2="8"
+                  stroke={isUrgent ? '#F43F5E' : '#E879F9'}
+                  strokeWidth="2.4"
+                />
+
+                {/* Dark Circular Core */}
                 <circle
-                  cx="32"
-                  cy="32"
+                  cx="36"
+                  cy="36"
+                  r="27"
+                  fill={`url(#timer-core-${team})`}
+                  stroke={isUrgent ? 'rgba(244,63,94,0.45)' : 'rgba(217,70,239,0.45)'}
+                  strokeWidth="1.5"
+                />
+
+                {/* Outer Segmented Rotating Tech Ring */}
+                <circle
+                  cx="36"
+                  cy="36"
+                  r="31.5"
+                  fill="none"
+                  stroke={isUrgent ? '#FB7185' : '#D946EF'}
+                  strokeWidth="2.2"
+                  strokeDasharray="18 8 6 8 24 10"
+                  strokeLinecap="round"
+                  className="animate-timer-outer-spin"
+                  opacity="0.85"
+                />
+
+                {/* Inner Track */}
+                <circle
+                  cx="36"
+                  cy="36"
                   r={ringRadius}
                   fill="none"
-                  stroke={isUrgent ? '#F43F5E' : teamColor}
-                  strokeWidth="4"
+                  stroke="rgba(255,255,255,0.14)"
+                  strokeWidth="3.5"
+                />
+
+                {/* Live Depleting Neon Progress Ring */}
+                <circle
+                  cx="36"
+                  cy="36"
+                  r={ringRadius}
+                  fill="none"
+                  stroke={isUrgent ? '#F43F5E' : '#E879F9'}
+                  strokeWidth="3.8"
                   strokeLinecap="round"
                   strokeDasharray={ringCircumference}
                   strokeDashoffset={ringOffset}
+                  transform="rotate(-90 36 36)"
                   className="transition-all duration-100"
                 />
               </svg>
               <span
                 data-testid={`timer-${team}`}
-                className={`absolute text-lg sm:text-xl font-hud font-black tabular-nums ${
-                  isUrgent ? 'text-[#F43F5E]' : 'text-white'
+                className={`absolute text-lg sm:text-xl font-hud font-black tabular-nums leading-none ${
+                  isUrgent ? 'text-[#FB7185]' : 'text-white'
                 }`}
+                style={{
+                  textShadow: isUrgent
+                    ? '0 0 12px rgba(244, 63, 94, 0.95)'
+                    : '0 0 12px rgba(232, 121, 249, 0.9)',
+                }}
               >
                 {timeLeftSec}
               </span>
             </div>
 
-            {/* Angled Cyber-HUD Choice Cards (Yellow = 1, Cyan = 2) + Unified Tug-of-War Neon Bar */}
-            <div className="cyber-hud-clip w-full pointer-events-auto bg-[#070518]/86 backdrop-blur-xl ring-1 ring-white/15 p-2.5 sm:p-3 shadow-[0_14px_40px_rgba(0,0,0,0.78)] space-y-2.5">
-              <div className="grid grid-cols-2 gap-2.5">
-                {/* CHOICE 1 CARD — NEON YELLOW (#FACC15) */}
+            {/* Unified Dual-Color Cyber-HUD Chassis (Yellow/Gold Right = 1, Cyan Left = 2) */}
+            <div className="relative w-full pointer-events-auto pt-4 pb-3 px-3 sm:px-4">
+              {/* Frosted Dark Translucent Chamfered Interior */}
+              <div
+                aria-hidden="true"
+                className="hud-dual-clip pointer-events-none absolute inset-0 backdrop-blur-md"
+                style={{
+                  background:
+                    'linear-gradient(90deg, rgba(6, 22, 36, 0.84) 0%, rgba(7, 13, 25, 0.88) 50%, rgba(28, 20, 8, 0.84) 100%)',
+                }}
+              />
+
+              {/* Exact Dual-Panel Outer SVG Frame (Cyan Left Half / Gold Right Half + Stepped Top Shoulders + Tech Hashes) */}
+              <svg
+                viewBox="0 0 760 126"
+                preserveAspectRatio="none"
+                aria-hidden="true"
+                className="pointer-events-none absolute inset-0 w-full h-full overflow-visible"
+              >
+                <defs>
+                  <filter id={`dual-cyan-glow-${team}`} x="-15%" y="-30%" width="130%" height="160%">
+                    <feGaussianBlur stdDeviation="2.8" result="blur" />
+                    <feMerge>
+                      <feMergeNode in="blur" />
+                      <feMergeNode in="SourceGraphic" />
+                    </feMerge>
+                  </filter>
+                  <filter id={`dual-gold-glow-${team}`} x="-15%" y="-30%" width="130%" height="160%">
+                    <feGaussianBlur stdDeviation="2.8" result="blur" />
+                    <feMerge>
+                      <feMergeNode in="blur" />
+                      <feMergeNode in="SourceGraphic" />
+                    </feMerge>
+                  </filter>
+                </defs>
+
+                {/* LEFT HALF: NEON CYAN (#22D3EE) */}
+                <g fill="none" strokeLinecap="square" strokeLinejoin="miter">
+                  {/* Base Cyan Perimeter */}
+                  <polyline
+                    points="380,118 20,118 6,102 6,26 20,12 248,12 316,12 332,24 352,24"
+                    stroke="rgba(34, 211, 238, 0.55)"
+                    strokeWidth="1.8"
+                  />
+                  {/* Glowing Cyan Outer Corner & Top Shoulder Accents */}
+                  <polyline
+                    points="6,66 6,26 20,12 110,12"
+                    stroke="#22D3EE"
+                    strokeWidth="3.4"
+                    filter={`url(#dual-cyan-glow-${team})`}
+                  />
+                  <polyline
+                    points="6,78 6,102 20,118 118,118"
+                    stroke="#22D3EE"
+                    strokeWidth="3.4"
+                    filter={`url(#dual-cyan-glow-${team})`}
+                  />
+                  {/* Cyan Stepped Top LED Bar next to Timer */}
+                  <line
+                    x1="238"
+                    y1="10"
+                    x2="314"
+                    y2="10"
+                    stroke="#67E8F9"
+                    strokeWidth="4.2"
+                    filter={`url(#dual-cyan-glow-${team})`}
+                  />
+                  {/* 3 Slanted Cyan Tech Dashes next to Timer */}
+                  <g stroke="#22D3EE" strokeWidth="2.4" opacity="0.88">
+                    <line x1="322" y1="19" x2="328" y2="11" />
+                    <line x1="330" y1="19" x2="336" y2="11" />
+                    <line x1="338" y1="19" x2="344" y2="11" />
+                  </g>
+                </g>
+
+                {/* RIGHT HALF: NEON YELLOW / GOLD (#FACC15) */}
+                <g fill="none" strokeLinecap="square" strokeLinejoin="miter">
+                  {/* Base Gold Perimeter */}
+                  <polyline
+                    points="380,118 740,118 754,102 754,26 740,12 512,12 444,12 428,24 408,24"
+                    stroke="rgba(250, 204, 21, 0.55)"
+                    strokeWidth="1.8"
+                  />
+                  {/* Glowing Gold Outer Corner & Top Shoulder Accents */}
+                  <polyline
+                    points="754,66 754,26 740,12 650,12"
+                    stroke="#FACC15"
+                    strokeWidth="3.4"
+                    filter={`url(#dual-gold-glow-${team})`}
+                  />
+                  <polyline
+                    points="754,78 754,102 740,118 642,118"
+                    stroke="#FACC15"
+                    strokeWidth="3.4"
+                    filter={`url(#dual-gold-glow-${team})`}
+                  />
+                  {/* Gold Stepped Top LED Bar next to Timer */}
+                  <line
+                    x1="446"
+                    y1="10"
+                    x2="522"
+                    y2="10"
+                    stroke="#FDE047"
+                    strokeWidth="4.2"
+                    filter={`url(#dual-gold-glow-${team})`}
+                  />
+                  {/* 3 Slanted Gold Tech Dashes next to Timer */}
+                  <g stroke="#FACC15" strokeWidth="2.4" opacity="0.88">
+                    <line x1="416" y1="11" x2="422" y2="19" />
+                    <line x1="424" y1="11" x2="430" y2="19" />
+                    <line x1="432" y1="11" x2="438" y2="19" />
+                  </g>
+                </g>
+              </svg>
+
+              {/* Inner Choice Cards Row (RTL: Right = Choice 1 Gold [1 | text | %], Left = Choice 2 Cyan [2 | text | %]) */}
+              <div dir="rtl" className="relative z-10 grid grid-cols-2 gap-2.5 sm:gap-3">
+                {/* CHOICE 1 (RIGHT): NEON YELLOW / GOLD */}
                 <button
                   type="button"
                   data-no-click-sfx="true"
                   onClick={() => onQuickVote?.(team, 1)}
                   aria-label={choice1Label}
                   data-testid={`vote-bar-${team}-1`}
-                  className={`cyber-card-clip group relative overflow-hidden px-3 py-2.5 flex items-center justify-between gap-2.5 text-right transition-all duration-200 focus:outline-none ${
+                  className={`group relative overflow-hidden rounded-[9px] px-3 sm:px-4 py-2 sm:py-2.5 flex items-center justify-between gap-2 text-right transition-all duration-200 focus:outline-none border-[1.5px] ${
                     displayPct1 > displayPct2
-                      ? 'bg-[#FACC15]/20 ring-1 ring-[#FACC15]/85 shadow-[0_0_22px_rgba(250,204,21,0.3)]'
-                      : 'bg-white/[0.05] hover:bg-[#FACC15]/[0.12] ring-1 ring-[#FACC15]/30'
+                      ? 'border-[#FDE047] shadow-[0_0_20px_rgba(250,204,21,0.42),inset_0_0_18px_rgba(250,204,21,0.22)]'
+                      : 'border-[#FACC15]/75 hover:border-[#FDE047] shadow-[0_0_10px_rgba(250,204,21,0.18)]'
                   }`}
+                  style={{
+                    background:
+                      displayPct1 > displayPct2
+                        ? 'linear-gradient(270deg, rgba(250,204,21,0.26) 0%, rgba(161,98,7,0.16) 55%, rgba(250,204,21,0.18) 100%)'
+                        : 'linear-gradient(270deg, rgba(250,204,21,0.14) 0%, rgba(30,22,8,0.52) 55%, rgba(250,204,21,0.10) 100%)',
+                  }}
                 >
-                  <div className="flex items-center gap-2.5 min-w-0">
+                  <div className="flex items-center gap-2 sm:gap-2.5 min-w-0">
                     <span
-                      className={`w-7 h-7 sm:w-8 sm:h-8 rounded-md font-hud font-black text-sm sm:text-base flex items-center justify-center shrink-0 transition-transform group-hover:scale-110 ${
-                        displayPct1 > displayPct2
-                          ? 'bg-[#FACC15] text-[#09061a] shadow-[0_0_14px_rgba(250,204,21,0.85)]'
-                          : 'bg-[#FACC15]/22 text-[#FEF08A] ring-1 ring-[#FACC15]/55'
-                      }`}
+                      className="shrink-0 font-hud font-black text-lg sm:text-xl leading-none text-[#FACC15]"
+                      style={{ textShadow: '0 0 10px rgba(250,204,21,0.85)' }}
                     >
                       1
                     </span>
-                    <span className="text-xs sm:text-sm font-display font-bold text-white leading-tight line-clamp-2">
+                    <span className="w-[1.5px] h-5 bg-[#FACC15]/60 shrink-0 rounded-full" />
+                    <span className="font-hud-hebrew font-bold text-white text-sm sm:text-base leading-tight truncate">
                       {choice1Label}
                     </span>
                   </div>
                   <span
                     data-testid={`vote-pct-${team}-1`}
                     dir="ltr"
-                    className="shrink-0 text-sm sm:text-base font-hud font-black tabular-nums text-[#FEF08A]"
+                    className="shrink-0 font-hud font-black text-base sm:text-lg tabular-nums text-[#FDE047]"
+                    style={{ textShadow: '0 0 10px rgba(250,204,21,0.75)' }}
                   >
                     {displayPct1}%
                   </span>
                 </button>
 
-                {/* CHOICE 2 CARD — NEON CYAN (#22D3EE) */}
+                {/* CHOICE 2 (LEFT): NEON CYAN */}
                 <button
                   type="button"
                   data-no-click-sfx="true"
                   onClick={() => onQuickVote?.(team, 2)}
                   aria-label={choice2Label}
                   data-testid={`vote-bar-${team}-2`}
-                  className={`cyber-card-clip group relative overflow-hidden px-3 py-2.5 flex items-center justify-between gap-2.5 text-right transition-all duration-200 focus:outline-none ${
+                  className={`group relative overflow-hidden rounded-[9px] px-3 sm:px-4 py-2 sm:py-2.5 flex items-center justify-between gap-2 text-right transition-all duration-200 focus:outline-none border-[1.5px] ${
                     displayPct2 > displayPct1
-                      ? 'bg-[#22D3EE]/20 ring-1 ring-[#22D3EE]/85 shadow-[0_0_22px_rgba(34,211,238,0.3)]'
-                      : 'bg-white/[0.05] hover:bg-[#22D3EE]/[0.12] ring-1 ring-[#22D3EE]/30'
+                      ? 'border-[#67E8F9] shadow-[0_0_20px_rgba(34,211,238,0.42),inset_0_0_18px_rgba(34,211,238,0.22)]'
+                      : 'border-[#22D3EE]/75 hover:border-[#67E8F9] shadow-[0_0_10px_rgba(34,211,238,0.18)]'
                   }`}
+                  style={{
+                    background:
+                      displayPct2 > displayPct1
+                        ? 'linear-gradient(270deg, rgba(34,211,238,0.26) 0%, rgba(14,116,144,0.18) 55%, rgba(34,211,238,0.18) 100%)'
+                        : 'linear-gradient(270deg, rgba(34,211,238,0.14) 0%, rgba(8,24,38,0.52) 55%, rgba(34,211,238,0.10) 100%)',
+                  }}
                 >
-                  <div className="flex items-center gap-2.5 min-w-0">
+                  <div className="flex items-center gap-2 sm:gap-2.5 min-w-0">
                     <span
-                      className={`w-7 h-7 sm:w-8 sm:h-8 rounded-md font-hud font-black text-sm sm:text-base flex items-center justify-center shrink-0 transition-transform group-hover:scale-110 ${
-                        displayPct2 > displayPct1
-                          ? 'bg-[#22D3EE] text-[#070b18] shadow-[0_0_14px_rgba(34,211,238,0.85)]'
-                          : 'bg-[#22D3EE]/22 text-[#67E8F9] ring-1 ring-[#22D3EE]/55'
-                      }`}
+                      className="shrink-0 font-hud font-black text-lg sm:text-xl leading-none text-[#22D3EE]"
+                      style={{ textShadow: '0 0 10px rgba(34,211,238,0.85)' }}
                     >
                       2
                     </span>
-                    <span className="text-xs sm:text-sm font-display font-bold text-white leading-tight line-clamp-2">
+                    <span className="w-[1.5px] h-5 bg-[#22D3EE]/60 shrink-0 rounded-full" />
+                    <span className="font-hud-hebrew font-bold text-white text-sm sm:text-base leading-tight truncate">
                       {choice2Label}
                     </span>
                   </div>
                   <span
                     data-testid={`vote-pct-${team}-2`}
                     dir="ltr"
-                    className="shrink-0 text-sm sm:text-base font-hud font-black tabular-nums text-[#67E8F9]"
+                    className="shrink-0 font-hud font-black text-base sm:text-lg tabular-nums text-[#67E8F9]"
+                    style={{ textShadow: '0 0 10px rgba(34,211,238,0.75)' }}
                   >
                     {displayPct2}%
                   </span>
                 </button>
               </div>
 
-              {/* Sleek Dual-Fill Yellow (1) vs Cyan (2) Neon Percentage Bar */}
+              {/* Slim Bottom Dual-Fill Neon Track (Gold Right vs Cyan Left with Center Seam Tick) */}
               <div
                 dir="rtl"
-                className="relative w-full h-2.5 rounded-full bg-white/[0.08] overflow-hidden flex"
+                className="relative z-10 mt-2 w-full h-[7px] rounded-full bg-[#040a14]/90 border border-white/15 overflow-hidden flex items-center"
               >
                 <div
                   className="h-full transition-all duration-300 ease-out"
                   style={{
                     width: `${totalVotes === 0 ? 50 : displayPct1}%`,
-                    background: 'linear-gradient(90deg, #CA8A04, #FACC15)',
-                    opacity: totalVotes === 0 ? 0.38 : 1,
-                    boxShadow: totalVotes > 0 ? '0 0 12px rgba(250,204,21,0.75)' : 'none',
+                    background: 'linear-gradient(90deg, #D97706, #FACC15)',
+                    opacity: totalVotes === 0 ? 0.32 : 1,
+                    boxShadow: totalVotes > 0 ? '0 0 10px rgba(250,204,21,0.8)' : 'none',
                   }}
                 />
                 <div className="w-[2px] h-full bg-white/85 shrink-0 shadow-[0_0_8px_#ffffff]" />
@@ -1185,8 +1546,8 @@ export default function TeamViewport({
                   className="h-full flex-1 transition-all duration-300 ease-out"
                   style={{
                     background: 'linear-gradient(90deg, #22D3EE, #0891B2)',
-                    opacity: totalVotes === 0 ? 0.38 : 1,
-                    boxShadow: totalVotes > 0 ? '0 0 12px rgba(34,211,238,0.75)' : 'none',
+                    opacity: totalVotes === 0 ? 0.32 : 1,
+                    boxShadow: totalVotes > 0 ? '0 0 10px rgba(34,211,238,0.8)' : 'none',
                   }}
                 />
               </div>

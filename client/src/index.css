@@ -635,55 +635,66 @@
 /* ========================
    Per-Scene Voting Question Cyber-HUD Digital Glitch Entrance/Exit & Laser Border
    ======================== */
-.cyber-hud-clip {
+/* Sharp High-Legibility Hebrew HUD Typography */
+.font-hud-hebrew {
+  font-family: 'Heebo', 'Rubik', sans-serif;
+}
+
+/* Chamfered Octagon Interior Clip (matches 760x130 Question Banner SVG) */
+.hud-question-clip {
   clip-path: polygon(
-    18px 0%,
-    100% 0%,
-    100% calc(100% - 18px),
-    calc(100% - 18px) 100%,
-    0% 100%,
-    0% 18px
+    4.7% 7.7%,
+    95.3% 7.7%,
+    98.1% 24.6%,
+    98.1% 75.4%,
+    95.3% 92.3%,
+    4.7% 92.3%,
+    1.9% 75.4%,
+    1.9% 24.6%
   );
 }
 
-.cyber-card-clip {
+/* Chamfered Bottom Dual-Panel Interior Clip */
+.hud-dual-clip {
   clip-path: polygon(
-    12px 0%,
-    100% 0%,
-    100% calc(100% - 12px),
-    calc(100% - 12px) 100%,
-    0% 100%,
-    0% 12px
+    2.4% 8%,
+    97.6% 8%,
+    99.3% 21%,
+    99.3% 80%,
+    97.6% 93%,
+    2.4% 93%,
+    0.7% 80%,
+    0.7% 21%
   );
 }
 
 @keyframes cyberGlitchIn {
   0% {
     opacity: 0;
-    transform: scale(0.92) skewX(-10deg) translate3d(-16px, 0, 0);
-    filter: drop-shadow(-8px 0 0 rgba(34, 211, 238, 0.95)) drop-shadow(8px 0 0 rgba(250, 204, 21, 0.95));
-    clip-path: inset(0 0 65% 0);
+    transform: scale(0.92) skewX(-11deg) translate3d(-16px, 0, 0);
+    filter: drop-shadow(-7px 0 0 rgba(34, 211, 238, 0.95)) drop-shadow(7px 0 0 rgba(217, 70, 239, 0.95));
+    clip-path: inset(0 0 68% 0);
   }
   18% {
-    opacity: 0.95;
-    transform: scale(1.03) skewX(8deg) translate3d(12px, -2px, 0);
-    filter: drop-shadow(6px 0 0 rgba(192, 132, 252, 0.95)) drop-shadow(-6px 0 0 rgba(34, 211, 238, 0.95));
-    clip-path: inset(18% 0 12% 0);
+    opacity: 0.96;
+    transform: scale(1.03) skewX(8deg) translate3d(11px, -2px, 0);
+    filter: drop-shadow(6px 0 0 rgba(168, 85, 247, 0.95)) drop-shadow(-6px 0 0 rgba(34, 211, 238, 0.95));
+    clip-path: inset(16% 0 12% 0);
   }
   34% {
-    opacity: 0.72;
-    transform: scale(0.98) skewX(-5deg) translate3d(-8px, 2px, 0);
-    filter: drop-shadow(-5px 0 0 rgba(250, 204, 21, 0.9)) drop-shadow(5px 0 0 rgba(34, 211, 238, 0.9));
+    opacity: 0.78;
+    transform: scale(0.985) skewX(-5deg) translate3d(-7px, 2px, 0);
+    filter: drop-shadow(-5px 0 0 rgba(34, 211, 238, 0.9)) drop-shadow(5px 0 0 rgba(217, 70, 239, 0.9));
     clip-path: inset(0 0 0 0);
   }
-  52% {
+  54% {
     opacity: 1;
-    transform: scale(1.015) skewX(3deg) translate3d(4px, 0, 0);
-    filter: drop-shadow(3px 0 0 rgba(34, 211, 238, 0.7)) drop-shadow(-3px 0 0 rgba(192, 132, 252, 0.7));
+    transform: scale(1.012) skewX(2.5deg) translate3d(4px, 0, 0);
+    filter: drop-shadow(3px 0 0 rgba(34, 211, 238, 0.65)) drop-shadow(-3px 0 0 rgba(192, 132, 252, 0.65));
   }
-  70% {
-    opacity: 0.92;
-    transform: scale(0.995) skewX(-1deg) translate3d(-2px, 0, 0);
+  74% {
+    opacity: 0.95;
+    transform: scale(0.996) skewX(-0.8deg) translate3d(-1.5px, 0, 0);
     filter: none;
   }
   100% {
@@ -702,7 +713,7 @@
   25% {
     opacity: 0.9;
     transform: scale(1.02) skewX(6deg) translate3d(8px, 0, 0);
-    filter: drop-shadow(-6px 0 0 rgba(34, 211, 238, 0.95)) drop-shadow(6px 0 0 rgba(250, 204, 21, 0.9));
+    filter: drop-shadow(-6px 0 0 rgba(34, 211, 238, 0.95)) drop-shadow(6px 0 0 rgba(217, 70, 239, 0.9));
   }
   55% {
     opacity: 0.65;
@@ -722,12 +733,59 @@
   }
 }
 
-@keyframes cyberLaserPerimeter {
+@keyframes hudLaserTrace {
   0% {
     stroke-dashoffset: 0;
   }
   100% {
-    stroke-dashoffset: -420;
+    stroke-dashoffset: -1000;
+  }
+}
+
+@keyframes hudLedPulse {
+  0%,
+  100% {
+    opacity: 0.82;
+    filter: drop-shadow(0 0 6px rgba(34, 211, 238, 0.85));
+  }
+  50% {
+    opacity: 1;
+    filter: drop-shadow(0 0 13px rgba(103, 232, 249, 1))
+      drop-shadow(0 0 22px rgba(34, 211, 238, 0.75));
+  }
+}
+
+@keyframes hudSideBarPulse {
+  0%,
+  100% {
+    opacity: 0.78;
+    filter: drop-shadow(0 0 7px rgba(168, 85, 247, 0.9));
+  }
+  50% {
+    opacity: 1;
+    filter: drop-shadow(0 0 14px rgba(192, 132, 252, 1))
+      drop-shadow(0 0 22px rgba(34, 211, 238, 0.8));
+  }
+}
+
+@keyframes vsShieldGlow {
+  0%,
+  100% {
+    filter: drop-shadow(0 0 10px rgba(34, 211, 238, 0.75))
+      drop-shadow(0 0 22px rgba(168, 85, 247, 0.65));
+  }
+  50% {
+    filter: drop-shadow(0 0 16px rgba(103, 232, 249, 0.95))
+      drop-shadow(0 0 34px rgba(217, 70, 239, 0.85));
+  }
+}
+
+@keyframes timerOuterSpin {
+  0% {
+    transform: rotate(0deg);
+  }
+  100% {
+    transform: rotate(360deg);
   }
 }
 
@@ -739,26 +797,37 @@
   animation: cyberGlitchOut 0.42s cubic-bezier(0.55, 0, 0.85, 0.36) forwards;
 }
 
-.animate-laser-perimeter {
-  stroke-dasharray: 95 325;
-  animation: cyberLaserPerimeter 2.2s linear infinite;
+.animate-hud-laser-cyan {
+  stroke-dasharray: 145 855;
+  animation: hudLaserTrace 2.6s linear infinite;
 }
 
-/* Hollow Outlined Neon VS Glow Pulse */
-@keyframes vsHollowPulse {
-  0%,
-  100% {
-    filter: drop-shadow(0 0 10px rgba(34, 211, 238, 0.85))
-      drop-shadow(0 0 24px rgba(192, 132, 252, 0.65));
-  }
-  50% {
-    filter: drop-shadow(0 0 16px rgba(103, 232, 249, 1))
-      drop-shadow(0 0 36px rgba(232, 121, 249, 0.85));
-  }
+.animate-hud-laser-violet {
+  stroke-dasharray: 115 885;
+  animation: hudLaserTrace 2.6s linear infinite;
+  animation-delay: -1.3s;
 }
 
-.animate-vs-hollow {
-  animation: vsHollowPulse 3s ease-in-out infinite;
+.animate-hud-led-pulse {
+  animation: hudLedPulse 2.2s ease-in-out infinite;
+}
+
+.animate-hud-side-pulse {
+  animation: hudSideBarPulse 2s ease-in-out infinite;
+}
+
+.animate-vs-shield-glow {
+  animation: vsShieldGlow 3s ease-in-out infinite;
+}
+
+.animate-vs-shield-laser {
+  stroke-dasharray: 160 840;
+  animation: hudLaserTrace 3.2s linear infinite;
+}
+
+.animate-timer-outer-spin {
+  transform-origin: 36px 36px;
+  animation: timerOuterSpin 14s linear infinite;
 }
 
 /* ========================

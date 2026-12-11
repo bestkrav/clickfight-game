@@ -640,22 +640,145 @@ export default function Screen4SplitGame({
           />
         )}
       </div>
-      {/* ===================== LARGE BOLD HOLLOW NEON "VS" INTEGRATED HIGH ALONG CENTER DIVIDER ===================== */}
+      {/* ===================== EXACT CYAN/PURPLE DOUBLE-TRIANGLE "VS" SHIELD HIGH ON CENTER DIVIDER ===================== */}
       {!winner && (
         <div
           dir="ltr"
           data-testid="center-team-header"
-          className="pointer-events-none fixed top-2 sm:top-3 left-1/2 -translate-x-1/2 z-40 flex flex-col items-center justify-center select-none"
+          className="pointer-events-none fixed top-1.5 sm:top-2.5 left-1/2 -translate-x-1/2 z-40 flex flex-col items-center justify-center select-none"
         >
-          <span
-            className="animate-vs-hollow text-6xl sm:text-7xl md:text-8xl font-hud font-black leading-none tracking-[0.1em]"
-            style={{
-              color: 'transparent',
-              WebkitTextStroke: '2.6px #67e8f9',
-            }}
+          <svg
+            viewBox="0 0 200 168"
+            aria-label="VS"
+            className="w-[132px] sm:w-[156px] md:w-[178px] h-auto overflow-visible animate-vs-shield-glow"
           >
-            VS
-          </span>
+            <defs>
+              {/* Cyan Left -> Purple/Magenta Right Shield Stroke Gradient */}
+              <linearGradient id="vs-shield-stroke" x1="0%" y1="0%" x2="100%" y2="25%">
+                <stop offset="0%" stopColor="#22D3EE" />
+                <stop offset="38%" stopColor="#67E8F9" />
+                <stop offset="65%" stopColor="#A855F7" />
+                <stop offset="100%" stopColor="#D946EF" />
+              </linearGradient>
+
+              {/* Dark Translucent Shield Interior Fill */}
+              <linearGradient id="vs-shield-bg" x1="0%" y1="0%" x2="100%" y2="100%">
+                <stop offset="0%" stopColor="rgba(8, 26, 44, 0.88)" />
+                <stop offset="50%" stopColor="rgba(12, 12, 32, 0.90)" />
+                <stop offset="100%" stopColor="rgba(34, 12, 56, 0.88)" />
+              </linearGradient>
+
+              {/* Crisp High-Contrast VS Letter Fill Gradient */}
+              <linearGradient id="vs-text-fill" x1="0%" y1="0%" x2="100%" y2="0%">
+                <stop offset="0%" stopColor="#E0F9FF" />
+                <stop offset="44%" stopColor="#FFFFFF" />
+                <stop offset="58%" stopColor="#F5E8FF" />
+                <stop offset="100%" stopColor="#E9D5FF" />
+              </linearGradient>
+
+              <filter id="vs-text-glow" x="-25%" y="-35%" width="150%" height="170%">
+                <feGaussianBlur stdDeviation="3" result="blur" />
+                <feMerge>
+                  <feMergeNode in="blur" />
+                  <feMergeNode in="SourceGraphic" />
+                </feMerge>
+              </filter>
+            </defs>
+
+            {/* Dark Translucent Shield Backing */}
+            <polygon
+              points="14,16 186,16 100,156"
+              fill="url(#vs-shield-bg)"
+            />
+
+            {/* Outer Glowing Triangle Shield Frame */}
+            <polygon
+              points="14,16 186,16 100,156"
+              fill="none"
+              stroke="url(#vs-shield-stroke)"
+              strokeWidth="4.2"
+              strokeLinejoin="miter"
+            />
+
+            {/* Animated Laser Pulse Tracing the Outer Shield */}
+            <polygon
+              points="14,16 186,16 100,156"
+              pathLength="1000"
+              fill="none"
+              stroke="#FFFFFF"
+              strokeWidth="2.6"
+              strokeOpacity="0.85"
+              strokeLinecap="round"
+              className="animate-vs-shield-laser"
+            />
+
+            {/* Inner Parallel Double-Triangle Frame */}
+            <polygon
+              points="31,26 169,26 100,138"
+              fill="none"
+              stroke="url(#vs-shield-stroke)"
+              strokeWidth="2.1"
+              strokeOpacity="0.85"
+              strokeLinejoin="miter"
+            />
+
+            {/* Top-Left & Top-Right Notched Cyber Wing Accents (Matching Reference Shield) */}
+            <polyline
+              points="7,10 56,10 64,16"
+              fill="none"
+              stroke="#67E8F9"
+              strokeWidth="2.6"
+              strokeLinecap="square"
+            />
+            <polyline
+              points="193,10 144,10 136,16"
+              fill="none"
+              stroke="#E879F9"
+              strokeWidth="2.6"
+              strokeLinecap="square"
+            />
+
+            {/* Subtle Top Center Horizontal Tech Notch Accent */}
+            <line
+              x1="74"
+              y1="16"
+              x2="126"
+              y2="16"
+              stroke="#FFFFFF"
+              strokeWidth="2.6"
+              strokeOpacity="0.8"
+            />
+
+            {/* Bottom Apex Inner Double-Chevron Highlight */}
+            <polyline
+              points="86,120 100,143 114,120"
+              fill="none"
+              stroke="url(#vs-shield-stroke)"
+              strokeWidth="2.2"
+              strokeOpacity="0.9"
+            />
+
+            {/* Large, Bold, Sharp Futuristic "VS" Emblem */}
+            <text
+              x="100"
+              y="79"
+              textAnchor="middle"
+              dominantBaseline="middle"
+              fill="url(#vs-text-fill)"
+              stroke="url(#vs-shield-stroke)"
+              strokeWidth="1.4"
+              paintOrder="stroke fill"
+              filter="url(#vs-text-glow)"
+              style={{
+                fontFamily: "Orbitron, 'Chakra Petch', sans-serif",
+                fontSize: '58px',
+                fontWeight: 900,
+                letterSpacing: '0.04em',
+              }}
+            >
+              VS
+            </text>
+          </svg>
         </div>
       )}
 
