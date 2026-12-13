@@ -453,7 +453,7 @@ export default function Screen5WinnerOverlay({
           <img
             src={customTheme.assets.winner}
             alt=""
-            className="w-full h-full object-cover animate-custom-bg-breathe"
+            className="w-full h-full object-fill animate-custom-bg-breathe"
           />
           <div className="absolute inset-0 bg-gradient-to-b from-black/25 via-black/15 to-black/60" />
           {/* Subtle Floating Light Particles */}

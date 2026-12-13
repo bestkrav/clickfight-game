@@ -171,38 +171,6 @@ export default function MainMenu({
 
   if (customTheme) {
     const slots = customTheme.homeSlots;
-    const renderSlotButton = (slot, key, onClickHandler, testId, delaySec = 0) => (
-      <button
-        key={key}
-        type="button"
-        onClick={onClickHandler}
-        onMouseEnter={() => sfx.hover()}
-        data-no-click-sfx="true"
-        data-testid={testId}
-        className="custom-img-hitbox animate-custom-slot-in absolute rounded-xl flex items-center justify-center focus:outline-none cursor-pointer"
-        style={{
-          left: slot.left,
-          top: slot.top,
-          width: slot.width,
-          height: slot.height,
-          animationDelay: `${delaySec}s`,
-        }}
-      >
-        <span
-          className={`w-full px-3 text-center font-display font-black tracking-wide text-white drop-shadow-[0_2px_10px_rgba(0,0,0,0.98)] ${
-            slot.primary ? 'text-2xl sm:text-3xl md:text-4xl' : 'text-base sm:text-xl md:text-2xl'
-          } ${slot.bottomText ? 'self-end pb-2.5 sm:pb-3.5' : ''}`}
-          style={{
-            paddingLeft: slot.padLeft || undefined,
-            textShadow: slot.primary
-              ? `0 2px 12px rgba(0,0,0,0.95), 0 0 22px ${customTheme.accent}`
-              : `0 2px 10px rgba(0,0,0,0.95), 0 0 14px ${customTheme.primary}`,
-          }}
-        >
-          {slot.label}
-        </span>
-      </button>
-    );
 
     return (
       <div
@@ -228,7 +196,7 @@ export default function MainMenu({
 
           {/* Illuminated Title Overlay inside Shield Slot */}
           <div
-            className="pointer-events-none absolute flex items-center justify-center text-center"
+            className="pointer-events-none absolute z-10 flex items-center justify-center text-center"
             style={{
               left: slots.title.left,
               top: slots.title.top,
