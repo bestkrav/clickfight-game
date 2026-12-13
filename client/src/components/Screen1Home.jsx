@@ -94,6 +94,7 @@ export default function Screen1Home({ stories, settings, onBack, onSelectStory }
   const wheelLockRef = useRef(0);
   const total = stories.length;
   const isArcade = settings?.themeId === 'theme2';
+  const isGlass3D = settings?.themeId === '3d-glass';
 
   useEffect(() => {
     if (total > 0 && activeIndex >= total) setActiveIndex(0);
@@ -144,11 +145,16 @@ export default function Screen1Home({ stories, settings, onBack, onSelectStory }
       data-testid="screen-stories"
       onWheel={handleWheel}
       className={`min-h-screen relative flex flex-col overflow-hidden select-none ${
-        isArcade ? 'arcade-arena-bg' : 'bg-[#070514]'
+        isArcade ? 'arcade-arena-bg' : isGlass3D ? 'glass3d-stage-bg' : 'bg-[#070514]'
       }`}
     >
-      {!isArcade && <BrandBackground customBackgroundUrl={settings?.customBackgroundUrl} />}
+      {!isArcade && !isGlass3D && <BrandBackground customBackgroundUrl={settings?.customBackgroundUrl} />}
       {isArcade && <div className="pointer-events-none fixed inset-0 z-[1] arcade-grid-overlay opacity-60" />}
+      {isGlass3D && (
+        <div className="pointer-events-none fixed inset-0 z-[1] overflow-hidden" style={{ perspective: '1000px' }}>
+          <div className="absolute inset-x-[-20%] bottom-[-12%] h-[42vh] glass3d-floor-grid opacity-45" />
+        </div>
+      )}
 
       {/* Cinematic arena lighting */}
       <div className="pointer-events-none fixed inset-0 z-[1] overflow-hidden">
@@ -273,6 +279,12 @@ export default function Screen1Home({ stories, settings, onBack, onSelectStory }
                           ? isCenter
                             ? 'rounded-[2px] ring-[3px] ring-white'
                             : 'rounded-[2px] ring-1 ring-white/25'
+                          : isGlass3D
+                          ? `rounded-3xl ${
+                              isCenter
+                                ? 'ring-1 ring-white/40 shadow-[0_32px_70px_rgba(0,0,0,0.85),0_0_42px_rgba(34,211,238,0.32)] animate-story-float'
+                                : 'ring-1 ring-white/15'
+                            }`
                           : `rounded-[14px] ${isCenter ? 'animate-story-float' : ''}`
                       }`}
                       style={{

@@ -1,0 +1,167 @@
+/* ==========================================================================
+   CLICKFIGHT THEME 3: 3D NEON GLASS ("תלת-ממד זכוכיתי")
+   100% scoped under [data-theme="3d-glass"] so Theme 1 ("classic") & Theme 2
+   ("theme2") remain completely untouched.
+   ========================================================================== */
+
+[data-theme='3d-glass'] {
+  --g3d-bg-obsidian: #05060d;
+  --g3d-bg-deep: #0b0e1d;
+  --g3d-surface: rgba(15, 20, 38, 0.62);
+  --g3d-surface-strong: rgba(10, 14, 28, 0.82);
+  --g3d-border: rgba(255, 255, 255, 0.16);
+  --g3d-specular: rgba(255, 255, 255, 0.34);
+  --g3d-cyan: #22d3ee;
+  --g3d-purple: #a855f7;
+  --g3d-gold: #facc15;
+
+  background-color: var(--g3d-bg-obsidian);
+  font-family: 'Assistant', 'Heebo', 'Rubik', sans-serif;
+}
+
+/* Deep Obsidian Layered Arena with Subtle 3D Depth Flares */
+.glass3d-stage-bg {
+  background-color: #05060d;
+  background-image:
+    radial-gradient(ellipse 60% 50% at 18% 20%, rgba(34, 211, 238, 0.22), transparent 65%),
+    radial-gradient(ellipse 58% 52% at 82% 24%, rgba(168, 85, 247, 0.28), transparent 65%),
+    radial-gradient(ellipse 52% 44% at 50% 90%, rgba(250, 204, 21, 0.12), transparent 62%),
+    linear-gradient(160deg, #05060d 0%, #0b0f22 48%, #070614 100%);
+}
+
+/* Perspective Floor Grid */
+.glass3d-floor-grid {
+  background-image:
+    linear-gradient(rgba(103, 232, 249, 0.12) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(168, 85, 247, 0.12) 1px, transparent 1px);
+  background-size: 56px 56px;
+  transform: perspective(700px) rotateX(68deg);
+  transform-origin: center top;
+  mask-image: linear-gradient(180deg, rgba(0, 0, 0, 0.75) 0%, transparent 92%);
+  -webkit-mask-image: linear-gradient(180deg, rgba(0, 0, 0, 0.75) 0%, transparent 92%);
+}
+
+/* 3D Frosted Glass Panel with Specular Top Highlight & Depth Shadow */
+.glass3d-panel {
+  background: linear-gradient(
+    145deg,
+    rgba(255, 255, 255, 0.11) 0%,
+    rgba(16, 22, 44, 0.68) 42%,
+    rgba(8, 11, 24, 0.84) 100%
+  );
+  backdrop-filter: blur(24px);
+  -webkit-backdrop-filter: blur(24px);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-top-color: rgba(255, 255, 255, 0.34);
+  box-shadow:
+    0 24px 60px rgba(0, 0, 0, 0.72),
+    inset 0 1px 0 rgba(255, 255, 255, 0.25),
+    inset 0 -1px 0 rgba(34, 211, 238, 0.12);
+}
+
+/* Interactive 3D Spring-Lift Glass Button */
+.glass3d-btn {
+  position: relative;
+  overflow: hidden;
+  background: linear-gradient(
+    155deg,
+    rgba(255, 255, 255, 0.14) 0%,
+    rgba(18, 24, 48, 0.74) 55%,
+    rgba(10, 13, 30, 0.88) 100%
+  );
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  border-top-color: rgba(255, 255, 255, 0.38);
+  box-shadow:
+    0 12px 32px rgba(0, 0, 0, 0.58),
+    inset 0 1px 0 rgba(255, 255, 255, 0.28);
+  transition: transform 0.32s cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 0.32s cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 0.25s ease;
+}
+
+.glass3d-btn:hover {
+  transform: translateY(-4px) scale(1.025);
+  border-color: rgba(103, 232, 249, 0.65);
+  box-shadow:
+    0 20px 46px rgba(0, 0, 0, 0.72),
+    0 0 28px rgba(34, 211, 238, 0.32),
+    inset 0 1px 0 rgba(255, 255, 255, 0.45);
+}
+
+.glass3d-btn:active {
+  transform: translateY(-1px) scale(0.985);
+}
+
+/* Specular Light Sweep Across Glass Surfaces */
+@keyframes glass3dSweep {
+  0% {
+    transform: translateX(-140%) skewX(-22deg);
+  }
+  55%,
+  100% {
+    transform: translateX(280%) skewX(-22deg);
+  }
+}
+
+.glass3d-specular-sweep {
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(255, 255, 255, 0.22) 50%,
+    transparent 100%
+  );
+  animation: glass3dSweep 4.8s ease-in-out infinite;
+}
+
+/* Floating 3D Geometric Glass Shapes (Hero Depth Ambience) */
+@keyframes glass3dFloatA {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0) rotateX(18deg) rotateY(-22deg) rotateZ(0deg);
+  }
+  50% {
+    transform: translate3d(0, -18px, 24px) rotateX(28deg) rotateY(18deg) rotateZ(12deg);
+  }
+}
+
+@keyframes glass3dFloatB {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0) rotateX(-16deg) rotateY(20deg) rotateZ(0deg);
+  }
+  50% {
+    transform: translate3d(0, 16px, 20px) rotateX(-26deg) rotateY(-18deg) rotateZ(-14deg);
+  }
+}
+
+.animate-glass3d-float-a {
+  animation: glass3dFloatA 8.5s ease-in-out infinite;
+}
+.animate-glass3d-float-b {
+  animation: glass3dFloatB 10s ease-in-out infinite;
+}
+
+/* Sharp Hebrew Display Heading Treatment under 3D Neon Glass */
+[data-theme='3d-glass'] .glass3d-heading {
+  font-family: 'Rubik', 'Heebo', sans-serif;
+  font-weight: 900;
+  letter-spacing: -0.015em;
+}
+
+/* Scoped Admin Studio & Settings Polish when 3D Neon Glass is active */
+[data-theme='3d-glass'] .soft-glass,
+[data-theme='3d-glass'] .soft-glass-dark {
+  background: linear-gradient(
+    145deg,
+    rgba(255, 255, 255, 0.08) 0%,
+    rgba(13, 18, 36, 0.78) 50%,
+    rgba(7, 10, 22, 0.9) 100%
+  );
+  backdrop-filter: blur(26px);
+  -webkit-backdrop-filter: blur(26px);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-top-color: rgba(255, 255, 255, 0.32);
+  box-shadow: 0 22px 54px rgba(0, 0, 0, 0.68), inset 0 1px 0 rgba(255, 255, 255, 0.22);
+}

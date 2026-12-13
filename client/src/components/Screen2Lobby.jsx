@@ -131,6 +131,174 @@ export default function Screen2Lobby({
   const clickPopups = joinPopups.filter((p) => p.team === 'click');
   const fightPopups = joinPopups.filter((p) => p.team === 'fight');
   const isArcade = settings?.themeId === 'theme2';
+  const isGlass3D = settings?.themeId === '3d-glass';
+
+  if (isGlass3D) {
+    return (
+      <div
+        data-testid="screen-lobby"
+        className="min-h-screen relative flex flex-col justify-between overflow-hidden select-none glass3d-stage-bg"
+      >
+        {storyLobbyImage && (
+          <div className="pointer-events-none fixed inset-0 z-0 overflow-hidden">
+            <img src={storyLobbyImage} alt="רקע לובי" className="w-full h-full object-cover opacity-35" />
+            <div className="absolute inset-0 bg-gradient-to-b from-[#05060d]/80 via-[#0b0f22]/70 to-[#05060d]/95" />
+          </div>
+        )}
+        <div className="pointer-events-none fixed inset-0 z-[1] overflow-hidden" style={{ perspective: '1000px' }}>
+          <div className="absolute inset-x-[-20%] bottom-[-12%] h-[42vh] glass3d-floor-grid opacity-45" />
+        </div>
+
+        {/* Back Button Top-Right */}
+        <div className="fixed top-6 right-6 z-30">
+          <button
+            type="button"
+            onClick={onBack}
+            data-no-click-sfx="true"
+            aria-label="חזרה"
+            data-testid="lobby-back-btn"
+            className="glass3d-btn rounded-2xl w-12 h-12 flex items-center justify-center text-white/80 hover:text-white"
+          >
+            <ArrowRight className="w-5 h-5" strokeWidth={2} />
+          </button>
+        </div>
+
+        <main className="relative z-10 flex-1 flex flex-col items-center justify-between px-6 pt-12 pb-10 sm:pt-14 sm:pb-12">
+          {/* TOP: Floating 3D Obsidian Frosted-Glass Dial-In Telemetry HUD */}
+          <div className="flex flex-col items-center gap-4 text-center w-full max-w-4xl">
+            <div className="glass3d-panel rounded-full px-6 py-2 inline-flex items-center gap-2.5 border-[#22d3ee]/40">
+              <span className="w-2.5 h-2.5 rounded-full bg-[#22d3ee] shadow-[0_0_12px_#22d3ee] animate-pulse" />
+              <span className="glass3d-heading text-sm sm:text-base text-white/95">
+                חייגו עכשיו להצטרפות למשחק
+              </span>
+            </div>
+
+            <div className="relative w-full max-w-3xl glass3d-panel rounded-3xl px-8 sm:px-14 py-5 overflow-hidden">
+              <span aria-hidden="true" className="pointer-events-none absolute inset-y-0 w-1/3 glass3d-specular-sweep opacity-50" />
+              <div
+                dir="ltr"
+                data-testid="lobby-phone-number"
+                className="relative z-10 text-5xl sm:text-7xl md:text-8xl lg:text-[6.2rem] font-hud font-black tracking-[0.07em] tabular-nums select-all leading-none text-white drop-shadow-[0_0_28px_rgba(34,211,238,0.45)]"
+              >
+                {settings?.phoneNumber || '077-800-5590'}
+              </div>
+            </div>
+
+            {settings?.ivrPrompt && (
+              <p className="max-w-2xl text-base sm:text-lg text-white/85 font-semibold clean-shadow">
+                {settings.ivrPrompt}
+              </p>
+            )}
+          </div>
+
+          {/* MIDDLE: Symmetrical 3D Frosted-Glass Team Telemetry Pods */}
+          <div dir="ltr" className="w-full max-w-4xl grid grid-cols-2 gap-6 sm:gap-12 my-auto py-6">
+            {/* LEFT: קליק Cyan Glass Pod */}
+            <div
+              dir="rtl"
+              className="relative glass3d-panel rounded-3xl p-6 sm:p-8 flex flex-col items-center gap-3 border-t-2 border-t-[#22d3ee]/80"
+            >
+              <div className="pointer-events-none absolute -top-10 left-1/2 w-0 h-0 z-30">
+                {clickPopups.map((popup) => (
+                  <div
+                    key={popup.uid}
+                    dir="ltr"
+                    data-testid="caller-join-popup-click"
+                    style={{ left: `${popup.dx}px` }}
+                    className="absolute top-0 whitespace-nowrap animate-caller-pop glass3d-panel rounded-full px-3.5 py-1.5 border-[#22d3ee]/70 text-xs sm:text-sm font-bold text-[#a5f3fc] flex items-center gap-1.5"
+                  >
+                    <span className="w-2 h-2 rounded-full bg-[#22d3ee] shadow-[0_0_8px_#22d3ee]" />
+                    <span>+{popup.label}</span>
+                  </div>
+                ))}
+              </div>
+              <span className="glass3d-heading text-4xl sm:text-5xl md:text-6xl text-[#67e8f9] drop-shadow-[0_0_22px_rgba(34,211,238,0.65)]">
+                קליק
+              </span>
+              <span
+                key={`count-click-${clickPulse}`}
+                data-testid="lobby-click-count"
+                className={`text-6xl sm:text-8xl font-hud font-black text-white tabular-nums leading-none ${
+                  clickPulse > 0 ? 'animate-counter-pop' : ''
+                }`}
+              >
+                {lobby.click}
+              </span>
+            </div>
+
+            {/* RIGHT: פייט Violet Glass Pod */}
+            <div
+              dir="rtl"
+              className="relative glass3d-panel rounded-3xl p-6 sm:p-8 flex flex-col items-center gap-3 border-t-2 border-t-[#a855f7]/80"
+            >
+              <div className="pointer-events-none absolute -top-10 left-1/2 w-0 h-0 z-30">
+                {fightPopups.map((popup) => (
+                  <div
+                    key={popup.uid}
+                    dir="ltr"
+                    data-testid="caller-join-popup-fight"
+                    style={{ left: `${popup.dx}px` }}
+                    className="absolute top-0 whitespace-nowrap animate-caller-pop glass3d-panel rounded-full px-3.5 py-1.5 border-[#a855f7]/70 text-xs sm:text-sm font-bold text-[#e9d5ff] flex items-center gap-1.5"
+                  >
+                    <span className="w-2 h-2 rounded-full bg-[#a855f7] shadow-[0_0_8px_#a855f7]" />
+                    <span>+{popup.label}</span>
+                  </div>
+                ))}
+              </div>
+              <span className="glass3d-heading text-4xl sm:text-5xl md:text-6xl text-[#d8b4fe] drop-shadow-[0_0_22px_rgba(168,85,247,0.65)]">
+                פייט
+              </span>
+              <span
+                key={`count-fight-${fightPulse}`}
+                data-testid="lobby-fight-count"
+                className={`text-6xl sm:text-8xl font-hud font-black text-white tabular-nums leading-none ${
+                  fightPulse > 0 ? 'animate-counter-pop' : ''
+                }`}
+              >
+                {lobby.fight}
+              </span>
+            </div>
+          </div>
+
+          {/* BOTTOM: Dimensional Glass Launch CTA + Connected Telemetry Pill */}
+          <div className="w-full flex flex-col items-center gap-4">
+            <button
+              type="button"
+              onClick={onStartGame}
+              data-no-click-sfx="true"
+              aria-label="התחל משחק"
+              data-testid="start-game-btn"
+              className="glass3d-btn rounded-2xl px-14 sm:px-20 py-4 sm:py-5 border-[#22d3ee]/60 shadow-[0_20px_50px_rgba(0,0,0,0.75),0_0_34px_rgba(34,211,238,0.32)] flex items-center gap-4"
+            >
+              <span aria-hidden="true" className="pointer-events-none absolute inset-y-0 w-1/3 glass3d-specular-sweep" />
+              <span className="relative z-10 w-10 h-10 rounded-xl bg-gradient-to-br from-[#22d3ee] to-[#a855f7] text-[#05060d] flex items-center justify-center shadow-[0_0_18px_rgba(34,211,238,0.65)]">
+                <Play className="w-5 h-5 fill-[#05060d]" />
+              </span>
+              <span className="relative z-10 glass3d-heading text-2xl sm:text-3xl text-white">
+                התחל משחק
+              </span>
+            </button>
+
+            <div dir="ltr" className="glass3d-panel rounded-full px-6 py-1.5 text-sm font-hud font-bold tracking-[0.2em] text-white/75">
+              TOTAL CONNECTED: <span className="text-[#67e8f9] font-black">{lobby.total}</span>
+            </div>
+          </div>
+        </main>
+
+        {showSimulator && (
+          <div
+            dir="rtl"
+            data-testid="lobby-hidden-simulator"
+            className="fixed bottom-4 left-1/2 -translate-x-1/2 z-40 glass3d-panel rounded-full px-4 py-2 flex items-center gap-2.5"
+          >
+            <button type="button" disabled={simLoading} onClick={() => handleSimJoin(1)} data-testid="sim-join-1" className="px-3 py-1.5 rounded-full bg-white/10 hover:bg-white/20 text-xs font-bold text-white">+1</button>
+            <button type="button" disabled={simLoading} onClick={() => handleSimJoin(5)} data-testid="sim-join-5" className="px-3 py-1.5 rounded-full bg-white/10 hover:bg-white/20 text-xs font-bold text-white">+5</button>
+            <button type="button" onClick={onResetSession} className="p-1.5 rounded-full hover:bg-rose-500/20 text-white/80" title="איפוס"><RotateCcw className="w-3.5 h-3.5" /></button>
+          </div>
+        )}
+      </div>
+    );
+  }
 
   if (isArcade) {
     return (

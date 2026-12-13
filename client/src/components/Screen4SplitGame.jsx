@@ -716,18 +716,34 @@ export default function Screen4SplitGame({
           />
         )}
       </div>
-      {/* ===================== VS SHIELD + THIN NEON ENERGY LINE (matches reference: shield apex flows into a thin glowing line) ===================== */}
+      {/* ===================== VS SHIELD + THIN NEON ENERGY LINE (Theme 3: 3D Metallic-Glass Prism | Default: Neon Shield) ===================== */}
       {!winner && (
         <div
           dir="ltr"
           data-testid="center-team-header"
           className="pointer-events-none fixed inset-y-0 left-1/2 -translate-x-1/2 z-40 flex flex-col items-center select-none"
         >
-          <svg
-            viewBox="0 0 200 184"
-            aria-label="VS"
-            className="relative z-10 mt-2 w-[104px] sm:w-[128px] md:w-[148px] h-auto overflow-visible animate-vs-shield-glow shrink-0"
-          >
+          {settings?.themeId === '3d-glass' ? (
+            <div className="relative z-10 mt-2.5 shrink-0 glass3d-panel rounded-2xl px-6 py-2 border-t-2 border-t-white/60 shadow-[0_18px_45px_rgba(0,0,0,0.85),0_0_32px_rgba(34,211,238,0.45)] overflow-hidden">
+              <span aria-hidden="true" className="pointer-events-none absolute inset-y-0 w-1/2 glass3d-specular-sweep" />
+              <span
+                className="relative z-10 block font-hud font-black text-4xl sm:text-5xl md:text-6xl leading-none tracking-[0.06em]"
+                style={{
+                  background: 'linear-gradient(180deg, #ffffff 0%, #a5f3fc 48%, #c084fc 100%)',
+                  WebkitBackgroundClip: 'text',
+                  WebkitTextFillColor: 'transparent',
+                  filter: 'drop-shadow(0 4px 10px rgba(0,0,0,0.9)) drop-shadow(0 0 18px rgba(34,211,238,0.75))',
+                }}
+              >
+                VS
+              </span>
+            </div>
+          ) : (
+            <svg
+              viewBox="0 0 200 184"
+              aria-label="VS"
+              className="relative z-10 mt-2 w-[104px] sm:w-[128px] md:w-[148px] h-auto overflow-visible animate-vs-shield-glow shrink-0"
+            >
             <defs>
               <linearGradient id="vs-stroke" x1="0%" y1="0%" x2="100%" y2="0%">
                 <stop offset="0%" stopColor="#22d3ee" />
@@ -806,6 +822,7 @@ export default function Screen4SplitGame({
               </text>
             </g>
           </svg>
+          )}
 
           {/* Thin glowing neon line flowing out of the shield apex down the whole screen */}
           <div className="relative -mt-3 flex-1 w-[3px] animate-vs-line">

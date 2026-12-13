@@ -1184,8 +1184,8 @@ export default function AdminEditor({
               </div>
             </div>
 
-            {/* Theme Selector Banner */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4" data-testid="theme-selector-banner">
+            {/* Theme Selector Banner (3 Themes: Classic | Neon-Arcade Kinetic | 3D Neon Glass) */}
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4" data-testid="theme-selector-banner">
               <button
                 type="button"
                 onClick={() => setSettingsDraft({ ...settingsDraft, themeId: 'classic' })}
@@ -1197,7 +1197,7 @@ export default function AdminEditor({
               >
                 <div className="flex items-center justify-between gap-2 mb-1.5">
                   <span className="text-sm font-display font-bold text-white">
-                    ערכת נושא 1 — קלאסי (סייבר ארנה)
+                    ערכת נושא 1 — קלאסי
                   </span>
                   {(settingsDraft.themeId || 'classic') === 'classic' && (
                     <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-[#22d3ee] text-[#09061a]">
@@ -1206,7 +1206,7 @@ export default function AdminEditor({
                   )}
                 </div>
                 <p className="text-xs text-white/55">
-                  הערכה הנוכחית של המשחק — סגול-נייבי, ציאן ומג&apos;נטה ניאון.
+                  הערכה המקורית של המשחק — סייבר ארנה סגול-נייבי, ציאן ומג&apos;נטה.
                 </p>
               </button>
 
@@ -1221,7 +1221,7 @@ export default function AdminEditor({
               >
                 <div className="flex items-center justify-between gap-2 mb-1.5">
                   <span className="text-sm font-display font-bold text-white">
-                    ערכת נושא 2 — Neon-Arcade Kinetic (Asphalt Unite)
+                    ערכת נושא 2 — Neon-Arcade
                   </span>
                   {settingsDraft.themeId === 'theme2' && (
                     <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-[#ffe600] text-black">
@@ -1230,7 +1230,31 @@ export default function AdminEditor({
                   )}
                 </div>
                 <p className="text-xs text-white/55">
-                  עיצוב AAA Kinetic מלוכסן (-14deg), צהוב CTA, ליים ניאון, שוקווייב סגול-מג&apos;נטה וניגודיות שחור-לבן.
+                  עיצוב Kinetic מלוכסן בסגנון Asphalt Unite — צהוב CTA, ליים ושחור-לבן.
+                </p>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setSettingsDraft({ ...settingsDraft, themeId: '3d-glass' })}
+                className={`text-right p-4 rounded-xl transition-all border ${
+                  settingsDraft.themeId === '3d-glass'
+                    ? 'bg-gradient-to-br from-[#22d3ee]/25 via-[#a855f7]/20 to-[#facc15]/15 border-white/75 shadow-[0_0_26px_rgba(168,85,247,0.35)]'
+                    : 'bg-white/[0.03] border-white/10 hover:bg-white/[0.07]'
+                }`}
+              >
+                <div className="flex items-center justify-between gap-2 mb-1.5">
+                  <span className="text-sm font-display font-bold text-white">
+                    ערכת נושא 3 — 3D Neon Glass
+                  </span>
+                  {settingsDraft.themeId === '3d-glass' && (
+                    <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-white text-[#05060d]">
+                      פעילה
+                    </span>
+                  )}
+                </div>
+                <p className="text-xs text-white/55">
+                  תלת-ממד זכוכיתי — זכוכית חלבית עם עומק, הברקות ספקולריות וטלמטריית ניאון.
                 </p>
               </button>
             </div>

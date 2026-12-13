@@ -1,7 +1,7 @@
 import React, { useEffect, useState, useCallback, useRef } from 'react';
 import { api, socket } from './api.js';
 import { sfx } from './soundEffects.js';
-import { applyThemeHue, applyThemeId } from './themeHue.js';
+import { applyThemeHue, applyThemeId, loadLocalThemeId, saveLocalThemeId } from './themeHue.js';
 import {
   DEFAULT_VIDEO_DISPLAY,
   loadLocalVideoDisplay,
@@ -77,7 +77,7 @@ export default function App() {
     victoryAudioVolume: 0.8,
     victoryExpandDelaySec: 0,
     themeHueShift: 0,
-    themeId: 'classic',
+    themeId: loadLocalThemeId() || 'classic',
     ...DEFAULT_VIDEO_DISPLAY,
     ...(loadLocalVideoDisplay() || {}),
   }));
@@ -107,7 +107,9 @@ export default function App() {
   }, [settings.themeHueShift]);
 
   useEffect(() => {
-    applyThemeId(settings.themeId || 'classic');
+    const nextTheme = settings.themeId || 'classic';
+    applyThemeId(nextTheme);
+    saveLocalThemeId(nextTheme);
   }, [settings.themeId]);
 
   // Sync global SFX volume from settings

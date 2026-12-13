@@ -70,6 +70,7 @@ export default function Screen5WinnerOverlay({
   const isTie = winner === 'tie';
   const isClick = winner === 'click';
   const isArcade = settings?.themeId === 'theme2';
+  const isGlass3D = settings?.themeId === '3d-glass';
   const headlineMain = isTie ? 'תיקו!' : isClick ? 'קליק' : 'פייט';
   const teamColor = isTie ? '#22D3EE' : isClick ? '#22D3EE' : '#c084fc';
   const secondaryColor = isTie ? '#c084fc' : teamColor;
@@ -619,7 +620,11 @@ export default function Screen5WinnerOverlay({
                   aria-label="תפריט ראשי"
                   title="תפריט ראשי"
                   data-testid="winner-home-btn"
-                  className="w-12 h-12 rounded-full bg-white/[0.08] hover:bg-white/20 ring-1 ring-white/20 hover:ring-white/50 backdrop-blur-xl flex items-center justify-center text-white/75 hover:text-white transition-all duration-300 hover:scale-105 active:scale-95"
+                  className={
+                    isGlass3D
+                      ? 'glass3d-btn w-12 h-12 rounded-2xl flex items-center justify-center text-white/85 hover:text-white'
+                      : 'w-12 h-12 rounded-full bg-white/[0.08] hover:bg-white/20 ring-1 ring-white/20 hover:ring-white/50 backdrop-blur-xl flex items-center justify-center text-white/75 hover:text-white transition-all duration-300 hover:scale-105 active:scale-95'
+                  }
                 >
                   <Home className="w-5 h-5" strokeWidth={1.9} />
                 </button>
@@ -629,10 +634,18 @@ export default function Screen5WinnerOverlay({
                     type="button"
                     onClick={onPlayAgain}
                     data-testid="winner-play-again-btn"
-                    className="group relative overflow-hidden h-12 px-5 rounded-full bg-[#0b0720]/75 hover:bg-[#140e38]/90 backdrop-blur-xl flex items-center gap-2.5 text-sm sm:text-base font-display font-bold tracking-wider text-white transition-all duration-300 hover:scale-105 active:scale-95"
-                    style={{
-                      boxShadow: `0 0 22px ${teamColor}44, inset 0 0 0 1px ${teamColor}88`,
-                    }}
+                    className={
+                      isGlass3D
+                        ? 'glass3d-btn h-12 px-6 rounded-2xl flex items-center gap-2.5 text-sm sm:text-base font-bold text-white'
+                        : 'group relative overflow-hidden h-12 px-5 rounded-full bg-[#0b0720]/75 hover:bg-[#140e38]/90 backdrop-blur-xl flex items-center gap-2.5 text-sm sm:text-base font-display font-bold tracking-wider text-white transition-all duration-300 hover:scale-105 active:scale-95'
+                    }
+                    style={
+                      isGlass3D
+                        ? undefined
+                        : {
+                            boxShadow: `0 0 22px ${teamColor}44, inset 0 0 0 1px ${teamColor}88`,
+                          }
+                    }
                   >
                     <RotateCcw
                       className="w-4 h-4 transition-transform duration-500 group-hover:-rotate-180"

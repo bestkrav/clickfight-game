@@ -165,6 +165,198 @@ export default function MainMenu({
   const customBg = settings?.customBackgroundUrl;
   const customLogo = settings?.customLogoUrl;
   const isArcade = settings?.themeId === 'theme2';
+  const isGlass3D = settings?.themeId === '3d-glass';
+
+  if (isGlass3D) {
+    return (
+      <div
+        data-testid="screen-main-menu"
+        className="relative w-full min-h-screen overflow-hidden select-none glass3d-stage-bg flex flex-col justify-between"
+      >
+        {/* Optional Custom Background */}
+        {customBg && (
+          <div className="pointer-events-none fixed inset-0 z-0 overflow-hidden">
+            {isVideoAsset(customBg) ? (
+              <video key={customBg} src={customBg} autoPlay loop muted playsInline className="w-full h-full object-cover opacity-45" />
+            ) : (
+              <img src={customBg} alt="רקע" className="w-full h-full object-cover opacity-45" />
+            )}
+            <div className="absolute inset-0 bg-gradient-to-b from-[#05060d]/75 via-[#0b0f22]/65 to-[#05060d]/92" />
+          </div>
+        )}
+
+        {/* 3D Perspective Floor Grid + Floating Geometric Frosted Glass Depth Prisms */}
+        <div className="pointer-events-none fixed inset-0 z-[1] overflow-hidden" style={{ perspective: '1000px' }}>
+          <div className="absolute inset-x-[-20%] bottom-[-12%] h-[46vh] glass3d-floor-grid opacity-55" />
+
+          {/* Floating 3D Glass Prism Left */}
+          <div
+            className="animate-glass3d-float-a absolute top-[20%] left-[8%] w-28 h-28 sm:w-36 sm:h-36 rounded-3xl glass3d-panel opacity-65 hidden md:block"
+            style={{
+              boxShadow: '0 24px 55px rgba(0,0,0,0.65), 0 0 38px rgba(34,211,238,0.22), inset 0 1px 0 rgba(255,255,255,0.4)',
+            }}
+          />
+          {/* Floating 3D Glass Ring Right */}
+          <div
+            className="animate-glass3d-float-b absolute bottom-[22%] right-[9%] w-32 h-32 sm:w-44 sm:h-44 rounded-full border-2 border-[#a855f7]/45 bg-gradient-to-br from-[#a855f7]/15 to-[#22d3ee]/10 backdrop-blur-xl opacity-65 hidden md:block"
+            style={{
+              boxShadow: '0 24px 55px rgba(0,0,0,0.65), 0 0 42px rgba(168,85,247,0.28), inset 0 1px 0 rgba(255,255,255,0.35)',
+            }}
+          />
+          {/* Floating Gold Accent Shard Top-Right */}
+          <div
+            className="animate-glass3d-float-a absolute top-[18%] right-[16%] w-14 h-14 rounded-2xl border border-[#facc15]/40 bg-[#facc15]/10 backdrop-blur-lg opacity-55 hidden lg:block"
+            style={{ animationDelay: '1.8s' }}
+          />
+        </div>
+
+        {/* TOP GLASS TELEMETRY BAR */}
+        <header className="relative z-20 flex items-center justify-between px-6 sm:px-10 pt-6">
+          <div dir="ltr" className="flex items-center gap-2.5">
+            <button
+              type="button"
+              onClick={onOpenAdmin}
+              data-no-click-sfx="true"
+              aria-label="הגדרות"
+              data-testid="home-admin-btn"
+              className="group glass3d-btn rounded-2xl px-4 py-2.5 text-white/85 hover:text-white flex items-center gap-2"
+            >
+              <CrispGearIcon />
+              <span className="hidden sm:inline text-sm font-bold">הגדרות</span>
+            </button>
+            {onToggleFullscreen && (
+              <button
+                type="button"
+                onClick={onToggleFullscreen}
+                aria-label="מסך מלא"
+                className="glass3d-btn rounded-2xl p-2.5 text-white/80 hover:text-[#67e8f9]"
+              >
+                <Maximize2 className="w-5 h-5" strokeWidth={1.9} />
+              </button>
+            )}
+          </div>
+
+          <nav dir="rtl" className="flex items-center gap-2 sm:gap-3">
+            {[
+              { key: 'guide', label: 'הדרכה' },
+              { key: 'about', label: 'אודות' },
+              { key: 'credits', label: 'קרדיטים' },
+            ].map((item) => (
+              <button
+                key={item.key}
+                type="button"
+                onClick={() => openInfoModal(item.key)}
+                data-no-click-sfx="true"
+                className="glass3d-btn rounded-xl px-4 py-2 text-xs sm:text-sm font-bold text-white/85 hover:text-white"
+              >
+                {item.label}
+              </button>
+            ))}
+          </nav>
+        </header>
+
+        {/* CENTER DIMENSIONAL HERO STAGE */}
+        <main className="relative z-20 flex-1 flex flex-col items-center justify-center px-6 py-8 text-center">
+          <div className="relative flex flex-col items-center gap-7">
+            {/* Soft Volumetric Halo Behind Logo */}
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute -inset-12 rounded-full blur-[90px] opacity-60"
+              style={{
+                background:
+                  'radial-gradient(circle, rgba(34,211,238,0.42) 0%, rgba(168,85,247,0.34) 55%, transparent 78%)',
+              }}
+            />
+
+            <div className="relative">
+              {customLogo ? (
+                isVideoAsset(customLogo) ? (
+                  <video src={customLogo} autoPlay loop muted playsInline className="max-h-52 sm:max-h-64 object-contain" />
+                ) : (
+                  <img
+                    src={customLogo}
+                    alt="פייט קליק"
+                    className="max-h-52 sm:max-h-64 object-contain drop-shadow-[0_18px_40px_rgba(0,0,0,0.85)]"
+                  />
+                )
+              ) : (
+                <div className="relative w-[min(66vw,430px)] sm:w-[460px]">
+                  <img
+                    src="/assets/title-logo.png"
+                    alt="פייט קליק"
+                    className="w-full h-auto object-contain animate-title-edge-glow drop-shadow-[0_22px_45px_rgba(0,0,0,0.9)]"
+                  />
+                  <div aria-hidden="true" className="pointer-events-none absolute inset-0 title-led-mask" />
+                </div>
+              )}
+            </div>
+
+            {/* Primary 3D Frosted Glass CTA Buttons */}
+            <div className="flex flex-wrap items-center justify-center gap-4">
+              <button
+                type="button"
+                onClick={onOpenStories}
+                data-no-click-sfx="true"
+                data-testid="menu-stories-btn"
+                className="group glass3d-btn rounded-2xl px-12 sm:px-16 py-4 sm:py-5 border-[#22d3ee]/50 shadow-[0_20px_55px_rgba(0,0,0,0.75),0_0_36px_rgba(34,211,238,0.3)]"
+              >
+                <span
+                  aria-hidden="true"
+                  className="pointer-events-none absolute inset-y-0 w-1/3 glass3d-specular-sweep"
+                />
+                <span className="relative z-10 glass3d-heading text-2xl sm:text-3xl text-white drop-shadow-[0_0_18px_rgba(103,232,249,0.7)]">
+                  התחל משחק • סיפורים
+                </span>
+              </button>
+            </div>
+          </div>
+        </main>
+
+        {/* SUBTLE GLASS FOOTER */}
+        <footer className="relative z-20 flex items-center justify-between px-6 sm:px-10 pb-5 text-xs font-semibold tracking-[0.18em] text-white/45">
+          <span dir="ltr">JKS GAMING</span>
+          <AnimatedChevrons color="#22d3ee" className="opacity-70" />
+          <span dir="ltr">CLICKFIGHT 3D GLASS</span>
+        </footer>
+
+        {/* Glassmorphic Info Modals */}
+        {activeModal && INFO_MODALS[activeModal] && (
+          <div
+            onClick={closeInfoModal}
+            className="fixed inset-0 z-50 bg-[#04050c]/75 backdrop-blur-xl flex items-center justify-center p-6 animate-fade-in"
+          >
+            <div
+              dir="rtl"
+              onClick={(e) => e.stopPropagation()}
+              className="glass3d-panel rounded-3xl w-full max-w-xl p-7 sm:p-9"
+            >
+              <div className="flex items-center justify-between pb-4 mb-5 border-b border-white/15">
+                <h2 className="glass3d-heading text-2xl sm:text-3xl text-white">
+                  {INFO_MODALS[activeModal].title}
+                </h2>
+                <button
+                  type="button"
+                  onClick={closeInfoModal}
+                  data-no-click-sfx="true"
+                  className="glass3d-btn rounded-xl p-2 text-white/80 hover:text-white"
+                >
+                  <X className="w-5 h-5" />
+                </button>
+              </div>
+              <ul className="space-y-3.5 text-sm sm:text-base text-white/85 leading-relaxed">
+                {INFO_MODALS[activeModal].items.map((line, i) => (
+                  <li key={i} className="flex items-start gap-3">
+                    <span className="mt-2 w-2 h-2 rounded-full bg-[#22d3ee] shadow-[0_0_10px_#22d3ee] shrink-0" />
+                    <span>{line}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          </div>
+        )}
+      </div>
+    );
+  }
 
   if (isArcade) {
     return (
