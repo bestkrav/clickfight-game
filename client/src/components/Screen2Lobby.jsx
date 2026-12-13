@@ -5,6 +5,7 @@ import { sfx } from '../soundEffects.js';
 import { BrandBackground } from './BrandingMedia.jsx';
 import { AnimatedChevrons } from './SplashLoading.jsx';
 import { ShatterGlowingX } from './MainMenu.jsx';
+import { getCustomImageTheme } from '../customThemes.js';
 
 function formatCallerPhone(raw) {
   const digits = String(raw || '').replace(/[^\d]/g, '');
@@ -130,8 +131,212 @@ export default function Screen2Lobby({
 
   const clickPopups = joinPopups.filter((p) => p.team === 'click');
   const fightPopups = joinPopups.filter((p) => p.team === 'fight');
+  const customTheme = getCustomImageTheme(settings?.themeId);
   const isArcade = settings?.themeId === 'theme2';
   const isGlass3D = settings?.themeId === '3d-glass';
+
+  if (customTheme) {
+    const ls = customTheme.lobbySlots;
+    return (
+      <div
+        data-testid="screen-lobby"
+        data-custom-theme={customTheme.id}
+        className="w-full h-screen relative flex items-center justify-center overflow-hidden select-none bg-[#05060e]"
+      >
+        <img
+          src={customTheme.assets.lobby}
+          alt=""
+          aria-hidden="true"
+          className="pointer-events-none fixed inset-0 w-full h-full object-cover blur-xl scale-110 opacity-45"
+        />
+
+        {/* Responsive 16:9 Stage locked 1:1 to artwork coordinates */}
+        <div className="relative w-full h-full max-w-full max-h-full aspect-video mx-auto overflow-hidden shadow-[0_0_80px_rgba(0,0,0,0.92)]">
+          <img
+            src={customTheme.assets.lobby}
+            alt={customTheme.name}
+            className="pointer-events-none w-full h-full object-fill"
+          />
+
+          {/* Live Phone Number Inside Top Artwork Frame with Pulsing Live Signal */}
+          <div
+            className="animate-custom-signal absolute rounded-xl flex items-center justify-center px-3 text-center"
+            style={{
+              left: ls.phone.left,
+              top: ls.phone.top,
+              width: ls.phone.width,
+              height: ls.phone.height,
+            }}
+          >
+            <span
+              dir="ltr"
+              data-testid="lobby-phone-number"
+              className="font-hud font-black text-2xl sm:text-4xl md:text-5xl text-white tracking-[0.08em] tabular-nums select-all"
+              style={{
+                textShadow: `0 2px 12px rgba(0,0,0,0.98), 0 0 22px ${customTheme.primary}`,
+              }}
+            >
+              {settings?.phoneNumber || '077-800-5590'}
+            </span>
+          </div>
+
+          {ls.phoneSub && (
+            <div
+              className="pointer-events-none absolute flex items-center justify-center text-center"
+              style={{
+                left: ls.phoneSub.left,
+                top: ls.phoneSub.top,
+                width: ls.phoneSub.width,
+                height: ls.phoneSub.height,
+              }}
+            >
+              <span className="text-[10px] sm:text-xs font-display font-bold text-white/90 truncate">
+                חייגו עכשיו
+              </span>
+            </div>
+          )}
+
+          {/* LEFT TEAM (קליק): Live Counter + Incoming Caller Spring Badges */}
+          <div
+            dir="rtl"
+            className="absolute flex flex-col items-center justify-center gap-2 p-4 text-center"
+            style={{
+              left: ls.clickPanel.left,
+              top: ls.clickPanel.top,
+              width: ls.clickPanel.width,
+              height: ls.clickPanel.height,
+            }}
+          >
+            <div className="bg-[#050814]/75 backdrop-blur-md rounded-2xl px-6 py-4 ring-1 ring-[#22d3ee]/50 shadow-[0_0_32px_rgba(34,211,238,0.28)] flex flex-col items-center gap-1">
+              <span className="font-display font-black text-2xl sm:text-4xl text-[#67e8f9]">
+                קליק
+              </span>
+              <span
+                key={`count-click-${clickPulse}`}
+                data-testid="lobby-click-count"
+                className={`font-hud font-black text-5xl sm:text-7xl md:text-8xl text-white tabular-nums leading-none ${
+                  clickPulse > 0 ? 'animate-counter-pop' : ''
+                }`}
+              >
+                {lobby.click}
+              </span>
+            </div>
+
+            <div className="flex flex-wrap items-center justify-center gap-1.5 max-w-full">
+              {clickPopups.map((popup) => (
+                <div
+                  key={popup.uid}
+                  dir="ltr"
+                  data-testid="caller-join-popup-click"
+                  className="animate-custom-badge-in px-3 py-1 rounded-full bg-[#061826]/90 ring-1 ring-[#22d3ee] text-xs font-hud font-bold text-[#a5f3fc] shadow-[0_0_14px_rgba(34,211,238,0.65)]"
+                >
+                  +{popup.label}
+                </div>
+              ))}
+            </div>
+          </div>
+
+          {/* RIGHT TEAM (פייט): Live Counter + Incoming Caller Spring Badges */}
+          <div
+            dir="rtl"
+            className="absolute flex flex-col items-center justify-center gap-2 p-4 text-center"
+            style={{
+              left: ls.fightPanel.left,
+              top: ls.fightPanel.top,
+              width: ls.fightPanel.width,
+              height: ls.fightPanel.height,
+            }}
+          >
+            <div className="bg-[#14071d]/75 backdrop-blur-md rounded-2xl px-6 py-4 ring-1 ring-white/25 shadow-[0_0_32px_rgba(244,63,94,0.28)] flex flex-col items-center gap-1">
+              <span
+                className="font-display font-black text-2xl sm:text-4xl"
+                style={{ color: customTheme.secondary }}
+              >
+                פייט
+              </span>
+              <span
+                key={`count-fight-${fightPulse}`}
+                data-testid="lobby-fight-count"
+                className={`font-hud font-black text-5xl sm:text-7xl md:text-8xl text-white tabular-nums leading-none ${
+                  fightPulse > 0 ? 'animate-counter-pop' : ''
+                }`}
+              >
+                {lobby.fight}
+              </span>
+            </div>
+
+            <div className="flex flex-wrap items-center justify-center gap-1.5 max-w-full">
+              {fightPopups.map((popup) => (
+                <div
+                  key={popup.uid}
+                  dir="ltr"
+                  data-testid="caller-join-popup-fight"
+                  className="animate-custom-badge-in px-3 py-1 rounded-full bg-[#220a18]/90 ring-1 ring-white/40 text-xs font-hud font-bold text-white shadow-[0_0_14px_rgba(244,63,94,0.65)]"
+                >
+                  +{popup.label}
+                </div>
+              ))}
+            </div>
+          </div>
+
+          {/* Interactive Start Game Hitbox Overlaid on Artwork Button */}
+          <button
+            type="button"
+            onClick={onStartGame}
+            onMouseEnter={() => sfx.hover()}
+            data-no-click-sfx="true"
+            aria-label="התחל משחק"
+            data-testid="start-game-btn"
+            className="custom-img-hitbox absolute rounded-xl flex items-center justify-center cursor-pointer focus:outline-none"
+            style={{
+              left: ls.startBtn.left,
+              top: ls.startBtn.top,
+              width: ls.startBtn.width,
+              height: ls.startBtn.height,
+            }}
+          >
+            <span
+              className="font-display font-black text-xl sm:text-2xl md:text-3xl text-white tracking-wider drop-shadow-[0_2px_10px_rgba(0,0,0,0.98)]"
+              style={{ textShadow: `0 2px 10px rgba(0,0,0,0.96), 0 0 18px ${customTheme.accent}` }}
+            >
+              התחל משחק
+            </span>
+          </button>
+
+          {/* Back Hitbox */}
+          <button
+            type="button"
+            onClick={onBack}
+            data-no-click-sfx="true"
+            aria-label="חזרה"
+            data-testid="lobby-back-btn"
+            className="custom-img-hitbox absolute rounded-xl flex items-center justify-center cursor-pointer focus:outline-none"
+            style={{
+              left: ls.backBtn.left,
+              top: ls.backBtn.top,
+              width: ls.backBtn.width,
+              height: ls.backBtn.height,
+            }}
+          >
+            <ArrowRight className="w-5 h-5 text-white/0" />
+          </button>
+        </div>
+
+        {/* Hidden Dev Simulator (Toggled ONLY via 'D' key) */}
+        {showSimulator && (
+          <div
+            dir="rtl"
+            data-testid="lobby-hidden-simulator"
+            className="fixed bottom-4 left-1/2 -translate-x-1/2 z-40 soft-glass-dark rounded-full px-4 py-2 flex items-center gap-2.5 shadow-2xl"
+          >
+            <button type="button" disabled={simLoading} onClick={() => handleSimJoin(1)} data-testid="sim-join-1" className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white/10 hover:bg-white/20 text-xs font-bold text-white">+1</button>
+            <button type="button" disabled={simLoading} onClick={() => handleSimJoin(5)} data-testid="sim-join-5" className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white/10 hover:bg-white/20 text-xs font-bold text-white">+5</button>
+            <button type="button" onClick={onResetSession} className="p-1.5 rounded-full hover:bg-rose-500/20 text-slate-300" title="איפוס"><RotateCcw className="w-3.5 h-3.5" /></button>
+          </div>
+        )}
+      </div>
+    );
+  }
 
   if (isGlass3D) {
     return (

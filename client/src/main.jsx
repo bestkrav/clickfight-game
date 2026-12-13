@@ -4,6 +4,7 @@ import App from './App.jsx';
 import './index.css';
 import './ArcadeTheme.css';
 import './Glass3DTheme.css';
+import './CustomThemes.css';
 
 ReactDOM.createRoot(document.getElementById('root')).render(
   <React.StrictMode>

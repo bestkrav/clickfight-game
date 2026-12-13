@@ -2,6 +2,7 @@ import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { ArrowRight } from 'lucide-react';
 import { BrandBackground, BrandLogo } from './BrandingMedia.jsx';
 import { sfx } from '../soundEffects.js';
+import { getCustomImageTheme } from '../customThemes.js';
 
 /** Shortest signed circular offset so the carousel behaves like an endless wheel. */
 function getWrappedOffset(index, activeIndex, total) {
@@ -93,6 +94,7 @@ export default function Screen1Home({ stories, settings, onBack, onSelectStory }
   const [activeIndex, setActiveIndex] = useState(0);
   const wheelLockRef = useRef(0);
   const total = stories.length;
+  const customTheme = getCustomImageTheme(settings?.themeId);
   const isArcade = settings?.themeId === 'theme2';
   const isGlass3D = settings?.themeId === '3d-glass';
 
@@ -145,10 +147,27 @@ export default function Screen1Home({ stories, settings, onBack, onSelectStory }
       data-testid="screen-stories"
       onWheel={handleWheel}
       className={`min-h-screen relative flex flex-col overflow-hidden select-none ${
-        isArcade ? 'arcade-arena-bg' : isGlass3D ? 'glass3d-stage-bg' : 'bg-[#070514]'
+        customTheme
+          ? 'bg-[#05060e]'
+          : isArcade
+          ? 'arcade-arena-bg'
+          : isGlass3D
+          ? 'glass3d-stage-bg'
+          : 'bg-[#070514]'
       }`}
     >
-      {!isArcade && !isGlass3D && <BrandBackground customBackgroundUrl={settings?.customBackgroundUrl} />}
+      {customTheme ? (
+        <div className="pointer-events-none fixed inset-0 z-0 overflow-hidden">
+          <img
+            src={customTheme.assets.stories}
+            alt=""
+            className="w-full h-full object-cover blur-sm scale-105 opacity-35 animate-custom-bg-breathe"
+          />
+          <div className="absolute inset-0 bg-gradient-to-b from-[#040610]/70 via-[#060918]/55 to-[#04050e]/88" />
+        </div>
+      ) : (
+        !isArcade && !isGlass3D && <BrandBackground customBackgroundUrl={settings?.customBackgroundUrl} />
+      )}
       {isArcade && <div className="pointer-events-none fixed inset-0 z-[1] arcade-grid-overlay opacity-60" />}
       {isGlass3D && (
         <div className="pointer-events-none fixed inset-0 z-[1] overflow-hidden" style={{ perspective: '1000px' }}>
@@ -275,7 +294,9 @@ export default function Screen1Home({ stories, settings, onBack, onSelectStory }
                       data-active-story={String(isCenter)}
                       onClick={() => (isCenter ? onSelectStory(story) : setActiveIndex(idx))}
                       className={`group relative w-full h-full overflow-hidden focus:outline-none ${
-                        isArcade
+                        customTheme
+                          ? `rounded-2xl transition-all duration-300 ${isCenter ? 'animate-story-float' : 'hover:scale-[1.03]'}`
+                          : isArcade
                           ? isCenter
                             ? 'rounded-[2px] ring-[3px] ring-white'
                             : 'rounded-[2px] ring-1 ring-white/25'
@@ -288,11 +309,84 @@ export default function Screen1Home({ stories, settings, onBack, onSelectStory }
                           : `rounded-[14px] ${isCenter ? 'animate-story-float' : ''}`
                       }`}
                       style={{
-                        boxShadow: isCenter
+                        boxShadow: customTheme
+                          ? isCenter
+                            ? `0 0 42px ${customTheme.primary}75, 0 26px 65px rgba(0,0,0,0.9)`
+                            : '0 22px 50px rgba(0,0,0,0.82)'
+                          : isCenter
                           ? '0 0 34px rgba(168,85,247,0.65), 0 0 80px rgba(34,211,238,0.35), 0 30px 70px rgba(0,0,0,0.85)'
                           : '0 24px 50px rgba(0,0,0,0.8)',
                       }}
                     >
+                      {customTheme ? (
+                        <div
+                          className="relative w-full h-full"
+                          style={{ filter: isCenter ? 'none' : 'brightness(0.55) saturate(0.8)' }}
+                        >
+                          {/* User's Real Story Cover Positioned Inside the Extracted Window */}
+                          <div
+                            className="absolute overflow-hidden bg-[#0a0c18]"
+                            style={{
+                              left: customTheme.storyCardCover.left,
+                              top: customTheme.storyCardCover.top,
+                              width: customTheme.storyCardCover.width,
+                              height: customTheme.storyCardCover.height,
+                              borderRadius: customTheme.storyCardCover.radius,
+                            }}
+                          >
+                            {cover ? (
+                              <img
+                                src={cover}
+                                alt={story.title}
+                                draggable={false}
+                                className="w-full h-full object-cover transition-transform duration-700 group-hover:scale-105"
+                              />
+                            ) : coverVideo ? (
+                              <video
+                                src={coverVideo}
+                                muted
+                                loop
+                                playsInline
+                                preload="metadata"
+                                className="w-full h-full object-cover"
+                              />
+                            ) : (
+                              <div className="w-full h-full studio-canvas-bg" />
+                            )}
+                          </div>
+
+                          {/* Actual Extracted Story Card Frame PNG On Top */}
+                          <img
+                            src={customTheme.assets.storyCardFrame}
+                            alt=""
+                            aria-hidden="true"
+                            className="pointer-events-none relative z-10 w-full h-full object-fill"
+                          />
+
+                          {/* Real Story Title Overlaid Inside Frame Title Banner */}
+                          <div
+                            dir="rtl"
+                            className="pointer-events-none absolute z-20 flex items-center justify-center px-3 text-center"
+                            style={{
+                              left: customTheme.storyCardTitle.left,
+                              top: customTheme.storyCardTitle.top,
+                              width: customTheme.storyCardTitle.width,
+                              height: customTheme.storyCardTitle.height,
+                            }}
+                          >
+                            <h2
+                              className="font-display font-black text-white truncate"
+                              style={{
+                                fontSize: isCenter ? 'clamp(1.2rem, 2.4vh, 1.7rem)' : 'clamp(0.95rem, 1.9vh, 1.3rem)',
+                                textShadow: `0 2px 8px rgba(0,0,0,0.96), 0 0 16px ${customTheme.primary}`,
+                              }}
+                            >
+                              {story.title}
+                            </h2>
+                          </div>
+                        </div>
+                      ) : (
+                        <>
                       {/* Animated neon contour (rotating conic gradient) */}
                       <div className="absolute inset-0 overflow-hidden rounded-[18px]">
                         <div
@@ -420,6 +514,8 @@ export default function Screen1Home({ stories, settings, onBack, onSelectStory }
                           )}
                         </div>
                       </div>
+                      </>
+                      )}
                     </button>
                   </div>
                 );

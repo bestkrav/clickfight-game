@@ -5,6 +5,7 @@ import { AnimatedChevrons } from './SplashLoading.jsx';
 import { sfx } from '../soundEffects.js';
 import { releaseVideoElement, videoPrefetch } from '../videoPrefetch.js';
 import { resolveStoryVideoUrl } from '../storyPreloader.js';
+import { getCustomImageTheme } from '../customThemes.js';
 
 /**
  * Two stacked layers => true 3D look:
@@ -69,6 +70,7 @@ export default function Screen5WinnerOverlay({
 
   const isTie = winner === 'tie';
   const isClick = winner === 'click';
+  const customTheme = getCustomImageTheme(settings?.themeId);
   const isArcade = settings?.themeId === 'theme2';
   const isGlass3D = settings?.themeId === '3d-glass';
   const headlineMain = isTie ? 'תיקו!' : isClick ? 'קליק' : 'פייט';
@@ -445,7 +447,40 @@ export default function Screen5WinnerOverlay({
         />
       )}
 
+      {/* Custom Image Theme Stage Backdrop (visible immediately if no video, or revealed smoothly as video fades out) */}
+      {customTheme && (
+        <div className="pointer-events-none absolute inset-0 z-0 overflow-hidden bg-[#05060e]">
+          <img
+            src={customTheme.assets.winner}
+            alt=""
+            className="w-full h-full object-cover animate-custom-bg-breathe"
+          />
+          <div className="absolute inset-0 bg-gradient-to-b from-black/25 via-black/15 to-black/60" />
+          {/* Subtle Floating Light Particles */}
+          {[
+            { l: '14%', t: '32%', d: '0s', c: customTheme.primary },
+            { l: '26%', t: '62%', d: '0.7s', c: customTheme.accent },
+            { l: '74%', t: '28%', d: '1.2s', c: customTheme.accent },
+            { l: '85%', t: '58%', d: '1.8s', c: customTheme.secondary },
+            { l: '50%', t: '20%', d: '0.4s', c: '#ffffff' },
+          ].map((p, idx) => (
+            <span
+              key={idx}
+              className="animate-custom-float-spark absolute w-2.5 h-2.5 rounded-full blur-[1px]"
+              style={{
+                left: p.l,
+                top: p.t,
+                animationDelay: p.d,
+                backgroundColor: p.c,
+                boxShadow: `0 0 14px ${p.c}`,
+              }}
+            />
+          ))}
+        </div>
+      )}
+
       {/* Atmospheric Dual Stage Spotlights (Cyan Top-Left + Warm Gold Top-Right — Matches Image 2) */}
+      {!customTheme && (
       <div className="pointer-events-none absolute inset-0 z-0 overflow-hidden">
         <div
           className="absolute -top-20 -left-16 w-[55vw] h-[115vh] origin-top-left rotate-[22deg] opacity-35 animate-ambient-a"
@@ -498,6 +533,7 @@ export default function Screen5WinnerOverlay({
           />
         </div>
       </div>
+      )}
 
       {/* Stage 1: Clean Full-Screen Ending Video — stays frozen at z-10 until Stage 2 reveals */}
       {twoStageVictory && (
@@ -659,8 +695,59 @@ export default function Screen5WinnerOverlay({
             )}
           </div>
 
-          {/* Winner Headline (Theme 2 Asphalt RACE REWARDS / 1ST Style vs Theme 1 3D Metallic) */}
-          {isArcade ? (
+          {/* Winner Headline (Custom Image Theme vs Arcade 1ST vs Classic 3D Metallic) */}
+          {customTheme ? (
+            <div className="relative z-50 flex flex-col items-center text-center px-6 select-none gap-3 sm:gap-5">
+              {/* Celebratory Extracted Ribbon Badge carrying "המנצחים" */}
+              <div className="animate-custom-badge-in relative w-[min(78vw,520px)] aspect-[1100/320] flex items-center justify-center">
+                <img
+                  src={customTheme.assets.winnerBanner}
+                  alt=""
+                  aria-hidden="true"
+                  className="pointer-events-none absolute inset-0 w-full h-full object-fill drop-shadow-[0_14px_34px_rgba(0,0,0,0.88)]"
+                />
+                <span
+                  className="relative z-10 font-display font-black text-2xl sm:text-4xl text-white tracking-[0.14em]"
+                  style={{
+                    textShadow: `0 3px 10px rgba(0,0,0,0.98), 0 0 18px ${customTheme.accent}`,
+                  }}
+                >
+                  המנצחים
+                </span>
+              </div>
+
+              {/* Continuously Pulsing Glowing Team Name / תיקו! */}
+              <div className="animate-winner-cine" style={{ animationDelay: '0.45s' }}>
+                <span className="animate-winner-title-loop inline-block">
+                  <Metal3DText
+                    testId="winner-team-line"
+                    text={headlineMain}
+                    sizeClass="text-[6.2rem] sm:text-[9rem] md:text-[12rem] leading-[0.9] tracking-[0.03em]"
+                    stops={teamStops}
+                    edge={teamEdge}
+                    depthColor={teamDepth}
+                    depth={14}
+                    glow={teamGlowRgba}
+                    sweep
+                  />
+                </span>
+              </div>
+
+              {/* Congratulations Line */}
+              <div
+                data-testid="winner-congrats-line"
+                className="animate-winner-cine px-7 py-2 rounded-full bg-black/55 backdrop-blur-md ring-1 ring-white/25"
+                style={{ animationDelay: '0.95s' }}
+              >
+                <span
+                  className="font-display font-black text-2xl sm:text-4xl text-[#FEF08A] tracking-wider"
+                  style={{ textShadow: `0 2px 10px rgba(0,0,0,0.95), 0 0 20px ${customTheme.accent}` }}
+                >
+                  מזל טוב!
+                </span>
+              </div>
+            </div>
+          ) : isArcade ? (
             <div className="relative z-50 flex flex-col items-center text-center px-6 select-none gap-4">
               {/* Top Skewed Neon-Magenta + Speed Stripes + White/Black Racing Header */}
               <div className="animate-winner-cine flex items-stretch arcade-skew shadow-[0_12px_36px_rgba(0,0,0,0.8)]" style={{ animationDelay: '0.15s' }}>

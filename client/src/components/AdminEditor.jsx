@@ -27,7 +27,8 @@ import {
 import { api } from '../api.js';
 import { sfx } from '../soundEffects.js';
 import { saveClientBackup } from '../localBackup.js';
-import { applyThemeHue, applyThemeId } from '../themeHue.js';
+import { applyThemeHue, applyThemeId, saveLocalThemeId } from '../themeHue.js';
+import { CUSTOM_IMAGE_THEME_LIST, getCustomImageTheme } from '../customThemes.js';
 import { isVideoAsset, BrandLogo } from './BrandingMedia.jsx';
 import PolygonHighlightEditor from './PolygonHighlightEditor.jsx';
 import {
@@ -470,6 +471,7 @@ export default function AdminEditor({
     const nextPayload = { ...settingsDraft, ...patch };
     setSettingsDraft(nextPayload);
     saveLocalVideoDisplay(nextPayload);
+    if (nextPayload.themeId) saveLocalThemeId(nextPayload.themeId);
     setSavingSettings(true);
     try {
       const updated = await api.updateSettings(nextPayload);
@@ -549,11 +551,21 @@ export default function AdminEditor({
     navigator.clipboard?.writeText(yemotEndpointUrl).then(() => showToast('הכתובת הועתקה'));
   };
 
+  const activeCustomTheme = getCustomImageTheme(settingsDraft?.themeId);
+
   return (
     <div
       data-testid="screen-admin"
-      className="min-h-screen studio-canvas-bg text-white flex flex-col"
+      className="relative min-h-screen studio-canvas-bg text-white flex flex-col"
     >
+      {activeCustomTheme && (
+        <img
+          src={activeCustomTheme.assets.admin}
+          alt=""
+          aria-hidden="true"
+          className="pointer-events-none fixed inset-0 w-full h-full object-cover opacity-25 z-0"
+        />
+      )}
       {/* Seamless Blended Header & Tab Bar (no contrasting strip background) */}
       <header className="sticky top-0 z-30 h-20 px-6 sm:px-10 flex items-center justify-between bg-transparent backdrop-blur-md">
         <button
@@ -1188,7 +1200,7 @@ export default function AdminEditor({
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-4" data-testid="theme-selector-banner">
               <button
                 type="button"
-                onClick={() => setSettingsDraft({ ...settingsDraft, themeId: 'classic' })}
+                onClick={() => persistSettingsPatch({ themeId: 'classic' }, 'ערכת הנושא "קלאסי" הופעלה')}
                 className={`text-right p-4 rounded-xl transition-all border ${
                   (settingsDraft.themeId || 'classic') === 'classic'
                     ? 'bg-gradient-to-br from-[#22d3ee]/20 to-[#c084fc]/20 border-[#22d3ee] shadow-[0_0_24px_rgba(34,211,238,0.22)]'
@@ -1212,7 +1224,7 @@ export default function AdminEditor({
 
               <button
                 type="button"
-                onClick={() => setSettingsDraft({ ...settingsDraft, themeId: 'theme2' })}
+                onClick={() => persistSettingsPatch({ themeId: 'theme2' }, 'ערכת הנושא "Neon-Arcade" הופעלה')}
                 className={`text-right p-4 rounded-xl transition-all border ${
                   settingsDraft.themeId === 'theme2'
                     ? 'bg-gradient-to-br from-[#b81dff]/25 to-[#ffe600]/20 border-[#ffe600] shadow-[0_0_24px_rgba(255,230,0,0.3)]'
@@ -1236,7 +1248,7 @@ export default function AdminEditor({
 
               <button
                 type="button"
-                onClick={() => setSettingsDraft({ ...settingsDraft, themeId: '3d-glass' })}
+                onClick={() => persistSettingsPatch({ themeId: '3d-glass' }, 'ערכת הנושא "3D Neon Glass" הופעלה')}
                 className={`text-right p-4 rounded-xl transition-all border ${
                   settingsDraft.themeId === '3d-glass'
                     ? 'bg-gradient-to-br from-[#22d3ee]/25 via-[#a855f7]/20 to-[#facc15]/15 border-white/75 shadow-[0_0_26px_rgba(168,85,247,0.35)]'
@@ -1257,6 +1269,53 @@ export default function AdminEditor({
                   תלת-ממד זכוכיתי — זכוכית חלבית עם עומק, הברקות ספקולריות וטלמטריית ניאון.
                 </p>
               </button>
+            </div>
+
+            {/* Custom Image-Based Themes Row (custom-1, custom-2, custom-3) */}
+            <div className="pt-4 border-t border-white/[0.07] space-y-3">
+              <div className="flex items-center justify-between">
+                <span className="text-xs sm:text-sm font-display font-bold text-[#67e8f9]">
+                  ערכות נושא מבוססות תמונות מקוריות (לחיצה אחת להפעלה)
+                </span>
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4" data-testid="custom-image-themes-grid">
+                {CUSTOM_IMAGE_THEME_LIST.map((ct) => {
+                  const isActive = settingsDraft.themeId === ct.id;
+                  return (
+                    <button
+                      key={ct.id}
+                      type="button"
+                      data-testid={`select-theme-${ct.id}`}
+                      onClick={() => persistSettingsPatch({ themeId: ct.id }, `ערכת הנושא "${ct.name}" הופעלה`)}
+                      className={`group text-right rounded-xl overflow-hidden transition-all border flex flex-col ${
+                        isActive
+                          ? 'bg-white/[0.08] border-[#22d3ee] shadow-[0_0_26px_rgba(34,211,238,0.35)] ring-1 ring-[#22d3ee]/60'
+                          : 'bg-white/[0.03] border-white/10 hover:bg-white/[0.07] hover:border-white/30'
+                      }`}
+                    >
+                      <div className="relative aspect-video w-full overflow-hidden bg-black">
+                        <img
+                          src={ct.assets.home}
+                          alt={ct.name}
+                          className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
+                        />
+                        {isActive && (
+                          <span
+                            className="absolute top-2 left-2 px-2.5 py-0.5 rounded-full text-[10px] font-black shadow-lg"
+                            style={{ backgroundColor: ct.badgeBg, color: ct.badgeText }}
+                          >
+                            פעילה
+                          </span>
+                        )}
+                      </div>
+                      <div className="p-3.5 space-y-1">
+                        <div className="text-sm font-display font-bold text-white">{ct.name}</div>
+                        <p className="text-[11px] text-white/55 leading-snug">{ct.description}</p>
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
             </div>
 
             {/* Global Hue Shift Customizer */}

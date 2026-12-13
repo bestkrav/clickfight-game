@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState, useCallback } from 'react';
 import { getVideoDisplayStyle } from '../videoDisplay.js';
 import { releaseVideoElement } from '../videoPrefetch.js';
 import { resolveStoryVideoUrl } from '../storyPreloader.js';
+import { getCustomImageTheme } from '../customThemes.js';
 
 export default function Screen3Prologue({
   story,
@@ -24,6 +25,7 @@ export default function Screen3Prologue({
 
   const hasVideo = Boolean(story.prologueVideoUrl);
   const prologueSrc = resolveStoryVideoUrl(story.prologueVideoUrl, videoBlobMap);
+  const customTheme = getCustomImageTheme(settings?.themeId);
 
   const reportReady = useCallback(() => {
     setVideoReady(true);
@@ -142,6 +144,16 @@ export default function Screen3Prologue({
       data-prologue-ended={String(ended)}
       className="fixed inset-0 bg-black flex items-center justify-center overflow-hidden select-none"
     >
+      {/* Custom Theme Prologue Framing Backdrop when active */}
+      {customTheme && (
+        <img
+          src={customTheme.assets.prologue}
+          alt=""
+          aria-hidden="true"
+          className="pointer-events-none fixed inset-0 w-full h-full object-cover opacity-55"
+        />
+      )}
+
       {/* Pure Cinema Fullscreen Video: controls={false} + pointer-events-none so hovering never reveals UI/browser icons */}
       {hasVideo ? (
         <video
@@ -159,7 +171,7 @@ export default function Screen3Prologue({
           onPlaying={reportReady}
           onError={reportReady}
           onEnded={triggerComplete}
-          className={`w-full h-full pointer-events-none ${
+          className={`relative z-10 w-full h-full pointer-events-none ${
             ended
               ? 'opacity-0'
               : videoReady
@@ -168,7 +180,7 @@ export default function Screen3Prologue({
           }`}
         />
       ) : (
-        <div className="w-full h-full bg-black" />
+        <div className="relative z-10 w-full h-full bg-black/40" />
       )}
     </div>
   );

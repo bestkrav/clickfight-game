@@ -15,6 +15,7 @@ import Screen5WinnerOverlay from './Screen5WinnerOverlay.jsx';
 import { socket, api } from '../api.js';
 import { sfx } from '../soundEffects.js';
 import { DEFAULT_VIDEO_DISPLAY, getVideoDisplayStyle } from '../videoDisplay.js';
+import { getCustomImageTheme } from '../customThemes.js';
 
 export default function Screen4SplitGame({
   story,
@@ -723,7 +724,15 @@ export default function Screen4SplitGame({
           data-testid="center-team-header"
           className="pointer-events-none fixed inset-y-0 left-1/2 -translate-x-1/2 z-40 flex flex-col items-center select-none"
         >
-          {settings?.themeId === '3d-glass' ? (
+          {getCustomImageTheme(settings?.themeId) ? (
+            <div className="relative z-10 mt-2 shrink-0 animate-custom-vs-slam">
+              <img
+                src={getCustomImageTheme(settings?.themeId).assets.vs}
+                alt="VS"
+                className="w-[100px] sm:w-[124px] md:w-[144px] h-auto object-contain animate-custom-vs-pulse"
+              />
+            </div>
+          ) : settings?.themeId === '3d-glass' ? (
             <div className="relative z-10 mt-2.5 shrink-0 glass3d-panel rounded-2xl px-6 py-2 border-t-2 border-t-white/60 shadow-[0_18px_45px_rgba(0,0,0,0.85),0_0_32px_rgba(34,211,238,0.45)] overflow-hidden">
               <span aria-hidden="true" className="pointer-events-none absolute inset-y-0 w-1/2 glass3d-specular-sweep" />
               <span

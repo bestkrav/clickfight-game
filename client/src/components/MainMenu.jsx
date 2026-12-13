@@ -3,6 +3,7 @@ import { Maximize2, X } from 'lucide-react';
 import { AnimatedChevrons } from './SplashLoading.jsx';
 import { isVideoAsset } from './BrandingMedia.jsx';
 import { sfx } from '../soundEffects.js';
+import { getCustomImageTheme } from '../customThemes.js';
 
 export function ShatterGlowingX({
   idSuffix = 'l',
@@ -164,8 +165,167 @@ export default function MainMenu({
 
   const customBg = settings?.customBackgroundUrl;
   const customLogo = settings?.customLogoUrl;
+  const customTheme = getCustomImageTheme(settings?.themeId);
   const isArcade = settings?.themeId === 'theme2';
   const isGlass3D = settings?.themeId === '3d-glass';
+
+  if (customTheme) {
+    const slots = customTheme.homeSlots;
+    const renderSlotButton = (slot, key, onClickHandler, testId, delaySec = 0) => (
+      <button
+        key={key}
+        type="button"
+        onClick={onClickHandler}
+        onMouseEnter={() => sfx.hover()}
+        data-no-click-sfx="true"
+        data-testid={testId}
+        className="custom-img-hitbox animate-custom-slot-in absolute rounded-xl flex items-center justify-center focus:outline-none cursor-pointer"
+        style={{
+          left: slot.left,
+          top: slot.top,
+          width: slot.width,
+          height: slot.height,
+          animationDelay: `${delaySec}s`,
+        }}
+      >
+        <span
+          className={`w-full px-3 text-center font-display font-black tracking-wide text-white drop-shadow-[0_2px_10px_rgba(0,0,0,0.98)] ${
+            slot.primary ? 'text-2xl sm:text-3xl md:text-4xl' : 'text-base sm:text-xl md:text-2xl'
+          } ${slot.bottomText ? 'self-end pb-2.5 sm:pb-3.5' : ''}`}
+          style={{
+            paddingLeft: slot.padLeft || undefined,
+            textShadow: slot.primary
+              ? `0 2px 12px rgba(0,0,0,0.95), 0 0 22px ${customTheme.accent}`
+              : `0 2px 10px rgba(0,0,0,0.95), 0 0 14px ${customTheme.primary}`,
+          }}
+        >
+          {slot.label}
+        </span>
+      </button>
+    );
+
+    return (
+      <div
+        data-testid="screen-main-menu"
+        data-custom-theme={customTheme.id}
+        className="relative w-full h-screen overflow-hidden select-none bg-[#05060e] flex items-center justify-center"
+      >
+        {/* Full-bleed blurred ambient backdrop so non-16:9 screens fill seamlessly */}
+        <img
+          src={customTheme.assets.home}
+          alt=""
+          aria-hidden="true"
+          className="pointer-events-none fixed inset-0 w-full h-full object-cover blur-xl scale-110 opacity-45"
+        />
+
+        {/* Responsive 16:9 Stage locked 1:1 to artwork coordinates */}
+        <div className="relative w-full h-full max-w-full max-h-full aspect-video mx-auto overflow-hidden shadow-[0_0_80px_rgba(0,0,0,0.9)]">
+          <img
+            src={customTheme.assets.home}
+            alt={customTheme.name}
+            className="pointer-events-none w-full h-full object-fill animate-custom-bg-breathe"
+          />
+
+          {/* Illuminated Title Overlay inside Shield Slot */}
+          <div
+            className="pointer-events-none absolute flex items-center justify-center text-center"
+            style={{
+              left: slots.title.left,
+              top: slots.title.top,
+              width: slots.title.width,
+              height: slots.title.height,
+            }}
+          >
+            {customLogo && !isVideoAsset(customLogo) ? (
+              <img
+                src={customLogo}
+                alt="פייט קליק"
+                className="max-w-[90%] max-h-[85%] object-contain drop-shadow-[0_0_24px_rgba(34,211,238,0.8)] animate-pulse"
+              />
+            ) : (
+              <span
+                className="font-display font-black text-3xl sm:text-4xl md:text-5xl text-white tracking-wider animate-pulse"
+                style={{
+                  textShadow: `0 4px 16px rgba(0,0,0,0.98), 0 0 24px ${customTheme.primary}, 0 0 42px ${customTheme.secondary}`,
+                }}
+              >
+                פייט קליק
+              </span>
+            )}
+          </div>
+
+          {/* Interactive Hitboxes Overlaid on Exact Theme Artwork Slots */}
+          {renderSlotButton(slots.play, 'play', onOpenStories, 'menu-stories-btn', 0.05)}
+          {renderSlotButton(slots.stories, 'stories', onOpenStories, 'menu-stories-tile-btn', 0.12)}
+          {renderSlotButton(slots.admin, 'admin', onOpenAdmin, 'home-admin-btn', 0.18)}
+          {renderSlotButton(slots.guide, 'guide', () => openInfoModal('guide'), 'menu-guide-btn', 0.24)}
+          {renderSlotButton(slots.about, 'about', () => openInfoModal('about'), 'menu-about-btn', 0.30)}
+          {renderSlotButton(slots.credits, 'credits', () => openInfoModal('credits'), 'menu-credits-btn', 0.36)}
+        </div>
+
+        {/* Fullscreen quick toggle corner */}
+        {onToggleFullscreen && (
+          <button
+            type="button"
+            onClick={onToggleFullscreen}
+            aria-label="מסך מלא"
+            className="fixed top-4 left-4 z-30 p-2.5 rounded-xl bg-black/50 hover:bg-black/80 ring-1 ring-white/20 text-white/75 hover:text-white transition-all"
+          >
+            <Maximize2 className="w-4 h-4" />
+          </button>
+        )}
+
+        {/* Extracted Transparent Modal Frame Overlay for Guide / About / Credits */}
+        {activeModal && INFO_MODALS[activeModal] && (
+          <div
+            onClick={closeInfoModal}
+            className="fixed inset-0 z-50 bg-black/80 backdrop-blur-md flex items-center justify-center p-4 sm:p-8 animate-fade-in"
+          >
+            <div
+              dir="rtl"
+              onClick={(e) => e.stopPropagation()}
+              className="relative w-full max-w-4xl aspect-[16/10] flex flex-col justify-between p-[8%] sm:p-[7%] animate-custom-badge-in"
+            >
+              <img
+                src={customTheme.assets.modalFrame}
+                alt=""
+                aria-hidden="true"
+                className="pointer-events-none absolute inset-0 w-full h-full object-fill drop-shadow-[0_24px_60px_rgba(0,0,0,0.9)]"
+              />
+              <button
+                type="button"
+                onClick={closeInfoModal}
+                data-no-click-sfx="true"
+                aria-label="סגור"
+                className="absolute top-[6%] right-[5%] z-20 w-10 h-10 rounded-xl bg-black/45 hover:bg-rose-500/80 text-white flex items-center justify-center transition-all"
+              >
+                <X className="w-5 h-5" />
+              </button>
+              <div className="relative z-10 text-center">
+                <h2
+                  className="font-display font-black text-2xl sm:text-4xl text-white"
+                  style={{ textShadow: `0 2px 12px rgba(0,0,0,0.95), 0 0 20px ${customTheme.primary}` }}
+                >
+                  {INFO_MODALS[activeModal].title}
+                </h2>
+              </div>
+              <ul className="relative z-10 my-auto space-y-3 sm:space-y-4 text-sm sm:text-lg text-white/95 font-semibold leading-relaxed bg-black/45 rounded-2xl p-5 sm:p-7 ring-1 ring-white/15 backdrop-blur-sm">
+                {INFO_MODALS[activeModal].items.map((line, i) => (
+                  <li key={i} className="flex items-start gap-3">
+                    <span
+                      className="mt-2 w-2.5 h-2.5 rounded-full shrink-0"
+                      style={{ backgroundColor: customTheme.accent, boxShadow: `0 0 10px ${customTheme.accent}` }}
+                    />
+                    <span>{line}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          </div>
+        )}
+      </div>
+    );
+  }
 
   if (isGlass3D) {
     return (

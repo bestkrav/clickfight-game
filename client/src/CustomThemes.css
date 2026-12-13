@@ -1,0 +1,182 @@
+/* ==========================================================================
+   CUSTOM IMAGE-BASED THEMES (custom-1, custom-2, custom-3)
+   GPU-accelerated game animations, specular sweeps, slam-in VS, glitch banner,
+   and subtle ambient breathing — 100% isolated from existing themes.
+   ========================================================================== */
+
+/* Subtle ambient background breathing / cinematic zoom */
+@keyframes customBgBreathe {
+  0%,
+  100% {
+    transform: scale(1);
+  }
+  50% {
+    transform: scale(1.032);
+  }
+}
+
+.animate-custom-bg-breathe {
+  animation: customBgBreathe 14s ease-in-out infinite;
+  will-change: transform;
+}
+
+/* Staggered interactive slot entrance */
+@keyframes customSlotIn {
+  0% {
+    opacity: 0;
+    transform: translateY(14px) scale(0.95);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.animate-custom-slot-in {
+  animation: customSlotIn 0.55s cubic-bezier(0.22, 1, 0.36, 1) backwards;
+}
+
+/* Interactive hitbox button over real theme art: hover lift + specular glare sweep */
+.custom-img-hitbox {
+  position: relative;
+  overflow: hidden;
+  transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1),
+    filter 0.25s ease,
+    box-shadow 0.28s ease;
+  will-change: transform;
+}
+
+.custom-img-hitbox::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    108deg,
+    transparent 28%,
+    rgba(255, 255, 255, 0.36) 50%,
+    transparent 72%
+  );
+  transform: translateX(-140%);
+  transition: transform 0.55s cubic-bezier(0.22, 1, 0.36, 1);
+  pointer-events: none;
+}
+
+.custom-img-hitbox:hover {
+  transform: translateY(-3px) scale(1.035);
+  filter: brightness(1.18);
+  box-shadow: 0 0 28px rgba(255, 255, 255, 0.24), inset 0 0 18px rgba(255, 255, 255, 0.16);
+}
+
+.custom-img-hitbox:hover::after {
+  transform: translateX(140%);
+}
+
+.custom-img-hitbox:active {
+  transform: scale(0.97);
+}
+
+/* Slam-in entrance + continuous neon energy pulse on VS image asset */
+@keyframes customVsSlam {
+  0% {
+    opacity: 0;
+    transform: scale(2.1) translateY(-28px);
+    filter: brightness(2) drop-shadow(0 0 38px rgba(255, 255, 255, 0.95));
+  }
+  65% {
+    opacity: 1;
+    transform: scale(0.92) translateY(3px);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+    filter: brightness(1.05) drop-shadow(0 0 18px rgba(34, 211, 238, 0.7));
+  }
+}
+
+@keyframes customVsEnergyPulse {
+  0%,
+  100% {
+    transform: scale(1);
+    filter: drop-shadow(0 0 14px rgba(34, 211, 238, 0.75)) drop-shadow(0 0 28px rgba(244, 63, 94, 0.45));
+  }
+  50% {
+    transform: scale(1.055);
+    filter: drop-shadow(0 0 24px rgba(103, 232, 249, 0.95)) drop-shadow(0 0 42px rgba(250, 204, 21, 0.55));
+  }
+}
+
+.animate-custom-vs-slam {
+  animation: customVsSlam 0.65s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.animate-custom-vs-pulse {
+  animation: customVsEnergyPulse 2.8s ease-in-out infinite;
+}
+
+/* Slide-up bottom choice bar entrance */
+@keyframes customChoiceSlideUp {
+  0% {
+    opacity: 0;
+    transform: translateY(34px) scale(0.96);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.animate-custom-choice-up {
+  animation: customChoiceSlideUp 0.42s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+/* Pulsing live-signal halo on Lobby dial-in frame */
+@keyframes customSignalPulse {
+  0%,
+  100% {
+    box-shadow: 0 0 14px rgba(34, 211, 238, 0.35), inset 0 0 12px rgba(255, 255, 255, 0.08);
+  }
+  50% {
+    box-shadow: 0 0 32px rgba(34, 211, 238, 0.72), inset 0 0 22px rgba(255, 255, 255, 0.18);
+  }
+}
+
+.animate-custom-signal {
+  animation: customSignalPulse 2.4s ease-in-out infinite;
+}
+
+/* Celebratory badge entrance on Winner Screen */
+@keyframes customBadgeBounce {
+  0% {
+    opacity: 0;
+    transform: scale(0.7) translateY(-24px);
+  }
+  65% {
+    opacity: 1;
+    transform: scale(1.06) translateY(3px);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+}
+
+.animate-custom-badge-in {
+  animation: customBadgeBounce 0.72s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+/* Subtle floating winner particles */
+@keyframes customFloatSpark {
+  0%,
+  100% {
+    opacity: 0.25;
+    transform: translateY(0) scale(0.8);
+  }
+  50% {
+    opacity: 0.9;
+    transform: translateY(-18px) scale(1.15);
+  }
+}
+
+.animate-custom-float-spark {
+  animation: customFloatSpark 3.4s ease-in-out infinite;
+}

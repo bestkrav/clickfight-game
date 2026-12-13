@@ -2,6 +2,7 @@ import React, { useEffect, useLayoutEffect, useRef, useState, useCallback } from
 import { sfx } from '../soundEffects.js';
 import { videoPrefetch, releaseVideoElement } from '../videoPrefetch.js';
 import { resolveStoryVideoUrl } from '../storyPreloader.js';
+import { getCustomImageTheme } from '../customThemes.js';
 
 /**
  * Dynamically scales question typography so it ALWAYS fits cleanly on a single line
@@ -105,6 +106,7 @@ export default function TeamViewport({
   onQuickVote,
 }) {
   const isClick = team === 'click';
+  const customTheme = getCustomImageTheme(themeId);
   const isArcade = themeId === 'theme2';
   const scenes = story.scenes || [];
   const initialMainUrl = scenes[0]?.mainVideo || scenes[0]?.actionVideoUrl || '';
@@ -1074,13 +1076,53 @@ export default function TeamViewport({
         </div>
       )}
 
-      {/* ===================== QUESTION BANNER (THEME 2 ASPHALT KINETIC vs THEME 1 CYBER SVG) ===================== */}
+      {/* ===================== QUESTION BANNER (CUSTOM IMAGE THEME vs ARCADE vs DEFAULT SVG) ===================== */}
       {phase === 'main' &&
         votingActive &&
         !gameWinner &&
         sceneQuestion &&
         questionStage !== 'hidden' &&
-        (isArcade ? (
+        (customTheme ? (
+          <div
+            data-testid={`voting-question-${team}`}
+            data-question-stage={questionStage}
+            className="pointer-events-none absolute inset-x-0 top-[15%] sm:top-[17%] z-[35] flex flex-col items-center justify-center px-4 sm:px-7 text-center"
+          >
+            <div
+              key={`q-banner-custom-${sceneIndex}-${runNonce}-${questionStage}`}
+              className={`relative w-[94%] max-w-[680px] aspect-[1200/250] flex items-center justify-center ${
+                questionStage === 'exiting' ? 'animate-cyber-glitch-out' : 'animate-cyber-glitch-in'
+              }`}
+            >
+              <img
+                src={customTheme.assets.questionBanner}
+                alt=""
+                aria-hidden="true"
+                className="pointer-events-none absolute inset-0 w-full h-full object-fill drop-shadow-[0_14px_34px_rgba(0,0,0,0.88)]"
+              />
+              {/* Animated Top & Bottom Laser Streaks */}
+              <div className="pointer-events-none absolute top-[9%] left-[12%] right-[12%] h-[2px] overflow-hidden opacity-80">
+                <div
+                  className="w-1/2 h-full animate-led-h"
+                  style={{
+                    background: `linear-gradient(90deg, transparent, ${customTheme.primary}, #ffffff, ${customTheme.secondary}, transparent)`,
+                  }}
+                />
+              </div>
+              <div className="pointer-events-none absolute bottom-[9%] left-[12%] right-[12%] h-[2px] overflow-hidden opacity-80">
+                <div
+                  className="w-1/2 h-full animate-led-h-rev"
+                  style={{
+                    background: `linear-gradient(90deg, transparent, ${customTheme.secondary}, #ffffff, ${customTheme.primary}, transparent)`,
+                  }}
+                />
+              </div>
+              <div className="relative z-10 w-[84%] flex items-center justify-center">
+                <AutoFitQuestionText text={sceneQuestion} />
+              </div>
+            </div>
+          </div>
+        ) : isArcade ? (
           <div
             data-testid={`voting-question-${team}`}
             data-question-stage={questionStage}
@@ -1289,11 +1331,152 @@ export default function TeamViewport({
           </div>
         ))}
 
-      {/* ===================== BOTTOM CHOICE HUD + TIMER (THEME 2 ASPHALT NITRO/SPEED HUD vs THEME 1 CYBER SVG) ===================== */}
+      {/* ===================== BOTTOM CHOICE HUD + TIMER (CUSTOM IMAGE THEME vs ARCADE vs DEFAULT SVG) ===================== */}
       {phase === 'main' &&
         votingActive &&
         !gameWinner &&
-        (isArcade ? (
+        (customTheme ? (
+          <div
+            data-testid={`voting-overlay-${team}`}
+            className="absolute inset-0 z-30 pointer-events-none flex flex-col justify-end items-center px-2 sm:px-4 pb-2 sm:pb-4"
+          >
+            <div className="animate-custom-choice-up relative w-full max-w-[740px] aspect-[1600/290] pointer-events-auto select-none">
+              <img
+                src={customTheme.assets.choiceBar}
+                alt=""
+                aria-hidden="true"
+                className="pointer-events-none absolute inset-0 w-full h-full object-fill drop-shadow-[0_14px_38px_rgba(0,0,0,0.9)]"
+              />
+
+              {/* LEFT WING SLOT (Choice 2 in RTL) */}
+              <button
+                type="button"
+                data-no-click-sfx="true"
+                onClick={() => onQuickVote?.(team, 2)}
+                onMouseEnter={() => sfx.hover()}
+                aria-label={choice2Label}
+                data-testid={`vote-bar-${team}-2`}
+                className="custom-img-hitbox absolute left-[3.5%] top-[18%] w-[36%] h-[64%] rounded-lg flex flex-col justify-center px-3 sm:px-4 gap-1 text-right cursor-pointer focus:outline-none"
+              >
+                <div dir="rtl" className="flex items-center justify-between gap-2 w-full">
+                  <div className="flex items-center gap-2 min-w-0">
+                    <span
+                      className="w-6 h-6 sm:w-7 sm:h-7 rounded-md font-hud font-black text-sm sm:text-base flex items-center justify-center shrink-0"
+                      style={{
+                        backgroundColor: customTheme.primary,
+                        color: '#050814',
+                        boxShadow: `0 0 12px ${customTheme.primary}`,
+                      }}
+                    >
+                      2
+                    </span>
+                    <span className="font-display font-black text-white text-xs sm:text-base leading-tight truncate drop-shadow-[0_2px_6px_rgba(0,0,0,0.95)]">
+                      {choice2Label}
+                    </span>
+                  </div>
+                  <span
+                    data-testid={`vote-pct-${team}-2`}
+                    dir="ltr"
+                    className="shrink-0 font-hud font-black text-sm sm:text-lg tabular-nums text-white drop-shadow-[0_0_8px_rgba(0,0,0,0.95)]"
+                  >
+                    {displayPct2}%
+                  </span>
+                </div>
+                <div className="w-full h-1.5 rounded-full bg-black/55 overflow-hidden">
+                  <div
+                    className="h-full rounded-full transition-all duration-300 ease-out"
+                    style={{
+                      width: `${totalVotes === 0 ? 0 : displayPct2}%`,
+                      backgroundColor: customTheme.primary,
+                      boxShadow: `0 0 10px ${customTheme.primary}`,
+                    }}
+                  />
+                </div>
+              </button>
+
+              {/* CENTER CIRCULAR TIMER SLOT OVER ARTWORK DIAL */}
+              <div className="pointer-events-none absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 w-[15%] aspect-square flex items-center justify-center">
+                <svg className="w-[82%] h-[82%] -rotate-90" viewBox="0 0 64 64">
+                  <circle
+                    cx="32"
+                    cy="32"
+                    r={ringRadius}
+                    fill="none"
+                    stroke="rgba(255,255,255,0.14)"
+                    strokeWidth="4"
+                  />
+                  <circle
+                    cx="32"
+                    cy="32"
+                    r={ringRadius}
+                    fill="none"
+                    stroke={isUrgent ? '#F43F5E' : customTheme.accent}
+                    strokeWidth="4.5"
+                    strokeLinecap="round"
+                    strokeDasharray={ringCircumference}
+                    strokeDashoffset={ringOffset}
+                    className="transition-all duration-100"
+                  />
+                </svg>
+                <span
+                  data-testid={`timer-${team}`}
+                  className={`absolute font-hud font-black text-base sm:text-xl md:text-2xl tabular-nums leading-none ${
+                    isUrgent ? 'text-[#FB7185] animate-pulse' : 'text-white'
+                  }`}
+                  style={{ textShadow: '0 2px 10px rgba(0,0,0,0.98)' }}
+                >
+                  {timeLeftSec}
+                </span>
+              </div>
+
+              {/* RIGHT WING SLOT (Choice 1 in RTL) */}
+              <button
+                type="button"
+                data-no-click-sfx="true"
+                onClick={() => onQuickVote?.(team, 1)}
+                onMouseEnter={() => sfx.hover()}
+                aria-label={choice1Label}
+                data-testid={`vote-bar-${team}-1`}
+                className="custom-img-hitbox absolute right-[3.5%] top-[18%] w-[36%] h-[64%] rounded-lg flex flex-col justify-center px-3 sm:px-4 gap-1 text-right cursor-pointer focus:outline-none"
+              >
+                <div dir="rtl" className="flex items-center justify-between gap-2 w-full">
+                  <div className="flex items-center gap-2 min-w-0">
+                    <span
+                      className="w-6 h-6 sm:w-7 sm:h-7 rounded-md font-hud font-black text-sm sm:text-base flex items-center justify-center shrink-0"
+                      style={{
+                        backgroundColor: customTheme.accent,
+                        color: '#050814',
+                        boxShadow: `0 0 12px ${customTheme.accent}`,
+                      }}
+                    >
+                      1
+                    </span>
+                    <span className="font-display font-black text-white text-xs sm:text-base leading-tight truncate drop-shadow-[0_2px_6px_rgba(0,0,0,0.95)]">
+                      {choice1Label}
+                    </span>
+                  </div>
+                  <span
+                    data-testid={`vote-pct-${team}-1`}
+                    dir="ltr"
+                    className="shrink-0 font-hud font-black text-sm sm:text-lg tabular-nums text-white drop-shadow-[0_0_8px_rgba(0,0,0,0.95)]"
+                  >
+                    {displayPct1}%
+                  </span>
+                </div>
+                <div className="w-full h-1.5 rounded-full bg-black/55 overflow-hidden">
+                  <div
+                    className="h-full rounded-full transition-all duration-300 ease-out"
+                    style={{
+                      width: `${totalVotes === 0 ? 0 : displayPct1}%`,
+                      backgroundColor: customTheme.accent,
+                      boxShadow: `0 0 10px ${customTheme.accent}`,
+                    }}
+                  />
+                </div>
+              </button>
+            </div>
+          </div>
+        ) : isArcade ? (
           <div
             data-testid={`voting-overlay-${team}`}
             className="absolute inset-0 z-30 pointer-events-none flex flex-col justify-end items-center px-3 sm:px-5 pb-3 sm:pb-5 animate-fade-in"
