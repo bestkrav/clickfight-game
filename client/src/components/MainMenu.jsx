@@ -180,10 +180,10 @@ export default function MainMenu({
       >
         {/* Full-bleed blurred ambient backdrop so non-16:9 screens fill seamlessly */}
         <img
-          src={customTheme.assets.home}
+          src={customTheme.assets.arenaBg || customTheme.assets.home}
           alt=""
           aria-hidden="true"
-          className="pointer-events-none fixed inset-0 w-full h-full object-cover blur-xl scale-110 opacity-45"
+          className="pointer-events-none fixed inset-0 w-full h-full object-cover blur-md scale-105 opacity-55"
         />
 
         {/* Responsive 16:9 Stage locked 1:1 to artwork coordinates */}
@@ -209,6 +209,12 @@ export default function MainMenu({
                 src={customLogo}
                 alt="פייט קליק"
                 className="max-w-[90%] max-h-[85%] object-contain drop-shadow-[0_0_24px_rgba(34,211,238,0.8)] animate-pulse"
+              />
+            ) : customTheme.assets.logoOnly ? (
+              <img
+                src={customTheme.assets.logoOnly}
+                alt="FIGHT CLICK"
+                className="max-w-[96%] max-h-[92%] object-contain drop-shadow-[0_4px_18px_rgba(0,0,0,0.95)] animate-custom-logo-float"
               />
             ) : (
               <span
@@ -371,7 +377,19 @@ export default function MainMenu({
         )}
 
         {/* Extracted Transparent Modal Frame Overlay for Guide / About / Credits */}
-        {activeModal && INFO_MODALS[activeModal] && (
+        {activeModal && INFO_MODALS[activeModal] && (() => {
+          const v2ModalImg =
+            customTheme.hasLayeredV2 &&
+            (activeModal === 'about'
+              ? customTheme.assets.modalAbout
+              : activeModal === 'guide'
+              ? customTheme.assets.modalGuide
+              : activeModal === 'credits'
+              ? customTheme.assets.modalCredits
+              : null);
+          const modalSrc = v2ModalImg || customTheme.assets.modalFrame;
+
+          return (
           <div
             onClick={closeInfoModal}
             className="fixed inset-0 z-50 bg-black/80 backdrop-blur-md flex items-center justify-center p-4 sm:p-8 animate-fade-in"
@@ -379,13 +397,13 @@ export default function MainMenu({
             <div
               dir="rtl"
               onClick={(e) => e.stopPropagation()}
-              className="relative w-full max-w-4xl aspect-[16/10] animate-custom-badge-in"
+              className="relative w-full max-w-4xl aspect-[1817/1159] animate-custom-badge-in"
             >
               <img
-                src={customTheme.assets.modalFrame}
+                src={modalSrc}
                 alt=""
                 aria-hidden="true"
-                className="pointer-events-none absolute inset-0 w-full h-full object-fill drop-shadow-[0_24px_60px_rgba(0,0,0,0.9)]"
+                className="pointer-events-none absolute inset-0 w-full h-full object-fill drop-shadow-[0_24px_60px_rgba(0,0,0,0.92)]"
               />
               {/* Close X Hitbox Positioned Directly Over Artwork 'X' */}
               <button
@@ -429,31 +447,127 @@ export default function MainMenu({
                 </h2>
               </div>
 
-              {/* Modal Body Aligned Inside Frame Console Area */}
-              <div
-                className="absolute z-10 flex items-center justify-center p-4 sm:p-6 overflow-y-auto"
-                style={{
-                  left: customTheme.modalSlots?.bodySlot?.left || '6%',
-                  top: customTheme.modalSlots?.bodySlot?.top || '17%',
-                  width: customTheme.modalSlots?.bodySlot?.width || '88%',
-                  height: customTheme.modalSlots?.bodySlot?.height || '75%',
-                }}
-              >
-              <ul className="w-full space-y-3 sm:space-y-4 text-sm sm:text-lg text-white/95 font-hebrew font-semibold leading-relaxed bg-[#060916]/72 rounded-2xl p-5 sm:p-7 ring-1 ring-white/15 backdrop-blur-sm">
-                {INFO_MODALS[activeModal].items.map((line, i) => (
-                  <li key={i} className="flex items-start gap-3">
-                    <span
-                      className="mt-2 w-2.5 h-2.5 rounded-full shrink-0"
-                      style={{ backgroundColor: customTheme.accent, boxShadow: `0 0 10px ${customTheme.accent}` }}
-                    />
-                    <span>{line}</span>
-                  </li>
-                ))}
-              </ul>
-              </div>
+              {/* Icon-Aligned Content Layout for Decomposed V2 Modals */}
+              {v2ModalImg && activeModal === 'about' ? (
+                <div className="pointer-events-none absolute inset-0 z-10">
+                  {[
+                    {
+                      top: '22.8%',
+                      title: 'חוויית במה אינטראקטיבית חיה',
+                      desc: 'שתי קבוצות מתחרות זו בזו על המסך הגדול בזמן אמת — כל בחירה משנה את העלילה.',
+                    },
+                    {
+                      top: '45.5%',
+                      title: 'חיבור טלפוני מיידי לקהל',
+                      desc: 'המשתתפים מחייגים מהנייד, משויכים אוטומטית ומאוזנים בין קבוצת קליק לפייט.',
+                    },
+                    {
+                      top: '68.0%',
+                      title: 'עלילות מסתעפות ודרמטיות',
+                      desc: 'עשרות סצנות, דרכים קצרות וארוכות ומסלולי הפתעה עד לניצחון הסופי.',
+                    },
+                  ].map((row, idx) => (
+                    <div
+                      key={idx}
+                      dir="rtl"
+                      className="absolute flex flex-col justify-center px-4 sm:px-6 text-right"
+                      style={{ left: '6.5%', top: row.top, width: '67.5%', height: '18.5%' }}
+                    >
+                      <div
+                        className="font-display font-black text-[#a5f3fc] leading-tight"
+                        style={{ fontSize: 'clamp(0.85rem, 1.75vw, 1.35rem)', textShadow: '0 2px 8px rgba(0,0,0,0.95)' }}
+                      >
+                        {row.title}
+                      </div>
+                      <div
+                        className="font-hebrew font-semibold text-white/90 leading-snug mt-0.5"
+                        style={{ fontSize: 'clamp(0.68rem, 1.25vw, 0.98rem)' }}
+                      >
+                        {row.desc}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              ) : v2ModalImg && activeModal === 'guide' ? (
+                <div className="pointer-events-none absolute inset-0 z-10">
+                  {[
+                    { left: '8.5%', top: '44.5%', text: '1. חייגו למספר הטלפון שעל המסך' },
+                    { left: '51.8%', top: '44.5%', text: '2. שיוך אוטומטי לקליק או לפייט' },
+                    { left: '8.5%', top: '79.2%', text: '3. הקישו 1 או 2 בנייד בכל שאלה' },
+                    { left: '51.8%', top: '79.2%', text: '4. הרוב מכריע — הראשונים מנצחים!' },
+                  ].map((card, idx) => (
+                    <div
+                      key={idx}
+                      dir="rtl"
+                      className="absolute flex items-center justify-center px-3 text-center"
+                      style={{ left: card.left, top: card.top, width: '39.6%', height: '8.2%' }}
+                    >
+                      <span
+                        className="font-display font-black text-white truncate"
+                        style={{ fontSize: 'clamp(0.68rem, 1.35vw, 1.05rem)', textShadow: '0 2px 8px rgba(0,0,0,0.96)' }}
+                      >
+                        {card.text}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              ) : v2ModalImg && activeModal === 'credits' ? (
+                <div className="pointer-events-none absolute inset-0 z-10">
+                  {[
+                    { left: '8.2%', top: '38.8%', role: 'הפקה ובימוי סיפורים', name: 'צוות התוכן של ClickFight' },
+                    { left: '52.0%', top: '38.8%', role: 'פיתוח ומנוע המשחק', name: 'JKS GAMING • ClickFight Engine' },
+                    { left: '8.2%', top: '73.5%', role: 'עיצוב גרפי ואנימציה', name: 'סטודיו עיצוב ClickFight' },
+                    { left: '52.0%', top: '73.5%', role: 'סאונד, קריינות ומוזיקה', name: 'אולפן סאונד אינטראקטיבי' },
+                  ].map((card, idx) => (
+                    <div
+                      key={idx}
+                      dir="rtl"
+                      className="absolute flex flex-col items-center justify-center px-3 text-center gap-0.5"
+                      style={{ left: card.left, top: card.top, width: '39.8%', height: '14.5%' }}
+                    >
+                      <span
+                        className="font-display font-black text-[#a5f3fc] leading-none"
+                        style={{ fontSize: 'clamp(0.68rem, 1.25vw, 0.98rem)', textShadow: '0 1px 6px rgba(0,0,0,0.95)' }}
+                      >
+                        {card.role}
+                      </span>
+                      <span
+                        className="font-hebrew font-bold text-white/95 leading-tight"
+                        style={{ fontSize: 'clamp(0.66rem, 1.2vw, 0.94rem)' }}
+                      >
+                        {card.name}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                /* Fallback Modal Body Aligned Inside Frame Console Area */
+                <div
+                  className="absolute z-10 flex items-center justify-center p-4 sm:p-6 overflow-y-auto"
+                  style={{
+                    left: customTheme.modalSlots?.bodySlot?.left || '6%',
+                    top: customTheme.modalSlots?.bodySlot?.top || '17%',
+                    width: customTheme.modalSlots?.bodySlot?.width || '88%',
+                    height: customTheme.modalSlots?.bodySlot?.height || '75%',
+                  }}
+                >
+                  <ul className="w-full space-y-3 sm:space-y-4 text-sm sm:text-lg text-white/95 font-hebrew font-semibold leading-relaxed bg-[#060916]/72 rounded-2xl p-5 sm:p-7 ring-1 ring-white/15 backdrop-blur-sm">
+                    {INFO_MODALS[activeModal].items.map((line, i) => (
+                      <li key={i} className="flex items-start gap-3">
+                        <span
+                          className="mt-2 w-2.5 h-2.5 rounded-full shrink-0"
+                          style={{ backgroundColor: customTheme.accent, boxShadow: `0 0 10px ${customTheme.accent}` }}
+                        />
+                        <span>{line}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
             </div>
           </div>
-        )}
+          );
+        })()}
       </div>
     );
   }

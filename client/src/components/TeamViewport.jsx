@@ -1095,7 +1095,13 @@ export default function TeamViewport({
               }`}
             >
               <img
-                src={customTheme.assets.questionBanner}
+                src={
+                  customTheme.hasLayeredV2
+                    ? isClick
+                      ? customTheme.assets.gameplayQClick
+                      : customTheme.assets.gameplayQFight
+                    : customTheme.assets.questionBanner
+                }
                 alt=""
                 aria-hidden="true"
                 className="pointer-events-none absolute inset-0 w-full h-full object-fill drop-shadow-[0_14px_34px_rgba(0,0,0,0.88)]"
@@ -1335,7 +1341,140 @@ export default function TeamViewport({
       {phase === 'main' &&
         votingActive &&
         !gameWinner &&
-        (customTheme ? (
+        (customTheme?.hasLayeredV2 ? (() => {
+          // Layered V2 per-team choice HUD: Click (Blue) has 1 on Left, 2 on Right; Fight (Crimson) has 2 on Left, 1 on Right
+          const leftOpt = isClick
+            ? { num: 1, label: choice1Label, pct: displayPct1 }
+            : { num: 2, label: choice2Label, pct: displayPct2 };
+          const rightOpt = isClick
+            ? { num: 2, label: choice2Label, pct: displayPct2 }
+            : { num: 1, label: choice1Label, pct: displayPct1 };
+          const sideGlow = isClick ? '#22d3ee' : '#f43f5e';
+          const barImg = isClick
+            ? customTheme.assets.gameplayChoiceClick
+            : customTheme.assets.gameplayChoiceFight;
+
+          return (
+          <div
+            data-testid={`voting-overlay-${team}`}
+            className="absolute inset-0 z-30 pointer-events-none flex flex-col justify-end items-center px-2 sm:px-4 pb-2 sm:pb-4"
+          >
+            <div className="animate-custom-choice-up relative w-full max-w-[760px] aspect-[1241/360] pointer-events-auto select-none">
+              <img
+                src={barImg}
+                alt=""
+                aria-hidden="true"
+                className="pointer-events-none absolute inset-0 w-full h-full object-fill drop-shadow-[0_14px_38px_rgba(0,0,0,0.92)]"
+              />
+
+              {/* LEFT WING SLOT (Matches Left Numbered Circle on Team Artwork) */}
+              <button
+                type="button"
+                data-no-click-sfx="true"
+                onClick={() => onQuickVote?.(team, leftOpt.num)}
+                onMouseEnter={() => sfx.hover()}
+                aria-label={leftOpt.label}
+                data-testid={`vote-bar-${team}-${leftOpt.num}`}
+                className="custom-layer-btn absolute left-[15.5%] top-[16%] w-[27.5%] h-[68%] rounded-lg flex flex-col justify-center px-2 sm:px-3 gap-1 cursor-pointer focus:outline-none"
+              >
+                <div dir="rtl" className="flex items-center justify-between gap-1.5 w-full">
+                  <span className="font-display font-black text-white text-xs sm:text-sm md:text-base leading-tight truncate drop-shadow-[0_2px_6px_rgba(0,0,0,0.98)]">
+                    {leftOpt.label}
+                  </span>
+                  <span
+                    data-testid={`vote-pct-${team}-${leftOpt.num}`}
+                    dir="ltr"
+                    className="shrink-0 font-hud font-black text-xs sm:text-base tabular-nums text-white"
+                    style={{ textShadow: `0 0 10px ${sideGlow}` }}
+                  >
+                    {leftOpt.pct}%
+                  </span>
+                </div>
+                <div className="w-full h-1.5 rounded-full bg-black/60 overflow-hidden">
+                  <div
+                    className="h-full rounded-full transition-all duration-300 ease-out"
+                    style={{
+                      width: `${totalVotes === 0 ? 0 : leftOpt.pct}%`,
+                      backgroundColor: sideGlow,
+                      boxShadow: `0 0 10px ${sideGlow}`,
+                    }}
+                  />
+                </div>
+              </button>
+
+              {/* CENTER CIRCULAR TIMER OVER STOPWATCH ICON */}
+              <div className="pointer-events-none absolute left-1/2 top-[56%] -translate-x-1/2 -translate-y-1/2 w-[14%] aspect-square flex items-center justify-center">
+                <svg className="w-[88%] h-[88%] -rotate-90" viewBox="0 0 64 64">
+                  <circle
+                    cx="32"
+                    cy="32"
+                    r={ringRadius}
+                    fill="none"
+                    stroke="rgba(255,255,255,0.16)"
+                    strokeWidth="4"
+                  />
+                  <circle
+                    cx="32"
+                    cy="32"
+                    r={ringRadius}
+                    fill="none"
+                    stroke={isUrgent ? '#FACC15' : sideGlow}
+                    strokeWidth="4.5"
+                    strokeLinecap="round"
+                    strokeDasharray={ringCircumference}
+                    strokeDashoffset={ringOffset}
+                    className="transition-all duration-100"
+                  />
+                </svg>
+                <span
+                  data-testid={`timer-${team}`}
+                  className={`absolute font-hud font-black text-sm sm:text-lg md:text-xl tabular-nums leading-none ${
+                    isUrgent ? 'text-[#FACC15] animate-pulse' : 'text-white'
+                  }`}
+                  style={{ textShadow: `0 2px 10px rgba(0,0,0,0.98), 0 0 12px ${sideGlow}` }}
+                >
+                  {timeLeftSec}
+                </span>
+              </div>
+
+              {/* RIGHT WING SLOT (Matches Right Numbered Circle on Team Artwork) */}
+              <button
+                type="button"
+                data-no-click-sfx="true"
+                onClick={() => onQuickVote?.(team, rightOpt.num)}
+                onMouseEnter={() => sfx.hover()}
+                aria-label={rightOpt.label}
+                data-testid={`vote-bar-${team}-${rightOpt.num}`}
+                className="custom-layer-btn absolute right-[15.5%] top-[16%] w-[27.5%] h-[68%] rounded-lg flex flex-col justify-center px-2 sm:px-3 gap-1 cursor-pointer focus:outline-none"
+              >
+                <div dir="rtl" className="flex items-center justify-between gap-1.5 w-full">
+                  <span className="font-display font-black text-white text-xs sm:text-sm md:text-base leading-tight truncate drop-shadow-[0_2px_6px_rgba(0,0,0,0.98)]">
+                    {rightOpt.label}
+                  </span>
+                  <span
+                    data-testid={`vote-pct-${team}-${rightOpt.num}`}
+                    dir="ltr"
+                    className="shrink-0 font-hud font-black text-xs sm:text-base tabular-nums text-white"
+                    style={{ textShadow: `0 0 10px ${sideGlow}` }}
+                  >
+                    {rightOpt.pct}%
+                  </span>
+                </div>
+                <div className="w-full h-1.5 rounded-full bg-black/60 overflow-hidden">
+                  <div
+                    className="h-full rounded-full transition-all duration-300 ease-out"
+                    style={{
+                      width: `${totalVotes === 0 ? 0 : rightOpt.pct}%`,
+                      backgroundColor: sideGlow,
+                      boxShadow: `0 0 10px ${sideGlow}`,
+                    }}
+                  />
+                </div>
+              </button>
+            </div>
+          </div>
+          );
+        })() : customTheme ? (
           <div
             data-testid={`voting-overlay-${team}`}
             className="absolute inset-0 z-30 pointer-events-none flex flex-col justify-end items-center px-2 sm:px-4 pb-2 sm:pb-4"

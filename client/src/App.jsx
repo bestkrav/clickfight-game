@@ -742,6 +742,7 @@ export default function App() {
         progress={loader.progress}
         targetScreen={loader.targetScreen}
         statusText={loader.statusText}
+        themeId={settings.themeId}
       />
 
       {/* Initial Splash / Loading Screen preloads critical UI assets & fades out smoothly over MainMenu */}
@@ -749,6 +750,7 @@ export default function App() {
         <SplashLoading
           customLogoUrl={settings.customLogoUrl}
           customBackgroundUrl={settings.customBackgroundUrl}
+          themeId={settings.themeId}
           onComplete={() => {
             sfx.screenReveal();
             setShowSplash(false);

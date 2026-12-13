@@ -159,11 +159,19 @@ export default function Screen1Home({ stories, settings, onBack, onSelectStory }
       {customTheme ? (
         <div className="pointer-events-none fixed inset-0 z-0 overflow-hidden">
           <img
-            src={customTheme.assets.stories}
+            src={customTheme.assets.arenaBg || customTheme.assets.stories}
             alt=""
-            className="w-full h-full object-cover blur-sm scale-105 opacity-35 animate-custom-bg-breathe"
+            className="w-full h-full object-cover scale-105 opacity-55 animate-custom-bg-breathe"
           />
-          <div className="absolute inset-0 bg-gradient-to-b from-[#040610]/70 via-[#060918]/55 to-[#04050e]/88" />
+          <div className="absolute inset-0 bg-gradient-to-b from-[#040814]/70 via-[#050a18]/55 to-[#040610]/88" />
+          {customTheme.hasLayeredV2 && customTheme.assets.storiesFrame && (
+            <img
+              src={customTheme.assets.storiesFrame}
+              alt=""
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-0 w-full h-full object-fill opacity-95"
+            />
+          )}
         </div>
       ) : (
         !isArcade && !isGlass3D && <BrandBackground customBackgroundUrl={settings?.customBackgroundUrl} />
@@ -194,17 +202,43 @@ export default function Screen1Home({ stories, settings, onBack, onSelectStory }
         />
       </div>
 
-      <div className="relative z-[2]">
-        <HudTopFrame />
-      </div>
+      {!customTheme?.hasLayeredV2 && (
+        <div className="relative z-[2]">
+          <HudTopFrame />
+        </div>
+      )}
 
-      {/* Corner brackets */}
-      <span className="pointer-events-none fixed bottom-5 left-5 z-[2] w-7 h-7 border-b-2 border-l-2 border-white/35" />
-      <span className="pointer-events-none fixed bottom-5 right-5 z-[2] w-7 h-7 border-b-2 border-r-2 border-white/35" />
-      <span className="pointer-events-none fixed top-5 left-5 z-[2] w-5 h-5 border-t-2 border-l-2 border-white/25" />
-      <span className="pointer-events-none fixed top-5 right-5 z-[2] w-5 h-5 border-t-2 border-r-2 border-white/25" />
+      {/* Corner brackets (skipped when layered v2 frame supplies its own border) */}
+      {!customTheme?.hasLayeredV2 && (
+        <>
+          <span className="pointer-events-none fixed bottom-5 left-5 z-[2] w-7 h-7 border-b-2 border-l-2 border-white/35" />
+          <span className="pointer-events-none fixed bottom-5 right-5 z-[2] w-7 h-7 border-b-2 border-r-2 border-white/35" />
+          <span className="pointer-events-none fixed top-5 left-5 z-[2] w-5 h-5 border-t-2 border-l-2 border-white/25" />
+          <span className="pointer-events-none fixed top-5 right-5 z-[2] w-5 h-5 border-t-2 border-r-2 border-white/25" />
+        </>
+      )}
 
-      {onBack && (
+      {onBack && customTheme?.hasLayeredV2 && customTheme.assets.storiesBack ? (
+        <button
+          type="button"
+          onClick={() => {
+            sfx.click();
+            onBack();
+          }}
+          onMouseEnter={() => sfx.hover()}
+          data-no-click-sfx="true"
+          aria-label="חזרה לתפריט הראשי"
+          data-testid="stories-back-btn"
+          className="custom-layer-btn fixed top-[2.6%] left-[2.2%] z-40 w-[clamp(56px,6.8vw,108px)] aspect-[258/185] flex items-center justify-center cursor-pointer focus:outline-none"
+        >
+          <img
+            src={customTheme.assets.storiesBack}
+            alt="חזרה"
+            draggable={false}
+            className="pointer-events-none w-full h-full object-contain drop-shadow-[0_0_14px_rgba(34,211,238,0.65)]"
+          />
+        </button>
+      ) : onBack ? (
         <div className="fixed top-6 right-6 z-40">
           <button
             type="button"
@@ -217,14 +251,57 @@ export default function Screen1Home({ stories, settings, onBack, onSelectStory }
             <ArrowRight className="w-5 h-5" strokeWidth={1.9} />
           </button>
         </div>
-      )}
+      ) : null}
 
       {/* Always-lit animated header logo */}
       <header className="relative z-20 pt-3 sm:pt-4 flex items-center justify-center">
-        <div className="origin-top scale-[0.78] sm:scale-90 drop-shadow-[0_0_30px_rgba(168,85,247,0.7)]">
-          <BrandLogo customLogoUrl={settings?.customLogoUrl} size="hero" />
-        </div>
+        {customTheme?.hasLayeredV2 && customTheme.assets.logoOnly && !settings?.customLogoUrl ? (
+          <img
+            src={customTheme.assets.logoOnly}
+            alt="FIGHT CLICK"
+            draggable={false}
+            className="h-14 sm:h-16 md:h-20 w-auto object-contain drop-shadow-[0_0_24px_rgba(34,211,238,0.65)]"
+          />
+        ) : (
+          <div className="origin-top scale-[0.78] sm:scale-90 drop-shadow-[0_0_30px_rgba(168,85,247,0.7)]">
+            <BrandLogo customLogoUrl={settings?.customLogoUrl} size="hero" />
+          </div>
+        )}
       </header>
+
+      {/* Left & Right Interactive Navigation Arrows for Layered Theme 1 */}
+      {customTheme?.hasLayeredV2 && total > 1 && (
+        <>
+          <button
+            type="button"
+            onClick={() => stepCarousel(-1)}
+            onMouseEnter={() => sfx.hover()}
+            aria-label="סיפור קודם"
+            className="custom-layer-btn fixed left-[2.2%] top-1/2 -translate-y-1/2 z-40 w-[clamp(36px,4.2vw,68px)] aspect-[123/182] flex items-center justify-center cursor-pointer focus:outline-none"
+          >
+            <img
+              src={customTheme.assets.storiesArrowLeft}
+              alt=""
+              draggable={false}
+              className="pointer-events-none w-full h-full object-contain drop-shadow-[0_0_16px_rgba(34,211,238,0.8)]"
+            />
+          </button>
+          <button
+            type="button"
+            onClick={() => stepCarousel(1)}
+            onMouseEnter={() => sfx.hover()}
+            aria-label="סיפור הבא"
+            className="custom-layer-btn fixed right-[2.2%] top-1/2 -translate-y-1/2 z-40 w-[clamp(36px,4.2vw,68px)] aspect-[123/183] flex items-center justify-center cursor-pointer focus:outline-none"
+          >
+            <img
+              src={customTheme.assets.storiesArrowRight}
+              alt=""
+              draggable={false}
+              className="pointer-events-none w-full h-full object-contain drop-shadow-[0_0_16px_rgba(34,211,238,0.8)]"
+            />
+          </button>
+        </>
+      )}
 
       <main className="relative z-20 flex-1 flex flex-col items-center justify-center pb-10">
         {total === 0 ? (
@@ -355,9 +432,15 @@ export default function Screen1Home({ stories, settings, onBack, onSelectStory }
                             )}
                           </div>
 
-                          {/* Actual Extracted Story Card Frame PNG On Top */}
+                          {/* Actual Extracted Story Card Frame PNG On Top (Active Purple vs Side Cyan in Layered V2) */}
                           <img
-                            src={customTheme.assets.storyCardFrame}
+                            src={
+                              customTheme.hasLayeredV2
+                                ? isCenter
+                                  ? customTheme.assets.storyCardActive
+                                  : customTheme.assets.storyCardSide
+                                : customTheme.assets.storyCardFrame
+                            }
                             alt=""
                             aria-hidden="true"
                             className="pointer-events-none relative z-10 w-full h-full object-fill"

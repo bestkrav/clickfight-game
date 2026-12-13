@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { sfx } from '../soundEffects.js';
+import { getCustomImageTheme } from '../customThemes.js';
 
 export function AnimatedChevrons({ direction = 'right', className = '', color = '#d8b4fe' }) {
   const isLeft = direction === 'left';
@@ -47,9 +48,11 @@ function preloadImageAsset(src) {
   });
 }
 
-export default function SplashLoading({ customLogoUrl, customBackgroundUrl, onComplete }) {
+export default function SplashLoading({ customLogoUrl, customBackgroundUrl, themeId, onComplete }) {
   const [progress, setProgress] = useState(8);
   const [fadingOut, setFadingOut] = useState(false);
+  const customTheme = getCustomImageTheme(themeId);
+  const useCustomTrophyLoader = Boolean(customTheme?.assets?.logoLoading);
 
   useEffect(() => {
     let cancelled = false;
@@ -61,6 +64,10 @@ export default function SplashLoading({ customLogoUrl, customBackgroundUrl, onCo
       '/assets/title-logo.png',
       '/assets/bg-main.jpg',
     ];
+    if (customTheme?.assets?.logoLoading) criticalAssets.push(customTheme.assets.logoLoading);
+    if (customTheme?.assets?.logoOnly) criticalAssets.push(customTheme.assets.logoOnly);
+    if (customTheme?.assets?.arenaBg) criticalAssets.push(customTheme.assets.arenaBg);
+    if (customTheme?.assets?.home) criticalAssets.push(customTheme.assets.home);
     if (customLogoUrl && !/\.(mp4|webm|mov|m4v|ogg)(\?.*)?$/i.test(customLogoUrl)) {
       criticalAssets.push(customLogoUrl);
     }
@@ -121,24 +128,43 @@ export default function SplashLoading({ customLogoUrl, customBackgroundUrl, onCo
         fadingOut ? 'opacity-0 pointer-events-none' : 'opacity-100'
       }`}
     >
-      {/* Clean Minimal Center: Only Mascot Logo + Sleek Progress Bar */}
+      {useCustomTrophyLoader && customTheme.assets.arenaBg && (
+        <div className="pointer-events-none absolute inset-0 z-0 overflow-hidden">
+          <img
+            src={customTheme.assets.arenaBg}
+            alt=""
+            className="w-full h-full object-cover opacity-55 scale-105 animate-custom-bg-breathe"
+          />
+          <div className="absolute inset-0 bg-[radial-gradient(ellipse_70%_60%_at_50%_48%,rgba(10,16,32,0.35)_0%,rgba(4,7,16,0.92)_100%)]" />
+        </div>
+      )}
+
+      {/* Clean Minimal Center: Only Mascot/Trophy Logo + Sleek Progress Bar */}
       <div className="relative z-10 flex flex-col items-center gap-8 px-6">
         <img
-          src="/assets/mascot-logo.png"
+          src={useCustomTrophyLoader ? customTheme.assets.logoLoading : '/assets/mascot-logo.png'}
           alt="ClickFight"
           decoding="sync"
           loading="eager"
           data-testid="splash-mascot-logo"
-          className="w-[min(58vw,360px)] sm:w-[min(36vw,410px)] h-auto object-contain animate-mascot-breath"
+          className={
+            useCustomTrophyLoader
+              ? 'w-[min(74vw,560px)] sm:w-[min(52vw,640px)] h-auto object-contain animate-custom-logo-float'
+              : 'w-[min(58vw,360px)] sm:w-[min(36vw,410px)] h-auto object-contain animate-mascot-breath'
+          }
         />
 
         <div
           dir="ltr"
           data-testid="splash-progress-bar"
-          className="w-64 sm:w-80 h-[4px] rounded-full bg-white/15 overflow-hidden ring-1 ring-white/10"
+          className="w-64 sm:w-80 h-[5px] rounded-full bg-white/15 overflow-hidden ring-1 ring-white/15"
         >
           <div
-            className="h-full rounded-full bg-gradient-to-r from-[#a855f7] via-[#7c3aed] to-[#22d3ee] shadow-[0_0_16px_rgba(34,211,238,0.85)] transition-[width] duration-300 ease-out"
+            className={`h-full rounded-full transition-[width] duration-300 ease-out ${
+              useCustomTrophyLoader
+                ? 'bg-gradient-to-r from-[#22d3ee] via-[#a855f7] to-[#f43f5e] shadow-[0_0_18px_rgba(34,211,238,0.9)]'
+                : 'bg-gradient-to-r from-[#a855f7] via-[#7c3aed] to-[#22d3ee] shadow-[0_0_16px_rgba(34,211,238,0.85)]'
+            }`}
             style={{ width: `${progress}%` }}
           />
         </div>

@@ -717,8 +717,72 @@ export default function Screen4SplitGame({
           />
         )}
       </div>
+      {/* ===================== LAYERED V2 GAMEPLAY FRAME + CORNER TEAM BADGES ===================== */}
+      {!winner && getCustomImageTheme(settings?.themeId)?.hasLayeredV2 && (() => {
+        const ct = getCustomImageTheme(settings?.themeId);
+        return (
+          <div className="pointer-events-none fixed inset-0 z-30 select-none overflow-hidden">
+            <img
+              src={ct.assets.gameplayFrame}
+              alt=""
+              aria-hidden="true"
+              className="w-full h-full object-fill opacity-95"
+            />
+            {/* Top-Left Corner Badge: Team Click (Blue) */}
+            <div
+              className="absolute top-0 left-0 w-[min(25vw,320px)] aspect-[649/221] flex items-center"
+              style={{ paddingLeft: '28%', paddingBottom: '12%' }}
+            >
+              <img
+                src={ct.assets.gameplayCornerClick}
+                alt=""
+                aria-hidden="true"
+                className="absolute inset-0 w-full h-full object-fill"
+              />
+              <span
+                className="relative z-10 font-display font-black text-[#a5f3fc] tracking-wider truncate"
+                style={{ fontSize: 'clamp(0.85rem, 1.55vw, 1.35rem)', textShadow: '0 2px 8px rgba(0,0,0,0.95), 0 0 14px #22d3ee' }}
+              >
+                קליק
+              </span>
+            </div>
+            {/* Top-Right Corner Badge: Team Fight (Crimson) */}
+            <div
+              className="absolute top-0 right-0 w-[min(25vw,320px)] aspect-[648/221] flex items-center justify-end"
+              style={{ paddingRight: '28%', paddingBottom: '12%' }}
+            >
+              <img
+                src={ct.assets.gameplayCornerFight}
+                alt=""
+                aria-hidden="true"
+                className="absolute inset-0 w-full h-full object-fill"
+              />
+              <span
+                className="relative z-10 font-display font-black text-[#fda4af] tracking-wider truncate"
+                style={{ fontSize: 'clamp(0.85rem, 1.55vw, 1.35rem)', textShadow: '0 2px 8px rgba(0,0,0,0.95), 0 0 14px #f43f5e' }}
+              >
+                פייט
+              </span>
+            </div>
+          </div>
+        );
+      })()}
+
       {/* ===================== VS SHIELD + THIN NEON ENERGY LINE (Theme 3: 3D Metallic-Glass Prism | Default: Neon Shield) ===================== */}
       {!winner && (
+        getCustomImageTheme(settings?.themeId)?.hasLayeredV2 ? (
+          <div
+            dir="ltr"
+            data-testid="center-team-header"
+            className="pointer-events-none fixed inset-y-0 left-1/2 -translate-x-1/2 z-40 flex items-start justify-center select-none animate-custom-vs-slam"
+          >
+            <img
+              src={getCustomImageTheme(settings?.themeId).assets.gameplayVsDivider}
+              alt="VS"
+              className="h-full w-auto max-w-none object-contain animate-custom-vs-pulse"
+            />
+          </div>
+        ) : (
         <div
           dir="ltr"
           data-testid="center-team-header"
@@ -857,6 +921,7 @@ export default function Screen4SplitGame({
             </div>
           </div>
         </div>
+        )
       )}
 
       {/* ===================== OPENING TEAM-SIDE INTRO OVERLAY ("קליק" LEFT / "פייט" RIGHT) ===================== */}

@@ -147,6 +147,7 @@ export default function Screen2Lobby({
 
   if (customTheme) {
     const ls = customTheme.lobbySlots;
+    const isLayeredV2 = Boolean(customTheme.hasLayeredV2);
     const isT1 = customTheme.id === 'custom-1';
     const isT2 = customTheme.id === 'custom-2';
     const slotPadLeft = isT1 ? '34%' : isT2 ? '20%' : '22%';
@@ -155,11 +156,23 @@ export default function Screen2Lobby({
       const totalCells = (panel.cols || 1) * (panel.rows || 6);
       const cells = Array.from({ length: totalCells }, (_, i) => i);
       const overflow = Math.max(0, count - totalCells);
+      const cardImg =
+        isLayeredV2
+          ? teamKey === 'click'
+            ? customTheme.assets.lobbyCardBlue
+            : customTheme.assets.lobbyCardRed
+          : null;
+      const plusImg =
+        isLayeredV2
+          ? teamKey === 'click'
+            ? customTheme.assets.lobbyPlusBlue
+            : customTheme.assets.lobbyPlusRed
+          : null;
 
       return (
         <div
           dir="ltr"
-          className="absolute"
+          className="absolute z-10"
           style={{
             left: panel.left,
             top: panel.top,
@@ -168,7 +181,7 @@ export default function Screen2Lobby({
           }}
         >
           <div
-            className="w-full h-full grid gap-[3%]"
+            className="w-full h-full grid gap-[2.8%]"
             style={{
               gridTemplateColumns: `repeat(${panel.cols || 1}, minmax(0, 1fr))`,
               gridTemplateRows: `repeat(${panel.rows || 6}, minmax(0, 1fr))`,
@@ -178,16 +191,33 @@ export default function Screen2Lobby({
               const callerNum = callersList[idx];
               const isFilled = idx < count;
               const isOverflowCell = overflow > 0 && idx === totalCells - 1;
+              const cellArt = isOverflowCell && plusImg ? plusImg : cardImg;
+
               return (
                 <div
-                  key={idx}
-                  className="relative flex items-center justify-center rounded-md overflow-hidden"
+                  key={`${teamKey}-${idx}-${isFilled ? 'on' : 'off'}`}
+                  className={`relative flex items-center justify-center rounded-md overflow-hidden transition-all duration-300 ${
+                    isLayeredV2
+                      ? isFilled
+                        ? 'opacity-100 animate-custom-caller-pop'
+                        : 'opacity-40'
+                      : ''
+                  }`}
                   style={{ paddingLeft: slotPadLeft, paddingRight: '6%' }}
                 >
+                  {cellArt && (
+                    <img
+                      src={cellArt}
+                      alt=""
+                      aria-hidden="true"
+                      draggable={false}
+                      className="pointer-events-none absolute inset-0 w-full h-full object-fill"
+                    />
+                  )}
                   {isFilled ? (
                     <span
                       dir="ltr"
-                      className={`font-lobby font-black tracking-wide truncate animate-custom-badge-in ${
+                      className={`relative z-10 font-lobby font-black tracking-wide truncate ${
                         isOverflowCell ? 'text-[#FFE600]' : 'text-white'
                       }`}
                       style={{
@@ -198,7 +228,7 @@ export default function Screen2Lobby({
                       {isOverflowCell ? `+${overflow + 1}` : callerNum || `#${idx + 1}`}
                     </span>
                   ) : (
-                    <span className="font-lobby text-[9px] sm:text-[11px] text-white/25 tracking-widest">
+                    <span className="relative z-10 font-lobby text-[9px] sm:text-[11px] text-white/30 tracking-widest">
                       {String(idx + 1).padStart(2, '0')}
                     </span>
                   )}
@@ -237,19 +267,61 @@ export default function Screen2Lobby({
         className="w-full h-screen relative flex items-center justify-center overflow-hidden select-none bg-[#05060e]"
       >
         <img
-          src={customTheme.assets.lobby}
+          src={customTheme.assets.arenaBg || customTheme.assets.lobby}
           alt=""
           aria-hidden="true"
-          className="pointer-events-none fixed inset-0 w-full h-full object-cover blur-xl scale-110 opacity-45"
+          className="pointer-events-none fixed inset-0 w-full h-full object-cover blur-md scale-105 opacity-55"
         />
 
         {/* Responsive 16:9 Stage locked 1:1 to artwork coordinates */}
         <div className="relative w-full h-full max-w-full max-h-full aspect-video mx-auto overflow-hidden shadow-[0_0_80px_rgba(0,0,0,0.92)]">
-          <img
-            src={customTheme.assets.lobby}
-            alt={customTheme.name}
-            className="pointer-events-none w-full h-full object-fill"
-          />
+          {isLayeredV2 ? (
+            <>
+              {/* Real Arena Backdrop + Dual Team Energy Glows */}
+              <img
+                src={customTheme.assets.arenaBg}
+                alt=""
+                aria-hidden="true"
+                className="pointer-events-none absolute inset-0 w-full h-full object-cover animate-custom-bg-breathe opacity-80"
+              />
+              <div
+                aria-hidden="true"
+                className="pointer-events-none absolute inset-0"
+                style={{
+                  background:
+                    'radial-gradient(ellipse 46% 65% at 22% 52%, rgba(34,211,238,0.22), transparent 72%), radial-gradient(ellipse 46% 65% at 78% 52%, rgba(244,63,94,0.22), transparent 72%), linear-gradient(180deg, rgba(4,8,18,0.58) 0%, rgba(4,7,15,0.78) 100%)',
+                }}
+              />
+              {/* Outer Cyber Frame Layer */}
+              <img
+                src={customTheme.assets.lobbyFrame}
+                alt=""
+                aria-hidden="true"
+                className="pointer-events-none absolute inset-0 w-full h-full object-fill z-[2]"
+              />
+              {/* Circuit FX & Center Laser Divider Layer */}
+              <img
+                src={customTheme.assets.lobbyFx}
+                alt=""
+                aria-hidden="true"
+                className="pointer-events-none absolute inset-0 w-full h-full object-fill z-[3] opacity-90"
+              />
+              {/* Top Phone Number Banner Layer */}
+              <img
+                src={customTheme.assets.lobbyTopBanner}
+                alt=""
+                aria-hidden="true"
+                className="pointer-events-none absolute z-[4] object-fill drop-shadow-[0_10px_28px_rgba(0,0,0,0.85)]"
+                style={{ left: '30.9%', top: '1.6%', width: '38.2%', height: '20.6%' }}
+              />
+            </>
+          ) : (
+            <img
+              src={customTheme.assets.lobby}
+              alt={customTheme.name}
+              className="pointer-events-none w-full h-full object-fill"
+            />
+          )}
 
           {/* Live Phone Number Inside Top Artwork Frame */}
           <div
