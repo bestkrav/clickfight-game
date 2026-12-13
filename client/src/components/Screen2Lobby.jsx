@@ -130,6 +130,189 @@ export default function Screen2Lobby({
 
   const clickPopups = joinPopups.filter((p) => p.team === 'click');
   const fightPopups = joinPopups.filter((p) => p.team === 'fight');
+  const isArcade = settings?.themeId === 'theme2';
+
+  if (isArcade) {
+    return (
+      <div
+        data-testid="screen-lobby"
+        className="min-h-screen relative flex flex-col justify-between overflow-hidden select-none arcade-arena-bg"
+      >
+        {storyLobbyImage && (
+          <div className="pointer-events-none fixed inset-0 z-0 overflow-hidden">
+            <img src={storyLobbyImage} alt="רקע לובי" className="w-full h-full object-cover opacity-40" />
+            <div className="absolute inset-0 bg-gradient-to-b from-[#0b0a14]/85 via-[#16102b]/75 to-[#08070e]/95" />
+          </div>
+        )}
+        <div className="pointer-events-none fixed inset-0 z-[1] arcade-grid-overlay opacity-60" />
+
+        {/* Back Button Top-Right */}
+        <div className="fixed top-6 right-6 z-30">
+          <button
+            type="button"
+            onClick={onBack}
+            data-no-click-sfx="true"
+            aria-label="חזרה"
+            data-testid="lobby-back-btn"
+            className="arcade-skew bg-[#08070e] hover:bg-white text-white hover:text-black border border-white/25 px-4 py-2.5 transition-all"
+          >
+            <ArrowRight className="w-5 h-5 arcade-unskew" strokeWidth={2.2} />
+          </button>
+        </div>
+
+        <main className="relative z-10 flex-1 flex flex-col items-center justify-between px-6 pt-10 pb-10 sm:pt-12 sm:pb-12">
+          {/* TOP: Angular Double-Bordered Event Header HUD Card for Phone Number */}
+          <div className="flex flex-col items-center gap-3 text-center w-full max-w-4xl">
+            <div className="arcade-skew bg-[#b81dff] text-white px-6 py-1 shadow-[0_0_20px_rgba(184,29,255,0.65)]">
+              <span className="arcade-unskew flex items-center gap-2 text-sm sm:text-base font-black italic tracking-wider">
+                <PhoneCall className="w-4 h-4" />
+                <span>חייגו עכשיו להצטרפות למשחק</span>
+              </span>
+            </div>
+
+            <div className="relative w-full max-w-3xl arcade-chamfer bg-[#08070e]/90 border-2 border-[#00f0ff]/80 px-6 sm:px-12 py-4 shadow-[0_0_36px_rgba(0,240,255,0.28),0_0_60px_rgba(184,29,255,0.25)]">
+              <div className="pointer-events-none absolute inset-y-0 left-0 w-3 bg-[#00f0ff]" />
+              <div className="pointer-events-none absolute inset-y-0 right-0 w-3 bg-[#ff007f]" />
+              <div
+                dir="ltr"
+                data-testid="lobby-phone-number"
+                className="arcade-num text-5xl sm:text-7xl md:text-8xl lg:text-[6.2rem] text-white tracking-[0.06em] select-all leading-none drop-shadow-[0_4px_16px_rgba(0,0,0,0.95)]"
+              >
+                {settings?.phoneNumber || '077-800-5590'}
+              </div>
+            </div>
+
+            {settings?.ivrPrompt && (
+              <div className="arcade-skew bg-[#08070e] border border-white/20 px-6 py-2 max-w-2xl">
+                <p className="arcade-unskew text-sm sm:text-base text-white font-bold tracking-wide">
+                  {settings.ivrPrompt}
+                </p>
+              </div>
+            )}
+          </div>
+
+          {/* MIDDLE: Two Symmetrical Sharp Asphalt Garage Stat Cards (Left = קליק Cyan, Right = פייט Magenta) */}
+          <div dir="ltr" className="w-full max-w-4xl grid grid-cols-2 gap-6 sm:gap-12 my-auto py-6">
+            {/* LEFT: קליק (#00F0FF) */}
+            <div
+              dir="rtl"
+              className="relative arcade-chamfer bg-[#0c0a18]/90 border border-white/20 border-t-[5px] border-t-[#00f0ff] p-6 sm:p-8 flex flex-col items-center gap-3 shadow-[0_18px_45px_rgba(0,0,0,0.75)]"
+            >
+              <div className="pointer-events-none absolute -top-9 left-1/2 w-0 h-0 z-30">
+                {clickPopups.map((popup) => (
+                  <div
+                    key={popup.uid}
+                    dir="ltr"
+                    data-testid="caller-join-popup-click"
+                    style={{ left: `${popup.dx}px` }}
+                    className="absolute top-0 whitespace-nowrap animate-caller-pop arcade-skew bg-[#00f0ff] text-black px-3 py-1 text-xs sm:text-sm font-black shadow-[0_0_20px_rgba(0,240,255,0.8)]"
+                  >
+                    <span className="arcade-unskew block">+{popup.label}</span>
+                  </div>
+                ))}
+              </div>
+
+              <span className="arcade-title text-4xl sm:text-5xl md:text-6xl text-[#00f0ff] drop-shadow-[0_0_18px_rgba(0,240,255,0.65)]">
+                קליק
+              </span>
+              <div className="w-full h-[2px] bg-gradient-to-r from-transparent via-[#00f0ff]/60 to-transparent" />
+              <span
+                key={`count-click-${clickPulse}`}
+                data-testid="lobby-click-count"
+                className={`arcade-num text-7xl sm:text-8xl md:text-9xl text-white leading-none ${
+                  clickPulse > 0 ? 'animate-counter-pop' : ''
+                }`}
+              >
+                {lobby.click}
+              </span>
+            </div>
+
+            {/* RIGHT: פייט (#FF007F) */}
+            <div
+              dir="rtl"
+              className="relative arcade-chamfer bg-[#0c0a18]/90 border border-white/20 border-t-[5px] border-t-[#ff007f] p-6 sm:p-8 flex flex-col items-center gap-3 shadow-[0_18px_45px_rgba(0,0,0,0.75)]"
+            >
+              <div className="pointer-events-none absolute -top-9 left-1/2 w-0 h-0 z-30">
+                {fightPopups.map((popup) => (
+                  <div
+                    key={popup.uid}
+                    dir="ltr"
+                    data-testid="caller-join-popup-fight"
+                    style={{ left: `${popup.dx}px` }}
+                    className="absolute top-0 whitespace-nowrap animate-caller-pop arcade-skew bg-[#ff007f] text-white px-3 py-1 text-xs sm:text-sm font-black shadow-[0_0_20px_rgba(255,0,127,0.8)]"
+                  >
+                    <span className="arcade-unskew block">+{popup.label}</span>
+                  </div>
+                ))}
+              </div>
+
+              <span className="arcade-title text-4xl sm:text-5xl md:text-6xl text-[#ff007f] drop-shadow-[0_0_18px_rgba(255,0,127,0.65)]">
+                פייט
+              </span>
+              <div className="w-full h-[2px] bg-gradient-to-r from-transparent via-[#ff007f]/60 to-transparent" />
+              <span
+                key={`count-fight-${fightPulse}`}
+                data-testid="lobby-fight-count"
+                className={`arcade-num text-7xl sm:text-8xl md:text-9xl text-white leading-none ${
+                  fightPulse > 0 ? 'animate-counter-pop' : ''
+                }`}
+              >
+                {lobby.fight}
+              </span>
+            </div>
+          </div>
+
+          {/* BOTTOM: High-Contrast CTA Yellow Skewed "התחל משחק" + Pitch-Black Lime Connected Pill */}
+          <div className="w-full flex flex-col items-center gap-4">
+            <button
+              type="button"
+              onClick={onStartGame}
+              data-no-click-sfx="true"
+              aria-label="התחל משחק"
+              data-testid="start-game-btn"
+              className="arcade-cta-yellow px-14 sm:px-20 py-4 sm:py-5 flex items-center gap-4"
+            >
+              <span className="arcade-unskew flex items-center gap-3">
+                <Play className="w-7 h-7 fill-black text-black" />
+                <span className="text-2xl sm:text-3xl font-black italic tracking-wider">
+                  התחל משחק
+                </span>
+              </span>
+            </button>
+
+            <div
+              dir="ltr"
+              className="arcade-skew bg-[#08070e] border border-white/20 px-6 py-1.5"
+            >
+              <span className="arcade-unskew block text-sm sm:text-base font-black tracking-[0.2em] text-white/80">
+                TOTAL CONNECTED:{' '}
+                <span className="text-[#b2ff00] text-lg font-black">{lobby.total}</span>
+              </span>
+            </div>
+          </div>
+        </main>
+
+        {/* Hidden Dev Simulator ('D' key) */}
+        {showSimulator && (
+          <div
+            dir="rtl"
+            data-testid="lobby-hidden-simulator"
+            className="fixed bottom-4 left-1/2 -translate-x-1/2 z-40 bg-[#08070e]/95 border border-white/25 px-4 py-2 flex items-center gap-2.5 shadow-2xl"
+          >
+            <button type="button" disabled={simLoading} onClick={() => handleSimJoin(1)} data-testid="sim-join-1" className="px-3 py-1.5 bg-white/10 hover:bg-[#ffe600] hover:text-black text-xs font-black text-white transition-all">
+              +1
+            </button>
+            <button type="button" disabled={simLoading} onClick={() => handleSimJoin(5)} data-testid="sim-join-5" className="px-3 py-1.5 bg-white/10 hover:bg-[#ffe600] hover:text-black text-xs font-black text-white transition-all">
+              +5
+            </button>
+            <button type="button" onClick={onResetSession} className="p-1.5 hover:bg-[#e6192e] text-white transition-all" title="איפוס">
+              <RotateCcw className="w-4 h-4" />
+            </button>
+          </div>
+        )}
+      </div>
+    );
+  }
 
   return (
     <div

@@ -629,6 +629,7 @@ export default function Screen4SplitGame({
             volume={audioState.clickVolume}
             isPaused={isPaused}
             victoryExpandDelaySec={settings?.victoryExpandDelaySec ?? 0}
+            themeId={settings?.themeId || 'classic'}
             videoDisplayStyle={videoDisplayStyle}
             gameWinner={winner}
             simulatorCommand={simCommand}
@@ -674,6 +675,7 @@ export default function Screen4SplitGame({
             volume={audioState.fightVolume}
             isPaused={isPaused}
             victoryExpandDelaySec={settings?.victoryExpandDelaySec ?? 0}
+            themeId={settings?.themeId || 'classic'}
             videoDisplayStyle={videoDisplayStyle}
             gameWinner={winner}
             simulatorCommand={simCommand}

@@ -93,6 +93,7 @@ export default function TeamViewport({
   volume = 1,
   isPaused = false,
   victoryExpandDelaySec = 0,
+  themeId = 'classic',
   videoDisplayStyle,
   gameWinner,
   simulatorCommand,
@@ -104,6 +105,7 @@ export default function TeamViewport({
   onQuickVote,
 }) {
   const isClick = team === 'click';
+  const isArcade = themeId === 'theme2';
   const scenes = story.scenes || [];
   const initialMainUrl = scenes[0]?.mainVideo || scenes[0]?.actionVideoUrl || '';
 
@@ -1072,12 +1074,34 @@ export default function TeamViewport({
         </div>
       )}
 
-      {/* ===================== EXACT CYBER-HUD SVG QUESTION BANNER (GLITCH IN/OUT + LASER BORDER + SINGLE-LINE AUTO-FIT) ===================== */}
+      {/* ===================== QUESTION BANNER (THEME 2 ASPHALT KINETIC vs THEME 1 CYBER SVG) ===================== */}
       {phase === 'main' &&
         votingActive &&
         !gameWinner &&
         sceneQuestion &&
-        questionStage !== 'hidden' && (
+        questionStage !== 'hidden' &&
+        (isArcade ? (
+          <div
+            data-testid={`voting-question-${team}`}
+            data-question-stage={questionStage}
+            className="pointer-events-none absolute inset-x-0 top-[17%] sm:top-[18%] z-[35] flex flex-col items-center justify-center px-4 sm:px-7 text-center"
+          >
+            <div
+              key={`q-banner-arcade-${sceneIndex}-${runNonce}-${questionStage}`}
+              className={`relative w-[92%] max-w-[660px] h-[72px] sm:h-[88px] flex items-center justify-center arcade-skew bg-[#0b0a14]/92 border-y-2 border-white/25 shadow-[0_14px_38px_rgba(0,0,0,0.85)] ${
+                questionStage === 'exiting' ? 'animate-cyber-glitch-out' : 'animate-cyber-glitch-in'
+              }`}
+              style={{
+                borderLeft: `6px solid ${isClick ? '#00F0FF' : '#FF007F'}`,
+                borderRight: `6px solid ${isClick ? '#00F0FF' : '#FF007F'}`,
+              }}
+            >
+              <div className="arcade-unskew w-full flex items-center justify-center">
+                <AutoFitQuestionText text={sceneQuestion} />
+              </div>
+            </div>
+          </div>
+        ) : (
           <div
             data-testid={`voting-question-${team}`}
             data-question-stage={questionStage}
@@ -1263,14 +1287,125 @@ export default function TeamViewport({
               <AutoFitQuestionText text={sceneQuestion} />
             </div>
           </div>
-        )}
+        ))}
 
-      {/* ===================== EXACT DUAL-PANEL BOTTOM CHOICE HUD + FLOATING MAGENTA TIMER RING ===================== */}
-      {phase === 'main' && votingActive && !gameWinner && (
-        <div
-          data-testid={`voting-overlay-${team}`}
-          className="absolute inset-0 z-30 pointer-events-none flex flex-col justify-end items-center px-3 sm:px-5 pb-3 sm:pb-5 animate-fade-in"
-        >
+      {/* ===================== BOTTOM CHOICE HUD + TIMER (THEME 2 ASPHALT NITRO/SPEED HUD vs THEME 1 CYBER SVG) ===================== */}
+      {phase === 'main' &&
+        votingActive &&
+        !gameWinner &&
+        (isArcade ? (
+          <div
+            data-testid={`voting-overlay-${team}`}
+            className="absolute inset-0 z-30 pointer-events-none flex flex-col justify-end items-center px-3 sm:px-5 pb-3 sm:pb-5 animate-fade-in"
+          >
+            <div className="w-full max-w-[660px] flex flex-col items-center gap-2.5">
+              {/* Asphalt Speed/Timer Module: Pitch-Black Angled Box stacked over Solid Alert Crimson (#E6192E) Strip */}
+              <div className="arcade-skew overflow-hidden shadow-[0_10px_28px_rgba(0,0,0,0.85)] border border-white/25">
+                <div className="bg-[#08070e] px-5 py-1.5 text-center">
+                  <span
+                    data-testid={`timer-${team}`}
+                    dir="ltr"
+                    className={`arcade-unskew arcade-num block text-2xl sm:text-3xl leading-none ${
+                      isUrgent ? 'text-[#FFE600]' : 'text-white'
+                    }`}
+                  >
+                    00:{String(timeLeftSec).padStart(2, '0')}
+                  </span>
+                </div>
+                <div className="bg-[#e6192e] px-4 py-0.5 text-center">
+                  <span className="arcade-unskew block text-[10px] font-black tracking-[0.22em] text-white uppercase">
+                    VOTE TIME
+                  </span>
+                </div>
+              </div>
+
+              {/* -14deg Skewed Choice Bars with High-Contrast Badges + Nitro Progress Strip */}
+              <div dir="rtl" className="w-full pointer-events-auto grid grid-cols-2 gap-3 sm:gap-4 px-2">
+                {/* CHOICE 1 (RIGHT): CTA YELLOW (#FFE600) */}
+                <button
+                  type="button"
+                  data-no-click-sfx="true"
+                  onClick={() => onQuickVote?.(team, 1)}
+                  aria-label={choice1Label}
+                  data-testid={`vote-bar-${team}-1`}
+                  className={`arcade-skew relative overflow-hidden bg-[#08070e]/92 border-2 transition-all duration-200 focus:outline-none ${
+                    displayPct1 > displayPct2
+                      ? 'border-[#FFE600] shadow-[0_0_24px_rgba(255,230,0,0.45)]'
+                      : 'border-white/25 hover:border-[#FFE600]'
+                  }`}
+                >
+                  <div className="arcade-unskew px-3 sm:px-4 py-2.5 flex items-center justify-between gap-2 text-right">
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      <span className="w-7 h-7 sm:w-8 sm:h-8 bg-[#FFE600] text-black font-black text-lg flex items-center justify-center shrink-0">
+                        1
+                      </span>
+                      <span className="font-black italic text-white text-sm sm:text-base leading-tight truncate">
+                        {choice1Label}
+                      </span>
+                    </div>
+                    <span
+                      data-testid={`vote-pct-${team}-1`}
+                      dir="ltr"
+                      className="arcade-num shrink-0 text-lg sm:text-xl text-[#FFE600]"
+                    >
+                      {displayPct1}%
+                    </span>
+                  </div>
+                  {/* Nitro-style Bottom Progress Bar */}
+                  <div className="h-1.5 w-full bg-white/10 overflow-hidden">
+                    <div
+                      className="h-full bg-[#FFE600] transition-all duration-300"
+                      style={{ width: `${totalVotes === 0 ? 0 : displayPct1}%` }}
+                    />
+                  </div>
+                </button>
+
+                {/* CHOICE 2 (LEFT): SHOCKWAVE CYAN/MAGENTA */}
+                <button
+                  type="button"
+                  data-no-click-sfx="true"
+                  onClick={() => onQuickVote?.(team, 2)}
+                  aria-label={choice2Label}
+                  data-testid={`vote-bar-${team}-2`}
+                  className={`arcade-skew relative overflow-hidden bg-[#08070e]/92 border-2 transition-all duration-200 focus:outline-none ${
+                    displayPct2 > displayPct1
+                      ? 'border-[#00F0FF] shadow-[0_0_24px_rgba(0,240,255,0.45)]'
+                      : 'border-white/25 hover:border-[#00F0FF]'
+                  }`}
+                >
+                  <div className="arcade-unskew px-3 sm:px-4 py-2.5 flex items-center justify-between gap-2 text-right">
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      <span className="w-7 h-7 sm:w-8 sm:h-8 bg-[#00F0FF] text-black font-black text-lg flex items-center justify-center shrink-0">
+                        2
+                      </span>
+                      <span className="font-black italic text-white text-sm sm:text-base leading-tight truncate">
+                        {choice2Label}
+                      </span>
+                    </div>
+                    <span
+                      data-testid={`vote-pct-${team}-2`}
+                      dir="ltr"
+                      className="arcade-num shrink-0 text-lg sm:text-xl text-[#00F0FF]"
+                    >
+                      {displayPct2}%
+                    </span>
+                  </div>
+                  {/* Nitro-style Shockwave Progress Bar */}
+                  <div className="h-1.5 w-full bg-white/10 overflow-hidden">
+                    <div
+                      className="h-full arcade-shockwave-fill transition-all duration-300"
+                      style={{ width: `${totalVotes === 0 ? 0 : displayPct2}%` }}
+                    />
+                  </div>
+                </button>
+              </div>
+            </div>
+          </div>
+        ) : (
+          <div
+            data-testid={`voting-overlay-${team}`}
+            className="absolute inset-0 z-30 pointer-events-none flex flex-col justify-end items-center px-3 sm:px-5 pb-3 sm:pb-5 animate-fade-in"
+          >
           <div className="relative w-full max-w-[660px] flex flex-col items-center">
             {/* Floating Purple/Magenta Glowing Circular Timer Ring (sits right above center seam) */}
             <div
@@ -1675,7 +1810,7 @@ export default function TeamViewport({
             </div>
           </div>
         </div>
-      )}
+      ))}
     </div>
   );
 }

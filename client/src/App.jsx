@@ -1,7 +1,7 @@
 import React, { useEffect, useState, useCallback, useRef } from 'react';
 import { api, socket } from './api.js';
 import { sfx } from './soundEffects.js';
-import { applyThemeHue } from './themeHue.js';
+import { applyThemeHue, applyThemeId } from './themeHue.js';
 import {
   DEFAULT_VIDEO_DISPLAY,
   loadLocalVideoDisplay,
@@ -101,10 +101,14 @@ export default function App() {
   const holdMediaPlayback =
     loader.active && !loader.fadingOut && loader.targetScreen === screen;
 
-  // Apply saved global theme hue (the Admin editor previews changes live on top of this)
+  // Apply saved global theme hue & themeId (the Admin editor previews changes live on top of this)
   useEffect(() => {
     applyThemeHue(settings.themeHueShift);
   }, [settings.themeHueShift]);
+
+  useEffect(() => {
+    applyThemeId(settings.themeId || 'classic');
+  }, [settings.themeId]);
 
   // Sync global SFX volume from settings
   useEffect(() => {

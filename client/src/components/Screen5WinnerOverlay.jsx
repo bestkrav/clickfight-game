@@ -69,6 +69,7 @@ export default function Screen5WinnerOverlay({
 
   const isTie = winner === 'tie';
   const isClick = winner === 'click';
+  const isArcade = settings?.themeId === 'theme2';
   const headlineMain = isTie ? 'תיקו!' : isClick ? 'קליק' : 'פייט';
   const teamColor = isTie ? '#22D3EE' : isClick ? '#22D3EE' : '#c084fc';
   const secondaryColor = isTie ? '#c084fc' : teamColor;
@@ -580,42 +581,116 @@ export default function Screen5WinnerOverlay({
 
           <canvas ref={canvasRef} className="pointer-events-none absolute inset-0 z-40" />
 
-          {/* Top-Left Action Bar: Subtle Home Icon + Sleek Gaming "שחק שוב" (Play Again) Button */}
+          {/* Top-Left Action Bar: Home + "שחק שוב" (Asphalt Skewed Yellow/White Buttons in Theme 2) */}
           <div className="fixed top-6 left-6 z-50 flex items-center gap-3">
-            <button
-              type="button"
-              onClick={onBackToHome}
-              data-no-click-sfx="true"
-              aria-label="תפריט ראשי"
-              title="תפריט ראשי"
-              data-testid="winner-home-btn"
-              className="w-12 h-12 rounded-full bg-white/[0.08] hover:bg-white/20 ring-1 ring-white/20 hover:ring-white/50 backdrop-blur-xl flex items-center justify-center text-white/75 hover:text-white transition-all duration-300 hover:scale-105 active:scale-95"
-            >
-              <Home className="w-5 h-5" strokeWidth={1.9} />
-            </button>
+            {isArcade ? (
+              <>
+                <button
+                  type="button"
+                  onClick={onBackToHome}
+                  data-no-click-sfx="true"
+                  aria-label="תפריט ראשי"
+                  title="תפריט ראשי"
+                  data-testid="winner-home-btn"
+                  className="arcade-skew h-12 px-4 bg-white hover:bg-[#00f0ff] text-black flex items-center justify-center shadow-[0_8px_24px_rgba(0,0,0,0.65)] transition-all"
+                >
+                  <Home className="w-5 h-5 arcade-unskew" strokeWidth={2.4} />
+                </button>
+                {onPlayAgain && (
+                  <button
+                    type="button"
+                    onClick={onPlayAgain}
+                    data-testid="winner-play-again-btn"
+                    className="arcade-cta-yellow h-12 px-6 flex items-center justify-center"
+                  >
+                    <span className="arcade-unskew flex items-center gap-2 text-base font-black italic tracking-wider">
+                      <RotateCcw className="w-4 h-4" strokeWidth={2.5} />
+                      <span>שחק שוב</span>
+                    </span>
+                  </button>
+                )}
+              </>
+            ) : (
+              <>
+                <button
+                  type="button"
+                  onClick={onBackToHome}
+                  data-no-click-sfx="true"
+                  aria-label="תפריט ראשי"
+                  title="תפריט ראשי"
+                  data-testid="winner-home-btn"
+                  className="w-12 h-12 rounded-full bg-white/[0.08] hover:bg-white/20 ring-1 ring-white/20 hover:ring-white/50 backdrop-blur-xl flex items-center justify-center text-white/75 hover:text-white transition-all duration-300 hover:scale-105 active:scale-95"
+                >
+                  <Home className="w-5 h-5" strokeWidth={1.9} />
+                </button>
 
-            {onPlayAgain && (
-              <button
-                type="button"
-                onClick={onPlayAgain}
-                data-testid="winner-play-again-btn"
-                className="group relative overflow-hidden h-12 px-5 rounded-full bg-[#0b0720]/75 hover:bg-[#140e38]/90 backdrop-blur-xl flex items-center gap-2.5 text-sm sm:text-base font-display font-bold tracking-wider text-white transition-all duration-300 hover:scale-105 active:scale-95"
-                style={{
-                  boxShadow: `0 0 22px ${teamColor}44, inset 0 0 0 1px ${teamColor}88`,
-                }}
-              >
-                <RotateCcw
-                  className="w-4 h-4 transition-transform duration-500 group-hover:-rotate-180"
-                  style={{ color: teamColor }}
-                  strokeWidth={2.2}
-                />
-                <span>שחק שוב</span>
-              </button>
+                {onPlayAgain && (
+                  <button
+                    type="button"
+                    onClick={onPlayAgain}
+                    data-testid="winner-play-again-btn"
+                    className="group relative overflow-hidden h-12 px-5 rounded-full bg-[#0b0720]/75 hover:bg-[#140e38]/90 backdrop-blur-xl flex items-center gap-2.5 text-sm sm:text-base font-display font-bold tracking-wider text-white transition-all duration-300 hover:scale-105 active:scale-95"
+                    style={{
+                      boxShadow: `0 0 22px ${teamColor}44, inset 0 0 0 1px ${teamColor}88`,
+                    }}
+                  >
+                    <RotateCcw
+                      className="w-4 h-4 transition-transform duration-500 group-hover:-rotate-180"
+                      style={{ color: teamColor }}
+                      strokeWidth={2.2}
+                    />
+                    <span>שחק שוב</span>
+                  </button>
+                )}
+              </>
             )}
           </div>
 
-          {/* Cinematic 3-line headline (3D metallic type, sequential entrance, continuous living glow) — matches reference */}
-          <div className="relative z-50 flex flex-col items-center text-center px-6 select-none">
+          {/* Winner Headline (Theme 2 Asphalt RACE REWARDS / 1ST Style vs Theme 1 3D Metallic) */}
+          {isArcade ? (
+            <div className="relative z-50 flex flex-col items-center text-center px-6 select-none gap-4">
+              {/* Top Skewed Neon-Magenta + Speed Stripes + White/Black Racing Header */}
+              <div className="animate-winner-cine flex items-stretch arcade-skew shadow-[0_12px_36px_rgba(0,0,0,0.8)]" style={{ animationDelay: '0.15s' }}>
+                <div className="bg-gradient-to-r from-[#b81dff] to-[#ff007f] px-6 sm:px-8 py-2 flex items-center">
+                  <span className="arcade-unskew arcade-num text-3xl sm:text-4xl text-white">1ST</span>
+                </div>
+                <div className="w-8 arcade-speed-stripes bg-[#08070e]" />
+                <div className="bg-white text-black px-7 sm:px-10 py-2 flex items-center">
+                  <span className="arcade-unskew text-3xl sm:text-4xl font-black italic tracking-wider">
+                    המנצחים
+                  </span>
+                </div>
+              </div>
+
+              {/* Massive Forward-Slanted 3D Extruded Team Name */}
+              <div className="animate-winner-cine -skew-x-6 my-1" style={{ animationDelay: '0.8s' }}>
+                <span className="animate-winner-title-loop inline-block">
+                  <Metal3DText
+                    testId="winner-team-line"
+                    text={headlineMain}
+                    sizeClass="text-[6.5rem] sm:text-[9.5rem] md:text-[13rem] leading-[0.9] tracking-[0.02em]"
+                    stops={teamStops}
+                    edge={teamEdge}
+                    depthColor={teamDepth}
+                    depth={16}
+                    glow={teamGlowRgba}
+                    sweep
+                  />
+                </span>
+              </div>
+
+              {/* High-Contrast CTA Yellow Skewed "מזל טוב!" Ribbon */}
+              <div className="animate-winner-cine arcade-skew bg-[#ffe600] text-black px-10 sm:px-14 py-2.5 shadow-[0_0_32px_rgba(255,230,0,0.65)]" style={{ animationDelay: '1.45s' }}>
+                <span
+                  data-testid="winner-congrats-line"
+                  className="arcade-unskew block text-3xl sm:text-5xl font-black italic tracking-wider"
+                >
+                  מזל טוב!
+                </span>
+              </div>
+            </div>
+          ) : (
+            <div className="relative z-50 flex flex-col items-center text-center px-6 select-none">
             <h1
               data-testid="winner-headline"
               className="flex flex-col items-center gap-0 sm:gap-1"
@@ -687,6 +762,7 @@ export default function Screen5WinnerOverlay({
               </span>
             </h1>
           </div>
+          )}
         </>
       )}
     </div>

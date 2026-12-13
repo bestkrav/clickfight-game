@@ -1,0 +1,204 @@
+/* ==========================================================================
+   CLICKFIGHT THEME 2: NEON-ARCADE KINETIC UI (ASPHALT LEGENDS UNITE STYLE)
+   100% scoped under [data-theme="theme2"] so Theme 1 ("classic") is untouched.
+   ========================================================================== */
+
+[data-theme='theme2'] {
+  /* Core Surfaces */
+  --bg-void: #0b0a14;
+  --bg-dock-black: #08070e;
+  --bg-surface: #161329;
+  --glass-panel: rgba(22, 19, 41, 0.78);
+
+  /* Signature Asphalt Unite Accents */
+  --neon-purple: #b81dff;
+  --neon-magenta: #ff007f;
+  --shockwave-gradient: linear-gradient(90deg, #b81dff 0%, #ff007f 65%, #ffffff 100%);
+
+  /* Action & Status Colors */
+  --cta-yellow: #ffe600;
+  --cta-yellow-text: #000000;
+  --status-lime: #b2ff00;
+  --alert-crimson: #e6192e;
+
+  /* Team Differentiation */
+  --team-click-cyan: #00f0ff;
+  --team-fight-magenta: #ff007f;
+
+  /* Active / Selected State */
+  --active-white: #ffffff;
+  --active-black-text: #000000;
+  --text-primary: #ffffff;
+  --text-muted: #a39ec4;
+
+  /* Geometry & Glows */
+  --skew-angle: -14deg;
+  --counter-skew: 14deg;
+  --glow-purple: 0 0 18px rgba(184, 29, 255, 0.75);
+  --glow-yellow: 0 0 15px rgba(255, 230, 0, 0.55);
+
+  background-color: var(--bg-void);
+  font-family: 'Barlow Condensed', 'Rubik', 'Heebo', sans-serif;
+}
+
+/* ========================
+   Typography & Italic Slant
+   ======================== */
+[data-theme='theme2'] .arcade-title {
+  font-family: 'Barlow Condensed', 'Rubik', 'Heebo', sans-serif;
+  font-weight: 900;
+  font-style: italic;
+  letter-spacing: -0.02em;
+  text-transform: uppercase;
+  filter: drop-shadow(0 4px 12px rgba(0, 0, 0, 0.85));
+}
+
+[data-theme='theme2'] .arcade-num {
+  font-family: 'Barlow Condensed', 'Orbitron', sans-serif;
+  font-weight: 900;
+  font-style: italic;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+}
+
+/* ========================
+   Kinetic Geometry Primitives
+   ======================== */
+.arcade-skew {
+  transform: skewX(-14deg);
+}
+.arcade-unskew {
+  transform: skewX(14deg);
+}
+
+.arcade-chamfer {
+  clip-path: polygon(
+    14px 0%,
+    100% 0%,
+    100% calc(100% - 14px),
+    calc(100% - 14px) 100%,
+    0% 100%,
+    0% 14px
+  );
+}
+
+.arcade-chamfer-sm {
+  clip-path: polygon(
+    9px 0%,
+    100% 0%,
+    100% calc(100% - 9px),
+    calc(100% - 9px) 100%,
+    0% 100%,
+    0% 9px
+  );
+}
+
+/* Arena Backdrop + Cyber Grid + Diagonal Hatch */
+.arcade-arena-bg {
+  background-color: #0b0a14;
+  background-image:
+    radial-gradient(ellipse 60% 55% at 14% 18%, rgba(184, 29, 255, 0.45), transparent 65%),
+    radial-gradient(ellipse 55% 50% at 86% 24%, rgba(0, 240, 255, 0.34), transparent 65%),
+    radial-gradient(ellipse 55% 45% at 50% 92%, rgba(255, 0, 127, 0.28), transparent 62%),
+    linear-gradient(135deg, #0b0a14 0%, #16102b 52%, #090814 100%);
+}
+
+.arcade-grid-overlay {
+  background-image:
+    linear-gradient(rgba(255, 255, 255, 0.04) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255, 255, 255, 0.04) 1px, transparent 1px);
+  background-size: 44px 44px;
+}
+
+.arcade-speed-stripes {
+  background-image: repeating-linear-gradient(
+    -55deg,
+    rgba(255, 255, 255, 0.14) 0px,
+    rgba(255, 255, 255, 0.14) 4px,
+    transparent 4px,
+    transparent 12px
+  );
+}
+
+/* Glass Surface */
+.arcade-glass {
+  background: rgba(22, 19, 41, 0.78);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+}
+
+/* Signature Asphalt High-Contrast Buttons & Dock Segments */
+.arcade-cta-yellow {
+  background: #ffe600;
+  color: #000000;
+  transform: skewX(-14deg);
+  box-shadow: 0 0 22px rgba(255, 230, 0, 0.55), 0 12px 30px rgba(0, 0, 0, 0.6);
+  transition: transform 0.18s ease, box-shadow 0.18s ease, background 0.18s ease;
+}
+.arcade-cta-yellow:hover {
+  background: #ffffff;
+  transform: skewX(-14deg) scale(1.04);
+  box-shadow: 0 0 28px rgba(255, 255, 255, 0.7), 0 14px 34px rgba(0, 0, 0, 0.7);
+}
+.arcade-cta-yellow:active {
+  transform: skewX(-14deg) scale(0.97);
+}
+
+.arcade-dock-tab {
+  background: #08070e;
+  color: #ffffff;
+  border-left: 1px solid rgba(255, 255, 255, 0.12);
+  transition: background 0.16s ease, color 0.16s ease, transform 0.16s ease;
+}
+.arcade-dock-tab:hover,
+.arcade-dock-tab[data-active='true'] {
+  background: #ffffff;
+  color: #000000;
+}
+
+/* Nitro Shockwave Bar Animation */
+@keyframes shockwavePulse {
+  0% {
+    background-position: 0% 50%;
+  }
+  100% {
+    background-position: 200% 50%;
+  }
+}
+.arcade-shockwave-fill {
+  background: linear-gradient(90deg, #b81dff 0%, #ff007f 45%, #ffffff 55%, #ff007f 70%, #b81dff 100%);
+  background-size: 200% 100%;
+  animation: shockwavePulse 2.2s linear infinite;
+}
+
+/* ========================
+   Admin Studio & Settings Scoped Overrides (Theme 2)
+   ======================== */
+[data-theme='theme2'] .soft-glass,
+[data-theme='theme2'] .soft-glass-dark {
+  background: rgba(14, 12, 28, 0.86);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 2px;
+  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.65);
+}
+
+[data-theme='theme2'] input[type='range'] {
+  -webkit-appearance: none;
+  appearance: none;
+  height: 10px;
+  background: #08070e;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  transform: skewX(-14deg);
+  border-radius: 0;
+}
+[data-theme='theme2'] input[type='range']::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 18px;
+  height: 20px;
+  background: #ffe600;
+  border: 2px solid #000000;
+  box-shadow: 0 0 12px rgba(255, 230, 0, 0.8);
+  cursor: pointer;
+}

@@ -164,6 +164,215 @@ export default function MainMenu({
 
   const customBg = settings?.customBackgroundUrl;
   const customLogo = settings?.customLogoUrl;
+  const isArcade = settings?.themeId === 'theme2';
+
+  if (isArcade) {
+    return (
+      <div
+        data-testid="screen-main-menu"
+        className="relative w-full min-h-screen overflow-hidden select-none arcade-arena-bg flex flex-col justify-between"
+      >
+        {/* Background Layer + Grid + Diagonal Speed Stripes */}
+        {customBg ? (
+          <div className="pointer-events-none fixed inset-0 z-0 overflow-hidden">
+            {isVideoAsset(customBg) ? (
+              <video key={customBg} src={customBg} autoPlay loop muted playsInline className="w-full h-full object-cover opacity-55" />
+            ) : (
+              <img src={customBg} alt="רקע" className="w-full h-full object-cover opacity-55" />
+            )}
+            <div className="absolute inset-0 bg-gradient-to-br from-[#0b0a14]/80 via-[#16102b]/70 to-[#08070e]/90" />
+          </div>
+        ) : (
+          <div className="pointer-events-none fixed inset-0 z-0 arena-bg-image opacity-30 mix-blend-luminosity" />
+        )}
+        <div className="pointer-events-none fixed inset-0 z-[1] arcade-grid-overlay opacity-70" />
+        <div
+          className="pointer-events-none fixed -top-32 -left-24 w-[52vw] h-[52vw] rounded-full blur-[120px] z-[1]"
+          style={{ background: 'radial-gradient(circle, rgba(184,29,255,0.48) 0%, transparent 70%)' }}
+        />
+        <div
+          className="pointer-events-none fixed -bottom-32 -right-24 w-[50vw] h-[50vw] rounded-full blur-[120px] z-[1]"
+          style={{ background: 'radial-gradient(circle, rgba(0,240,255,0.34) 0%, transparent 70%)' }}
+        />
+
+        {/* TOP HUD BAR: Settings/Fullscreen Left + Skewed Corner Brand Tag Right */}
+        <header className="relative z-20 flex items-center justify-between px-6 sm:px-10 pt-5">
+          <div dir="ltr" className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={onOpenAdmin}
+              data-no-click-sfx="true"
+              aria-label="הגדרות"
+              data-testid="home-admin-btn"
+              className="group arcade-skew bg-[#08070e] hover:bg-white text-white hover:text-black border border-white/20 px-4 py-2.5 transition-all"
+            >
+              <span className="arcade-unskew flex items-center gap-2">
+                <CrispGearIcon />
+              </span>
+            </button>
+            {onToggleFullscreen && (
+              <button
+                type="button"
+                onClick={onToggleFullscreen}
+                aria-label="מסך מלא"
+                className="arcade-skew bg-[#08070e] hover:bg-[#ffe600] text-white hover:text-black border border-white/20 px-3.5 py-2.5 transition-all"
+              >
+                <span className="arcade-unskew block">
+                  <Maximize2 className="w-5 h-5" strokeWidth={2.2} />
+                </span>
+              </button>
+            )}
+          </div>
+
+          <div className="flex items-center gap-3">
+            <div className="arcade-skew bg-[#08070e] border border-[#b81dff]/60 px-4 py-1.5 shadow-[0_0_18px_rgba(184,29,255,0.45)]">
+              <span className="arcade-unskew block text-xs sm:text-sm font-black tracking-[0.18em] text-[#b2ff00] uppercase">
+                LIVE ARENA • 2.0
+              </span>
+            </div>
+          </div>
+        </header>
+
+        {/* CENTER HERO: Forward-Slanted Heavy 3D Arcade Emblem + Aggressive CTA Play */}
+        <main className="relative z-20 flex-1 flex flex-col items-center justify-center px-6 py-6 text-center">
+          <div className="relative flex flex-col items-center">
+            {/* Skewed Speed-Stripe Backing Strip */}
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute -inset-x-16 top-1/2 -translate-y-1/2 h-28 arcade-skew arcade-speed-stripes opacity-30"
+            />
+            <div className="relative mb-6">
+              {customLogo ? (
+                isVideoAsset(customLogo) ? (
+                  <video src={customLogo} autoPlay loop muted playsInline className="max-h-48 sm:max-h-60 object-contain" />
+                ) : (
+                  <img src={customLogo} alt="פייט קליק" className="max-h-48 sm:max-h-60 object-contain drop-shadow-[0_0_32px_rgba(184,29,255,0.8)]" />
+                )
+              ) : (
+                <div className="relative w-[min(64vw,430px)] sm:w-[460px] -skew-x-6">
+                  <img
+                    src="/assets/title-logo.png"
+                    alt="פייט קליק"
+                    className="w-full h-auto object-contain drop-shadow-[0_0_28px_rgba(184,29,255,0.9)] drop-shadow-[0_12px_28px_rgba(0,0,0,0.9)]"
+                  />
+                  <div aria-hidden="true" className="pointer-events-none absolute inset-0 title-led-mask" />
+                </div>
+              )}
+            </div>
+
+            {/* Primary CTA Yellow Skewed Play Button (Asphalt PLAY style) */}
+            <button
+              type="button"
+              onClick={onOpenStories}
+              data-no-click-sfx="true"
+              data-testid="menu-stories-btn"
+              className="arcade-cta-yellow px-14 sm:px-20 py-4 sm:py-5 relative group"
+            >
+              <span className="absolute -top-2 -right-2 w-4 h-4 bg-[#b2ff00] text-black text-[10px] font-black flex items-center justify-center">
+                !
+              </span>
+              <span className="arcade-unskew block text-2xl sm:text-3xl font-black italic tracking-wider">
+                שחק עכשיו — סיפורים
+              </span>
+            </button>
+          </div>
+        </main>
+
+        {/* BOTTOM ASPHALT-STYLE DOCK BAR (Pitch-Black Segments -> Solid White w/ Black Text on Hover/Active) */}
+        <footer className="relative z-20 w-full bg-[#08070e]/95 border-t-2 border-white/15">
+          <div className="max-w-7xl mx-auto flex flex-wrap items-stretch justify-between">
+            {/* Corner Tag Left */}
+            <div dir="ltr" className="hidden md:flex items-center px-5 border-r border-white/10 text-xs font-black tracking-[0.2em] text-white/55">
+              JKS GAMING
+            </div>
+
+            {/* Dock Navigation Tabs */}
+            <nav dir="rtl" className="flex-1 flex items-stretch justify-center">
+              <button
+                type="button"
+                onClick={onOpenStories}
+                data-no-click-sfx="true"
+                data-active="true"
+                className="arcade-dock-tab relative px-7 sm:px-10 py-4 sm:py-5 font-black text-base sm:text-lg tracking-wider"
+              >
+                <span className="absolute top-1.5 right-1.5 w-3.5 h-3.5 bg-[#b2ff00] text-black text-[10px] font-black flex items-center justify-center">
+                  !
+                </span>
+                <span>סיפורים</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => openInfoModal('guide')}
+                data-no-click-sfx="true"
+                className="arcade-dock-tab relative px-7 sm:px-10 py-4 sm:py-5 font-black text-base sm:text-lg tracking-wider"
+              >
+                <span>הדרכה</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => openInfoModal('about')}
+                data-no-click-sfx="true"
+                className="arcade-dock-tab relative px-7 sm:px-10 py-4 sm:py-5 font-black text-base sm:text-lg tracking-wider"
+              >
+                <span>אודות</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => openInfoModal('credits')}
+                data-no-click-sfx="true"
+                className="arcade-dock-tab relative px-7 sm:px-10 py-4 sm:py-5 font-black text-base sm:text-lg tracking-wider"
+              >
+                <span>קרדיטים</span>
+              </button>
+            </nav>
+
+            {/* Corner Tag Right */}
+            <div dir="ltr" className="hidden md:flex items-center px-5 border-l border-white/10 text-xs font-black tracking-[0.16em] text-[#00f0ff]">
+              CLICKFIGHT 2.0
+            </div>
+          </div>
+        </footer>
+
+        {/* Info Modals (Guide / About / Credits) in Asphalt Kinetic Style */}
+        {activeModal && INFO_MODALS[activeModal] && (
+          <div
+            onClick={closeInfoModal}
+            className="fixed inset-0 z-50 bg-black/80 backdrop-blur-md flex items-center justify-center p-6 animate-fade-in"
+          >
+            <div
+              dir="rtl"
+              onClick={(e) => e.stopPropagation()}
+              className="arcade-chamfer w-full max-w-xl bg-[#0e0c1c] border-2 border-[#b81dff] p-7 sm:p-9 shadow-[0_0_50px_rgba(184,29,255,0.45)]"
+            >
+              <div className="flex items-center justify-between pb-4 mb-5 border-b border-white/15">
+                <div className="arcade-skew bg-[#ffe600] text-black px-5 py-1.5">
+                  <h2 className="arcade-unskew text-xl sm:text-2xl font-black">
+                    {INFO_MODALS[activeModal].title}
+                  </h2>
+                </div>
+                <button
+                  type="button"
+                  onClick={closeInfoModal}
+                  data-no-click-sfx="true"
+                  className="arcade-skew bg-white text-black hover:bg-[#ff007f] hover:text-white p-2 transition-colors"
+                >
+                  <X className="w-5 h-5 arcade-unskew" />
+                </button>
+              </div>
+              <ul className="space-y-3 text-sm sm:text-base text-white/90 font-semibold leading-relaxed">
+                {INFO_MODALS[activeModal].items.map((line, i) => (
+                  <li key={i} className="flex items-start gap-3">
+                    <span className="mt-1.5 w-2.5 h-2.5 bg-[#b2ff00] shrink-0 arcade-skew" />
+                    <span>{line}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          </div>
+        )}
+      </div>
+    );
+  }
 
   return (
     <div

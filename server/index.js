@@ -483,7 +483,7 @@ function handleYemot(req, res) {
     console.log(
       `[YEMOT ${formatLogTime()}] 🔁 RETURNING CALLER | Phone: ${apiPhone || callerId} | Team: ${teamHe} (${session.team})`
     );
-    const welcomeBackPrompt = `read=t-ברוכים השבים לקבוצת ${teamHe}.t-בזמן ההצבעה הקישו 1 או 2. לבדיקת הקבוצה שלכם הקישו 9=v1,yes,1,1,60,No,yes,no,,1.2,1,Ok`;
+    const welcomeBackPrompt = `read=t-ברוכים השבים לקבוצת ${teamHe}.t-בזמן ההצבעה הקישו 1 או 2.t-לבדיקת הקבוצה שלכם הקישו 9=v1,yes,1,1,60,No,no,no,,1.2.9.0,1,Ok`;
     return sendYemotText(res, welcomeBackPrompt, 'returning-caller-wait-vote');
   }
 
@@ -501,7 +501,7 @@ function handleYemot(req, res) {
       `[YEMOT ${formatLogTime()}] 👥 AUTO TEAM JOIN | Phone: ${apiPhone || callerId} -> ${joined.teamNameHe} (${joined.team}) | Lobby: Click=${joined.lobby.click}, Fight=${joined.lobby.fight}`
     );
 
-    const prompt = `read=t-ברוכים הבאים לקליקפייט. שויכתם לקבוצת ${joined.teamNameHe}.t-בזמן ההצבעה הקישו 1 או 2. לבדיקת הקבוצה שלכם הקישו 9=v1,yes,1,1,60,No,yes,no,,1.2,1,Ok`;
+    const prompt = `read=t-ברוכים הבאים לקליקפייט.t-שויכתם לקבוצת ${joined.teamNameHe}.t-בזמן ההצבעה הקישו 1 או 2.t-לבדיקת הקבוצה שלכם הקישו 9=v1,yes,1,1,60,No,no,no,,1.2.9.0,1,Ok`;
     return sendYemotText(res, prompt, 'auto-team-joined-wait-vote');
   }
 
@@ -522,7 +522,7 @@ function handleYemot(req, res) {
     console.log(
       `[YEMOT ${formatLogTime()}] ℹ️  TEAM CHECK | Phone: ${apiPhone || callerId} | Team: ${teamHe} (${session.team})`
     );
-    const teamReminderPrompt = `read=t-אתם בקבוצת ${teamHe}. המשיכו להצביע 1 או 2=${nextVoteKey},yes,1,1,60,No,yes,no,,1.2,1,Ok`;
+    const teamReminderPrompt = `read=t-אתם בקבוצת ${teamHe}.t-המשיכו להצביע 1 או 2=${nextVoteKey},yes,1,1,60,No,no,no,,1.2.9.0,1,Ok`;
     return sendYemotText(res, teamReminderPrompt, 'team-reminder');
   }
 
@@ -545,7 +545,7 @@ function handleYemot(req, res) {
       );
     }
 
-    const confirmPrompt = `read=t-בחירה ${choiceNum} נקלטה=${nextVoteKey},yes,1,1,60,No,yes,no,,1.2,1,Ok`;
+    const confirmPrompt = `read=t-בחירה ${choiceNum} נקלטה=${nextVoteKey},yes,1,1,60,No,no,no,,1.2.9.0,1,Ok`;
     return sendYemotText(res, confirmPrompt, 'vote-recorded');
   }
 
@@ -553,7 +553,7 @@ function handleYemot(req, res) {
   console.log(
     `[YEMOT ${formatLogTime()}] ⏳ KEEP-ALIVE | Phone: ${apiPhone || callerId} | Team: ${session.team} | Raw: "${rawVote || 'None'}" | Next key: ${nextVoteKey}`
   );
-  const keepAlivePrompt = `read=s-1=${nextVoteKey},yes,1,1,60,No,yes,no,,1.2,1,Ok`;
+  const keepAlivePrompt = `read=s-1=${nextVoteKey},yes,1,1,60,No,no,no,,1.2.9.0,1,Ok`;
   return sendYemotText(res, keepAlivePrompt, 'keep-alive');
 }
 

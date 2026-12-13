@@ -27,7 +27,7 @@ import {
 import { api } from '../api.js';
 import { sfx } from '../soundEffects.js';
 import { saveClientBackup } from '../localBackup.js';
-import { applyThemeHue } from '../themeHue.js';
+import { applyThemeHue, applyThemeId } from '../themeHue.js';
 import { isVideoAsset, BrandLogo } from './BrandingMedia.jsx';
 import PolygonHighlightEditor from './PolygonHighlightEditor.jsx';
 import {
@@ -257,15 +257,23 @@ export default function AdminEditor({
   const [settingsDraft, setSettingsDraft] = useState(settings);
   const [savingSettings, setSavingSettings] = useState(false);
 
-  // LIVE theme hue preview: applies instantly while dragging the slider (no need to press save).
-  // On leaving the editor, App re-applies the last SAVED hue.
+  // LIVE theme hue & themeId preview: applies instantly while editing (no need to press save).
+  // On leaving the editor, App re-applies the last SAVED values.
   const savedHueRef = React.useRef(Number(settings?.themeHueShift || 0));
+  const savedThemeRef = React.useRef(settings?.themeId || 'classic');
   savedHueRef.current = Number(settings?.themeHueShift || 0);
+  savedThemeRef.current = settings?.themeId || 'classic';
   useEffect(() => {
     applyThemeHue(settingsDraft?.themeHueShift);
   }, [settingsDraft?.themeHueShift]);
   useEffect(() => {
-    return () => applyThemeHue(savedHueRef.current);
+    applyThemeId(settingsDraft?.themeId || 'classic');
+  }, [settingsDraft?.themeId]);
+  useEffect(() => {
+    return () => {
+      applyThemeHue(savedHueRef.current);
+      applyThemeId(savedThemeRef.current);
+    };
   }, []);
   const [videoDurations, setVideoDurations] = useState({});
   const [storageInfo, setStorageInfo] = useState(null);
@@ -1207,22 +1215,22 @@ export default function AdminEditor({
                 onClick={() => setSettingsDraft({ ...settingsDraft, themeId: 'theme2' })}
                 className={`text-right p-4 rounded-xl transition-all border ${
                   settingsDraft.themeId === 'theme2'
-                    ? 'bg-gradient-to-br from-[#f59e0b]/20 to-[#ef4444]/20 border-[#f59e0b] shadow-[0_0_24px_rgba(245,158,11,0.22)]'
+                    ? 'bg-gradient-to-br from-[#b81dff]/25 to-[#ffe600]/20 border-[#ffe600] shadow-[0_0_24px_rgba(255,230,0,0.3)]'
                     : 'bg-white/[0.03] border-white/10 hover:bg-white/[0.07]'
                 }`}
               >
                 <div className="flex items-center justify-between gap-2 mb-1.5">
                   <span className="text-sm font-display font-bold text-white">
-                    ערכת נושא 2 — (תבנית לשדרוג הבא)
+                    ערכת נושא 2 — Neon-Arcade Kinetic (Asphalt Unite)
                   </span>
                   {settingsDraft.themeId === 'theme2' && (
-                    <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-[#f59e0b] text-[#09061a]">
+                    <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-[#ffe600] text-black">
                       פעילה
                     </span>
                   )}
                 </div>
                 <p className="text-xs text-white/55">
-                  ערוץ נפרד לבניית ערכת הנושא השנייה מבלי לפגוע בערכת הנושא הקיימת.
+                  עיצוב AAA Kinetic מלוכסן (-14deg), צהוב CTA, ליים ניאון, שוקווייב סגול-מג&apos;נטה וניגודיות שחור-לבן.
                 </p>
               </button>
             </div>

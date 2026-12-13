@@ -93,6 +93,7 @@ export default function Screen1Home({ stories, settings, onBack, onSelectStory }
   const [activeIndex, setActiveIndex] = useState(0);
   const wheelLockRef = useRef(0);
   const total = stories.length;
+  const isArcade = settings?.themeId === 'theme2';
 
   useEffect(() => {
     if (total > 0 && activeIndex >= total) setActiveIndex(0);
@@ -142,9 +143,12 @@ export default function Screen1Home({ stories, settings, onBack, onSelectStory }
     <div
       data-testid="screen-stories"
       onWheel={handleWheel}
-      className="min-h-screen relative flex flex-col overflow-hidden bg-[#070514] select-none"
+      className={`min-h-screen relative flex flex-col overflow-hidden select-none ${
+        isArcade ? 'arcade-arena-bg' : 'bg-[#070514]'
+      }`}
     >
-      <BrandBackground customBackgroundUrl={settings?.customBackgroundUrl} />
+      {!isArcade && <BrandBackground customBackgroundUrl={settings?.customBackgroundUrl} />}
+      {isArcade && <div className="pointer-events-none fixed inset-0 z-[1] arcade-grid-overlay opacity-60" />}
 
       {/* Cinematic arena lighting */}
       <div className="pointer-events-none fixed inset-0 z-[1] overflow-hidden">
@@ -250,7 +254,7 @@ export default function Screen1Home({ stories, settings, onBack, onSelectStory }
                     }}
                   >
                     {/* Outer Cyber Corner Brackets on Active Center Card (Matches Image 3) */}
-                    {isCenter && (
+                    {isCenter && !isArcade && (
                       <>
                         <span className="pointer-events-none absolute -top-2 -left-2 z-30 w-8 h-8 border-t-[3px] border-l-[3px] border-[#67e8f9] drop-shadow-[0_0_10px_#22d3ee]" />
                         <span className="pointer-events-none absolute -top-2 -right-2 z-30 w-8 h-8 border-t-[3px] border-r-[3px] border-[#c084fc] drop-shadow-[0_0_10px_#c084fc]" />
@@ -264,8 +268,12 @@ export default function Screen1Home({ stories, settings, onBack, onSelectStory }
                       data-testid={`story-card-${story.id}`}
                       data-active-story={String(isCenter)}
                       onClick={() => (isCenter ? onSelectStory(story) : setActiveIndex(idx))}
-                      className={`group relative w-full h-full rounded-[14px] overflow-hidden focus:outline-none ${
-                        isCenter ? 'animate-story-float' : ''
+                      className={`group relative w-full h-full overflow-hidden focus:outline-none ${
+                        isArcade
+                          ? isCenter
+                            ? 'rounded-[2px] ring-[3px] ring-white'
+                            : 'rounded-[2px] ring-1 ring-white/25'
+                          : `rounded-[14px] ${isCenter ? 'animate-story-float' : ''}`
                       }`}
                       style={{
                         boxShadow: isCenter
@@ -341,36 +349,63 @@ export default function Screen1Home({ stories, settings, onBack, onSelectStory }
                           </div>
                         )}
 
-                        {/* Title plaque — story name only */}
+                        {/* Title plaque — story name only (Asphalt Solid White w/ Black Text when Arcade Active) */}
                         <div className="absolute inset-x-0 bottom-0 p-[7%]">
-                          <div
-                            dir="rtl"
-                            className="relative px-3 py-2.5 text-center backdrop-blur-md"
-                            style={{
-                              clipPath:
-                                'polygon(12px 0, 100% 0, 100% calc(100% - 12px), calc(100% - 12px) 100%, 0 100%, 0 12px)',
-                              background: isCenter
-                                ? 'linear-gradient(180deg, rgba(17,12,52,0.82), rgba(10,8,34,0.92))'
-                                : 'linear-gradient(180deg, rgba(14,12,40,0.7), rgba(8,7,26,0.82))',
-                              boxShadow: isCenter
-                                ? 'inset 0 0 0 1.5px rgba(167,139,250,0.85), inset 0 0 22px rgba(34,211,238,0.22)'
-                                : 'inset 0 0 0 1px rgba(255,255,255,0.18)',
-                            }}
-                          >
-                            <h2
-                              className="font-display font-black leading-tight truncate"
+                          {isArcade ? (
+                            <div
+                              dir="rtl"
+                              className={`relative px-4 py-2.5 text-center transition-all ${
+                                isCenter
+                                  ? 'arcade-skew bg-white text-black shadow-[0_0_24px_rgba(255,255,255,0.5)]'
+                                  : 'arcade-skew bg-[#08070e]/90 text-white/80 border border-white/20'
+                              }`}
+                            >
+                              {isCenter && (
+                                <span className="absolute -top-2 -right-2 px-2 py-0.5 bg-[#b2ff00] text-black text-[10px] font-black">
+                                  PLAY
+                                </span>
+                              )}
+                              <h2
+                                className="arcade-unskew font-black italic leading-tight truncate"
+                                style={{
+                                  fontSize: isCenter
+                                    ? 'clamp(1.35rem, 2.7vh, 1.95rem)'
+                                    : 'clamp(1.05rem, 2.1vh, 1.45rem)',
+                                }}
+                              >
+                                {story.title}
+                              </h2>
+                            </div>
+                          ) : (
+                            <div
+                              dir="rtl"
+                              className="relative px-3 py-2.5 text-center backdrop-blur-md"
                               style={{
-                                fontSize: isCenter ? 'clamp(1.35rem, 2.6vh, 1.9rem)' : 'clamp(1.05rem, 2.1vh, 1.45rem)',
-                                color: isCenter ? '#ffffff' : 'rgba(226,232,240,0.8)',
-                                textShadow: isCenter
-                                  ? '0 0 14px rgba(167,139,250,0.95), 0 0 30px rgba(34,211,238,0.55)'
-                                  : '0 1px 6px rgba(0,0,0,0.9)',
-                                letterSpacing: '0.02em',
+                                clipPath:
+                                  'polygon(12px 0, 100% 0, 100% calc(100% - 12px), calc(100% - 12px) 100%, 0 100%, 0 12px)',
+                                background: isCenter
+                                  ? 'linear-gradient(180deg, rgba(17,12,52,0.82), rgba(10,8,34,0.92))'
+                                  : 'linear-gradient(180deg, rgba(14,12,40,0.7), rgba(8,7,26,0.82))',
+                                boxShadow: isCenter
+                                  ? 'inset 0 0 0 1.5px rgba(167,139,250,0.85), inset 0 0 22px rgba(34,211,238,0.22)'
+                                  : 'inset 0 0 0 1px rgba(255,255,255,0.18)',
                               }}
                             >
-                              {story.title}
-                            </h2>
-                          </div>
+                              <h2
+                                className="font-display font-black leading-tight truncate"
+                                style={{
+                                  fontSize: isCenter ? 'clamp(1.35rem, 2.6vh, 1.9rem)' : 'clamp(1.05rem, 2.1vh, 1.45rem)',
+                                  color: isCenter ? '#ffffff' : 'rgba(226,232,240,0.8)',
+                                  textShadow: isCenter
+                                    ? '0 0 14px rgba(167,139,250,0.95), 0 0 30px rgba(34,211,238,0.55)'
+                                    : '0 1px 6px rgba(0,0,0,0.9)',
+                                  letterSpacing: '0.02em',
+                                }}
+                              >
+                                {story.title}
+                              </h2>
+                            </div>
+                          )}
                         </div>
                       </div>
                     </button>

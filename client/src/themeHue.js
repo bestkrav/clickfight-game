@@ -10,3 +10,8 @@ export function applyThemeHue(deg) {
   root.style.setProperty('--hue-inv', `${-value}deg`);
   root.style.filter = value === 0 ? '' : `hue-rotate(${value}deg)`;
 }
+
+export function applyThemeId(themeId) {
+  if (typeof document === 'undefined') return;
+  document.documentElement.setAttribute('data-theme', themeId || 'classic');
+}
