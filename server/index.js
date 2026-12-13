@@ -1,6 +1,7 @@
 import express from 'express';
 import http from 'http';
 import { Server as SocketIOServer } from 'socket.io';
+import { io as ioClient } from 'socket.io-client';
 import cors from 'cors';
 import multer from 'multer';
 import path from 'path';
@@ -482,42 +483,26 @@ function handleYemot(req, res) {
     console.log(
       `[YEMOT ${formatLogTime()}] 🔁 RETURNING CALLER | Phone: ${apiPhone || callerId} | Team: ${teamHe} (${session.team})`
     );
-    const welcomeBackPrompt = `read=t-ברוכים השבים לקבוצת ${teamHe}.t-בזמן ההצבעה על המסך הקישו 1 או 2=v1,yes,1,1,60,No,yes,no,,1.2,1,Ok`;
+    const welcomeBackPrompt = `read=t-ברוכים השבים לקבוצת ${teamHe}.t-בזמן ההצבעה הקישו 1 או 2. לבדיקת הקבוצה שלכם הקישו 9=v1,yes,1,1,60,No,yes,no,,1.2,1,Ok`;
     return sendYemotText(res, welcomeBackPrompt, 'returning-caller-wait-vote');
   }
 
-  // 2. Team Selection Phase (Click = 1, Fight = 2)
+  // 2. Automatic Balanced Team Assignment (Always keeps |Click - Fight| <= 1, even under simultaneous bursts)
   if (!session.team) {
-    const rawTeamKey = String(
-      params.team ?? params.teamChoice ?? params.digit ?? params.key ?? ''
-    ).trim();
+    const joined = gameManager.joinCaller(callerId);
+    session.team = joined.team;
+    session.voteStep = 1;
+    gameManager.yemotSessions.set(sessionKey, session);
 
-    if (rawTeamKey === '1' || rawTeamKey === '2') {
-      const chosenTeam = rawTeamKey === '1' ? 'click' : 'fight';
-      const joined = gameManager.joinSpecificTeam(callerId, chosenTeam);
-      session.team = chosenTeam;
-      session.voteStep = 1;
-      gameManager.yemotSessions.set(sessionKey, session);
+    io.emit('lobby:update', joined.lobby);
+    if (joined.event) io.emit('ivr:event', joined.event);
 
-      io.emit('lobby:update', joined.lobby);
-      if (joined.event) io.emit('ivr:event', joined.event);
-
-      console.log(
-        `[YEMOT ${formatLogTime()}] 👥 TEAM JOIN | Phone: ${apiPhone || callerId} | Key: ${rawTeamKey} -> ${joined.teamNameHe} (${chosenTeam}) | Lobby: Click=${joined.lobby.click}, Fight=${joined.lobby.fight}`
-      );
-
-      // Confirm team & keep caller live on the line waiting for real-time votes (v1)
-      const prompt = `read=t-הצטרפתם לקבוצת ${joined.teamNameHe} בהצלחה.t-בזמן ההצבעה על המסך הקישו 1 או 2=v1,yes,1,1,60,No,yes,no,,1.2,1,Ok`;
-      return sendYemotText(res, prompt, 'team-joined-wait-vote');
-    }
-
-    // First contact on the line (or invalid key): greet and ask to pick Click (1) or Fight (2)
     console.log(
-      `[YEMOT ${formatLogTime()}] 🎙️  WELCOME | Phone: ${apiPhone || callerId} | Prompting for team (1=קליק, 2=פייט)`
+      `[YEMOT ${formatLogTime()}] 👥 AUTO TEAM JOIN | Phone: ${apiPhone || callerId} -> ${joined.teamNameHe} (${joined.team}) | Lobby: Click=${joined.lobby.click}, Fight=${joined.lobby.fight}`
     );
-    const welcomePrompt =
-      'read=t-ברוכים הבאים לקליקפייט.t-להצטרפות לקבוצת קליק הקישו 1 להצטרפות לקבוצת פייט הקישו 2=team,no,1,1,15,No,yes,no,,1.2,5';
-    return sendYemotText(res, welcomePrompt, 'welcome-choose-team');
+
+    const prompt = `read=t-ברוכים הבאים לקליקפייט. שויכתם לקבוצת ${joined.teamNameHe}.t-בזמן ההצבעה הקישו 1 או 2. לבדיקת הקבוצה שלכם הקישו 9=v1,yes,1,1,60,No,yes,no,,1.2,1,Ok`;
+    return sendYemotText(res, prompt, 'auto-team-joined-wait-vote');
   }
 
   // 3. Active Gameplay Voting Phase (Real-time DTMF key presses -> Screen4SplitGame)
@@ -530,6 +515,16 @@ function handleYemot(req, res) {
   session.voteStep += 1;
   const nextVoteKey = `v${session.voteStep}`;
   gameManager.yemotSessions.set(sessionKey, session);
+
+  // Team reminder key (9, 0, or *) so callers can always verify which team they belong to mid-game
+  if (rawVote === '9' || rawVote === '0' || rawVote === '*') {
+    const teamHe = session.team === 'click' ? 'קליק' : 'פייט';
+    console.log(
+      `[YEMOT ${formatLogTime()}] ℹ️  TEAM CHECK | Phone: ${apiPhone || callerId} | Team: ${teamHe} (${session.team})`
+    );
+    const teamReminderPrompt = `read=t-אתם בקבוצת ${teamHe}. המשיכו להצביע 1 או 2=${nextVoteKey},yes,1,1,60,No,yes,no,,1.2,1,Ok`;
+    return sendYemotText(res, teamReminderPrompt, 'team-reminder');
+  }
 
   if (rawVote === '1' || rawVote === '2') {
     const choiceNum = Number(rawVote);
@@ -576,6 +571,7 @@ app.post('/api/session/reset', (_req, res) => {
   gameManager.resetSession();
   const state = gameManager.getFullState();
   io.emit('session:state', state);
+  relaySocket?.emit('session:reset');
   res.json({ ok: true, ...state });
 });
 
@@ -609,6 +605,39 @@ app.post('/api/simulator/vote', (req, res) => {
 });
 
 // ========================
+// Permanent Render <-> Local PC Yemot Relay
+// When running locally on the PC, connects to Render's permanent URL so Yemot HaMashiach
+// phone calls & votes arrive instantaneously on the local PC without changing Yemot settings.
+// ========================
+let relaySocket = null;
+if (process.env.RENDER !== 'true') {
+  const relayUrl = process.env.YEMOT_RELAY_URL || 'https://clickfight-game.onrender.com';
+  relaySocket = ioClient(relayUrl, {
+    transports: ['websocket', 'polling'],
+    reconnection: true,
+    reconnectionDelay: 1500,
+  });
+  relaySocket.on('connect', () => {
+    console.log(`[YEMOT RELAY] Connected to ${relayUrl} (id=${relaySocket.id})`);
+  });
+  relaySocket.on('connect_error', (err) => {
+    console.warn(`[YEMOT RELAY] Waiting for ${relayUrl}: ${err.message}`);
+  });
+  relaySocket.on('session:state', (state) => {
+    io.emit('session:state', state);
+  });
+  relaySocket.on('lobby:update', (lobby) => {
+    io.emit('lobby:update', lobby);
+  });
+  relaySocket.on('votes:update', (votes) => {
+    io.emit('votes:update', votes);
+  });
+  relaySocket.on('ivr:event', (evt) => {
+    io.emit('ivr:event', evt);
+  });
+}
+
+// ========================
 // Socket.io Real-time Channel
 // ========================
 io.on('connection', (socket) => {
@@ -619,6 +648,7 @@ io.on('connection', (socket) => {
     if (votes) {
       io.emit('votes:update', votes);
     }
+    relaySocket?.emit('team:resetVotes', { team, sceneIndex });
   });
 
   socket.on('team:closeVoting', ({ team } = {}) => {
@@ -626,6 +656,7 @@ io.on('connection', (socket) => {
     if (votes) {
       io.emit('votes:update', votes);
     }
+    relaySocket?.emit('team:closeVoting', { team });
   });
 
   socket.on('simulator:vote', ({ team, choice }) => {
@@ -655,6 +686,7 @@ io.on('connection', (socket) => {
   socket.on('session:reset', () => {
     gameManager.resetSession();
     io.emit('session:state', gameManager.getFullState());
+    relaySocket?.emit('session:reset');
   });
 });
 

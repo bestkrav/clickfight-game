@@ -127,6 +127,8 @@ export function mapSettingsMediaUrls(settings, mapper) {
     ...settings,
     customLogoUrl: settings.customLogoUrl ? mapper(settings.customLogoUrl) : '',
     customBackgroundUrl: settings.customBackgroundUrl ? mapper(settings.customBackgroundUrl) : '',
+    gameplayAudioUrl: settings.gameplayAudioUrl ? mapper(settings.gameplayAudioUrl) : '',
+    victoryAudioUrl: settings.victoryAudioUrl ? mapper(settings.victoryAudioUrl) : '',
   };
 }
 
@@ -138,13 +140,20 @@ export function ensureDirectories() {
 
 export const DEFAULT_SETTINGS = {
   phoneNumber: '077-800-5590',
-  ivrPrompt: 'חייגו עכשיו מהנייד שלכם כדי להיכנס לקבוצה, והקישו 1 או 2 בזמן ההצבעה!',
+  ivrPrompt: '',
   defaultVoteDuration: 15,
   teamIntroDuration: 4,
   sfxVolume: 0.75,
   duckingVolume: 0.35,
   clickVolume: 1.0,
   fightVolume: 1.0,
+  gameplayAudioUrl: '',
+  gameplayAudioVolume: 0.45,
+  victoryAudioUrl: '',
+  victoryAudioVolume: 0.8,
+  victoryExpandDelaySec: 0,
+  themeHueShift: 0,
+  themeId: 'classic',
   videoScale: 100,
   videoOffsetX: 0,
   videoOffsetY: 0,

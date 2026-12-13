@@ -6,9 +6,54 @@ import { sfx } from '../soundEffects.js';
 import { releaseVideoElement, videoPrefetch } from '../videoPrefetch.js';
 import { resolveStoryVideoUrl } from '../storyPreloader.js';
 
+/**
+ * Two stacked layers => true 3D look:
+ *  back  = deep extruded dark body + outer glow
+ *  front = metallic gradient face (+ optional moving light sweep) with a bright bevel stroke
+ */
+function Metal3DText({ text, sizeClass, stops, edge, depthColor, depth = 8, glow, sweep = false, testId }) {
+  const extrude = Array.from({ length: depth }, (_, i) => {
+    const n = i + 1;
+    return `${(n * 0.55).toFixed(2)}px ${n}px 0 ${depthColor}`;
+  }).join(', ');
+  const face = `linear-gradient(180deg, ${stops[0]} 0%, ${stops[1]} 38%, ${stops[2]} 62%, ${stops[3]} 100%)`;
+  const sweepLayer =
+    'linear-gradient(105deg, transparent 38%, rgba(255,255,255,0.95) 50%, transparent 62%)';
+  return (
+    <span
+      data-testid={testId}
+      className={`relative inline-grid font-display font-black ${sizeClass}`}
+      style={{ filter: `drop-shadow(0 0 22px ${glow}) drop-shadow(0 0 54px ${glow})` }}
+    >
+      <span
+        aria-hidden="true"
+        className="col-start-1 row-start-1"
+        style={{ color: depthColor, textShadow: `${extrude}, 0 18px 28px rgba(0,0,0,0.65)` }}
+      >
+        {text}
+      </span>
+      <span
+        className={`col-start-1 row-start-1 ${sweep ? 'metal-sweep' : ''}`}
+        style={{
+          backgroundImage: sweep ? `${sweepLayer}, ${face}` : face,
+          backgroundSize: sweep ? '240% 100%, 100% 100%' : undefined,
+          WebkitBackgroundClip: 'text',
+          backgroundClip: 'text',
+          WebkitTextFillColor: 'transparent',
+          WebkitTextStroke: `2px ${edge}`,
+        }}
+      >
+        {text}
+      </span>
+    </span>
+  );
+}
+
 export default function Screen5WinnerOverlay({
   winner,
   story,
+  settings,
+  skipEndingVideo = false,
   videoBlobMap,
   muted,
   videoDisplayStyle,
@@ -17,6 +62,7 @@ export default function Screen5WinnerOverlay({
 }) {
   const endingVideoRef = useRef(null);
   const celebrationVideoRef = useRef(null);
+  const victoryAudioRef = useRef(null);
   const canvasRef = useRef(null);
   const hideEndingTimerRef = useRef(null);
   const victorySfxPlayedRef = useRef(false);
@@ -26,12 +72,26 @@ export default function Screen5WinnerOverlay({
   const headlineMain = isTie ? 'תיקו!' : isClick ? 'קליק' : 'פייט';
   const teamColor = isTie ? '#22D3EE' : isClick ? '#22D3EE' : '#c084fc';
   const secondaryColor = isTie ? '#c084fc' : teamColor;
+  const teamStops = isTie
+    ? ['#e0fbff', '#67e8f9', '#a855f7', '#f0abfc']
+    : isClick
+    ? ['#f0feff', '#7be9ff', '#0ea5c8', '#a5f3fc']
+    : ['#faf5ff', '#d8b4fe', '#9333ea', '#e9d5ff'];
+  const teamEdge = isTie ? '#f5f3ff' : isClick ? '#e6fdff' : '#f5e8ff';
+  const teamDepth = isTie ? '#2a1250' : isClick ? '#06475e' : '#3b0f73';
+  const teamGlowRgba = isTie
+    ? 'rgba(168,85,247,0.7)'
+    : isClick
+    ? 'rgba(34,211,238,0.75)'
+    : 'rgba(192,132,252,0.75)';
 
-  const hasEndingVideo = Boolean(story.winnerVideoUrl);
+  const hasEndingVideo = Boolean(story.winnerVideoUrl) && !skipEndingVideo;
   const hasFinalVictoryVideo = Boolean(story.finalVictoryVideo);
   const twoStageVictory = hasFinalVictoryVideo && hasEndingVideo;
   const celebrationVideoSrc = hasFinalVictoryVideo
     ? story.finalVictoryVideo
+    : skipEndingVideo
+    ? ''
     : story.winnerVideoUrl || '';
 
   // Stage 1 ('ending'): play winnerVideoUrl clean full-screen when finalVictoryVideo is also uploaded.
@@ -173,16 +233,44 @@ export default function Screen5WinnerOverlay({
   // Continuous Falling Confetti Animation (runs continuously until exiting screen!)
   const showCelebration = stage === 'celebration' && (celebrationReady || !celebrationVideoSrc);
 
-  // Victory SFX / Custom victory.mp3 when celebration reveals (clean fade-out on exit)
+  // Victory SFX / Custom victory.mp3 + Custom Victory Background Audio Fade-In when celebration reveals
+  const victoryAudioUrl = settings?.victoryAudioUrl || '';
+  const victoryAudioVolume = Math.max(0, Math.min(1, Number(settings?.victoryAudioVolume ?? 0.8)));
+
   useEffect(() => {
-    if (!showCelebration || muted || victorySfxPlayedRef.current) return;
-    victorySfxPlayedRef.current = true;
-    sfx.victory();
-  }, [showCelebration, muted]);
+    const el = victoryAudioRef.current;
+    if (!el || !victoryAudioUrl || !showCelebration) return;
+    if (muted) {
+      el.muted = true;
+      el.volume = 0;
+      return;
+    }
+    el.muted = false;
+    el.volume = 0;
+    el.currentTime = 0;
+    el.play().catch(() => {});
+
+    const startTime = performance.now();
+    const fadeMs = 1400;
+    let rafId;
+    const step = (now) => {
+      const t = Math.min(1, (now - startTime) / fadeMs);
+      el.volume = Math.min(victoryAudioVolume, t * victoryAudioVolume);
+      if (t < 1) {
+        rafId = requestAnimationFrame(step);
+      }
+    };
+    rafId = requestAnimationFrame(step);
+    return () => cancelAnimationFrame(rafId);
+  }, [showCelebration, muted, victoryAudioUrl, victoryAudioVolume]);
 
   useEffect(() => {
     return () => {
-      sfx.stop('victory', 250);
+      if (victoryAudioRef.current) {
+        try {
+          victoryAudioRef.current.pause();
+        } catch {}
+      }
     };
   }, []);
 
@@ -243,6 +331,7 @@ export default function Screen5WinnerOverlay({
           color: palette[Math.floor(Math.random() * palette.length)],
           rotation: Math.random() * Math.PI * 2,
           vRot: (Math.random() - 0.5) * 0.14,
+          ribbon: Math.random() < 0.2,
           alpha: 0.95,
           drag: 0.996,
           gravity: 0.012,
@@ -294,8 +383,15 @@ export default function Screen5WinnerOverlay({
         ctx.globalAlpha = Math.max(0, p.alpha);
         ctx.translate(p.x, p.y);
         ctx.rotate(p.rotation);
-        ctx.fillStyle = p.color;
-        ctx.fillRect(-p.size / 2, -p.size * 0.32, p.size, p.size * 0.64);
+        if (p.ribbon) {
+          // Curly gold / cyan ribbon (flips as it falls)
+          ctx.scale(1, Math.max(0.12, Math.abs(Math.cos(p.sway))));
+          ctx.fillStyle = Math.sin(p.rotation * 3) > 0 ? '#F5B83D' : '#5fd6e8';
+          ctx.fillRect(-p.size * 1.3, -2.5, p.size * 2.6, 5);
+        } else {
+          ctx.fillStyle = p.color;
+          ctx.fillRect(-p.size / 2, -p.size * 0.32, p.size, p.size * 0.64);
+        }
         ctx.restore();
       }
       rafId = requestAnimationFrame(tick);
@@ -336,8 +432,34 @@ export default function Screen5WinnerOverlay({
       }`}
       style={{ background: stageBackground }}
     >
-      {/* Rich Animated Theme-Colored Celebratory Gradient Layer (Dual-Team balanced for Tie!) */}
+      {/* Victory Screen Dedicated Audio Channel (Crossfades in smoothly) */}
+      {victoryAudioUrl && (
+        <audio
+          ref={victoryAudioRef}
+          src={victoryAudioUrl}
+          loop
+          preload="auto"
+          className="hidden"
+        />
+      )}
+
+      {/* Atmospheric Dual Stage Spotlights (Cyan Top-Left + Warm Gold Top-Right — Matches Image 2) */}
       <div className="pointer-events-none absolute inset-0 z-0 overflow-hidden">
+        <div
+          className="absolute -top-20 -left-16 w-[55vw] h-[115vh] origin-top-left rotate-[22deg] opacity-35 animate-ambient-a"
+          style={{
+            background: `linear-gradient(180deg, ${teamColor}66 0%, ${teamColor}18 45%, transparent 80%)`,
+            filter: 'blur(34px)',
+          }}
+        />
+        <div
+          className="absolute -top-20 -right-16 w-[55vw] h-[115vh] origin-top-right -rotate-[22deg] opacity-30 animate-ambient-b"
+          style={{
+            background:
+              'linear-gradient(180deg, rgba(250,204,21,0.55) 0%, rgba(250,204,21,0.12) 45%, transparent 80%)',
+            filter: 'blur(34px)',
+          }}
+        />
         <div
           className="absolute -top-24 left-[12%] w-[52vw] h-[52vw] rounded-full blur-[130px] animate-ambient-a"
           style={{
@@ -449,15 +571,9 @@ export default function Screen5WinnerOverlay({
             }}
           />
 
-          {/* Celebratory Theme Accents (Shattering X Marks & Chevrons) */}
+          {/* Bottom Chevrons (Matches Image 2) */}
           <div className="pointer-events-none absolute inset-0 z-30 overflow-hidden">
-            <div className="absolute left-[10%] top-1/2 -translate-y-1/2 opacity-70 hidden sm:block">
-              <ShatterGlowingX idSuffix="winL" sizeClass="w-12 h-12" delay="0.2s" />
-            </div>
-            <div className="absolute right-[10%] top-1/2 -translate-y-1/2 opacity-70 hidden sm:block">
-              <ShatterGlowingX idSuffix="winR" sizeClass="w-12 h-12" delay="0.9s" />
-            </div>
-            <div className="absolute bottom-[8.5%] left-1/2 -translate-x-1/2 opacity-75">
+            <div className="absolute bottom-[7%] left-1/2 -translate-x-1/2 opacity-85">
               <AnimatedChevrons color={teamColor} />
             </div>
           </div>
@@ -498,54 +614,76 @@ export default function Screen5WinnerOverlay({
             )}
           </div>
 
-          {/* 3-Line Kinetic Flying Entrance + Continuous Living LED Pulse Typography */}
+          {/* Cinematic 3-line headline (3D metallic type, sequential entrance, continuous living glow) — matches reference */}
           <div className="relative z-50 flex flex-col items-center text-center px-6 select-none">
             <h1
               data-testid="winner-headline"
-              className="flex flex-col items-center gap-2 sm:gap-3"
+              className="flex flex-col items-center gap-0 sm:gap-1"
             >
-              {/* Line 1: flies in from off-screen right */}
-              <span className="animate-winner-fly-right block">
-                <span className="animate-winner-breathe inline-block text-4xl sm:text-6xl md:text-7xl font-display font-black tracking-[0.14em] led-text-white drop-shadow-[0_0_24px_rgba(255,255,255,0.5)]">
-                  המנצחים
+              {/* Line 1: steel "המנצחים" */}
+              <span className="animate-winner-cine block" style={{ animationDelay: '0.15s' }}>
+                <Metal3DText
+                  text="המנצחים"
+                  sizeClass="text-4xl sm:text-5xl md:text-6xl tracking-[0.12em]"
+                  stops={['#ffffff', '#dbe4ee', '#8fa3b8', '#e8eef5']}
+                  edge="#f8fafc"
+                  depthColor="#1b2a3d"
+                  depth={7}
+                  glow="rgba(147,197,253,0.55)"
+                />
+              </span>
+
+              {/* Line 2: huge glassy extruded team name / תיקו! (arrives in its own turn with impact) */}
+              <span className="animate-winner-cine block my-1 sm:my-2" style={{ animationDelay: '0.95s' }}>
+                <span className="animate-winner-title-loop inline-block">
+                  <Metal3DText
+                    testId="winner-team-line"
+                    text={headlineMain}
+                    sizeClass="text-[6.5rem] sm:text-[9.5rem] md:text-[13rem] leading-[0.9] tracking-[0.03em]"
+                    stops={teamStops}
+                    edge={teamEdge}
+                    depthColor={teamDepth}
+                    depth={16}
+                    glow={teamGlowRgba}
+                    sweep
+                  />
                 </span>
               </span>
 
-              {/* Line 2: Team name or תיקו! — flies in from off-screen left */}
-              <span className="animate-winner-fly-left block">
-                <span
-                  data-testid="winner-team-line"
-                  className={`animate-winner-breathe inline-block text-7xl sm:text-9xl md:text-[10.5rem] font-display font-black leading-[0.96] tracking-wider ${mainTextClass}`}
-                  style={{
-                    filter: mainTextGlow,
-                    animationDelay: '0.35s',
-                  }}
-                >
-                  {headlineMain}
-                </span>
-              </span>
-
-              {/* Glowing Energy Neon Bar */}
-              <span
-                className="animate-winner-fly-bottom block mt-2 mb-1 w-48 sm:w-72 h-[3px] rounded-full"
-                style={{
-                  background: `linear-gradient(90deg, transparent, ${teamColor}, #ffffff, ${secondaryColor}, transparent)`,
-                  boxShadow: `0 0 20px ${teamColor}`,
-                }}
-              />
-
-              {/* Line 3: מזל טוב! — flies up from below off-screen */}
-              <span className="animate-winner-fly-bottom block" style={{ animationDelay: '0.52s' }}>
-                <span
-                  data-testid="winner-congrats-line"
-                  className="animate-winner-breathe inline-block text-3xl sm:text-5xl md:text-6xl font-display font-extrabold tracking-[0.12em] led-text-white"
-                  style={{
-                    filter: `drop-shadow(0 0 18px ${secondaryColor})`,
-                    animationDelay: '0.7s',
-                  }}
-                >
-                  מזל טוב!
-                </span>
+              {/* Line 3: golden "מזל טוב!" with sparks */}
+              <span className="animate-winner-cine relative block mt-1" style={{ animationDelay: '1.8s' }}>
+                {[
+                  { l: '-6%', t: '-10%', d: '0s' },
+                  { l: '104%', t: '10%', d: '0.5s' },
+                  { l: '30%', t: '-30%', d: '0.9s' },
+                  { l: '78%', t: '110%', d: '1.3s' },
+                ].map((s, i) => (
+                  <span
+                    key={i}
+                    aria-hidden="true"
+                    className="animate-spark pointer-events-none absolute w-4 h-4"
+                    style={{
+                      left: s.l,
+                      top: s.t,
+                      animationDelay: s.d,
+                      background:
+                        'radial-gradient(circle, #fff 0%, #fde047 35%, transparent 70%)',
+                      clipPath:
+                        'polygon(50% 0, 62% 38%, 100% 50%, 62% 62%, 50% 100%, 38% 62%, 0 50%, 38% 38%)',
+                    }}
+                  />
+                ))}
+                <Metal3DText
+                  testId="winner-congrats-line"
+                  text="מזל טוב!"
+                  sizeClass="text-4xl sm:text-5xl md:text-6xl tracking-[0.1em]"
+                  stops={['#fffbe0', '#fde047', '#f59e0b', '#fde68a']}
+                  edge="#fff7c2"
+                  depthColor="#4a2a06"
+                  depth={7}
+                  glow="rgba(250,204,21,0.75)"
+                  sweep
+                />
               </span>
             </h1>
           </div>

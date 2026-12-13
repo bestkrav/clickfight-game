@@ -196,9 +196,9 @@ export default function Screen2Lobby({
       <main className="relative z-10 flex-1 flex flex-col items-center justify-between px-6 pt-14 pb-12 sm:pt-16 sm:pb-14">
         {/* TOP: Phone Call Banner + Giant Moving-LED Phone Number (Unique Lobby Gaming Font) */}
         <div className="flex flex-col items-center gap-3.5 text-center">
-          <div className="inline-flex items-center gap-2.5 px-4 py-1.5 rounded-full bg-white/[0.05] ring-1 ring-[#22d3ee]/30 backdrop-blur-md">
-            <PhoneCall className="w-4 h-4 text-[#22d3ee] animate-pulse" />
-            <span className="text-xs sm:text-sm font-display font-bold tracking-wider text-white/85">
+          <div className="inline-flex items-center gap-3 px-6 py-2 rounded-full bg-white/[0.08] ring-1 ring-[#22d3ee]/50 backdrop-blur-md shadow-[0_0_24px_rgba(34,211,238,0.2)]">
+            <PhoneCall className="w-5 h-5 text-[#22d3ee] animate-pulse" />
+            <span className="text-base sm:text-lg font-display font-black tracking-wider text-white">
               חייגו עכשיו להצטרפות למשחק
             </span>
           </div>
@@ -220,7 +220,7 @@ export default function Screen2Lobby({
           </div>
 
           {settings?.ivrPrompt && (
-            <p className="max-w-2xl text-xs sm:text-sm text-white/65 font-medium tracking-wide">
+            <p className="max-w-3xl text-base sm:text-lg text-white/90 font-lobby font-bold tracking-wide clean-shadow">
               {settings.ivrPrompt}
             </p>
           )}
@@ -270,9 +270,7 @@ export default function Screen2Lobby({
                 {lobby.click}
               </span>
             </div>
-            <span className="text-[11px] font-display tracking-[0.2em] text-[#22d3ee]/70 uppercase">
-              הקישו 1
-            </span>
+
           </div>
 
           {/* RIGHT: פייט */}
@@ -314,9 +312,7 @@ export default function Screen2Lobby({
                 {lobby.fight}
               </span>
             </div>
-            <span className="text-[11px] font-display tracking-[0.2em] text-[#c084fc]/70 uppercase">
-              הקישו 2
-            </span>
+
           </div>
         </div>
 
@@ -354,9 +350,9 @@ export default function Screen2Lobby({
 
           <div
             dir="ltr"
-            className="text-[11px] font-lobby tracking-[0.22em] text-white/40 uppercase"
+            className="text-sm sm:text-base font-lobby font-bold tracking-[0.2em] text-white/75 uppercase"
           >
-            TOTAL CONNECTED: <span className="text-white/80 font-bold">{lobby.total}</span>
+            TOTAL CONNECTED: <span className="text-[#67e8f9] font-black">{lobby.total}</span>
           </div>
         </div>
       </main>

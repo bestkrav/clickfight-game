@@ -1,23 +1,182 @@
-import React from 'react';
+import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { ArrowRight } from 'lucide-react';
 import { BrandBackground, BrandLogo } from './BrandingMedia.jsx';
+import { sfx } from '../soundEffects.js';
 
-export default function Screen1Home({
-  stories,
-  settings,
-  onBack,
-  onSelectStory,
-}) {
+/** Shortest signed circular offset so the carousel behaves like an endless wheel. */
+function getWrappedOffset(index, activeIndex, total) {
+  if (total <= 1) return 0;
+  let diff = (index - activeIndex) % total;
+  if (diff < 0) diff += total;
+  if (diff > total / 2) diff -= total;
+  return diff;
+}
+
+const STAGE_H = 'clamp(290px, 56vh, 470px)';
+const CARD_W = `calc(${STAGE_H} * 0.72)`;
+
+function HudTopFrame() {
+  // Left & Right HUD lines stop cleanly before the center logo (never crossing through the logo!)
+  const left = 'M 0,42 L 420,42 L 478,92 L 555,92';
+  const right = 'M 1440,42 L 1020,42 L 962,92 L 885,92';
+  return (
+    <svg
+      viewBox="0 0 1440 140"
+      preserveAspectRatio="none"
+      aria-hidden="true"
+      className="pointer-events-none absolute top-0 inset-x-0 w-full h-[105px] sm:h-[125px]"
+    >
+      <defs>
+        <linearGradient id="st-hud-l" x1="0" y1="0" x2="1" y2="0">
+          <stop offset="0%" stopColor="#7c3aed" stopOpacity="0.1" />
+          <stop offset="60%" stopColor="#a78bfa" stopOpacity="0.8" />
+          <stop offset="100%" stopColor="#22d3ee" stopOpacity="0.95" />
+        </linearGradient>
+        <linearGradient id="st-hud-r" x1="1" y1="0" x2="0" y2="0">
+          <stop offset="0%" stopColor="#2563eb" stopOpacity="0.1" />
+          <stop offset="60%" stopColor="#38bdf8" stopOpacity="0.8" />
+          <stop offset="100%" stopColor="#c084fc" stopOpacity="0.95" />
+        </linearGradient>
+        <filter id="st-hud-glow" x="-10%" y="-200%" width="120%" height="500%">
+          <feGaussianBlur stdDeviation="2.4" result="b" />
+          <feMerge>
+            <feMergeNode in="b" />
+            <feMergeNode in="SourceGraphic" />
+          </feMerge>
+        </filter>
+      </defs>
+
+      {/* Base thin contour lines */}
+      <path d={left} fill="none" stroke="url(#st-hud-l)" strokeWidth="1.6" vectorEffect="non-scaling-stroke" />
+      <path d={right} fill="none" stroke="url(#st-hud-r)" strokeWidth="1.6" vectorEffect="non-scaling-stroke" />
+      <path d="M 90,66 L 400,66" fill="none" stroke="rgba(167,139,250,0.35)" strokeWidth="1" vectorEffect="non-scaling-stroke" />
+      <path d="M 1350,66 L 1040,66" fill="none" stroke="rgba(56,189,248,0.35)" strokeWidth="1" vectorEffect="non-scaling-stroke" />
+
+      {/* Animated light streaks flowing along the contours */}
+      <path
+        d={left}
+        pathLength="400"
+        fill="none"
+        stroke="#e9d5ff"
+        strokeWidth="2.6"
+        strokeLinecap="round"
+        vectorEffect="non-scaling-stroke"
+        filter="url(#st-hud-glow)"
+        className="hud-dash-flow"
+      />
+      <path
+        d={right}
+        pathLength="400"
+        fill="none"
+        stroke="#a5f3fc"
+        strokeWidth="2.6"
+        strokeLinecap="round"
+        vectorEffect="non-scaling-stroke"
+        filter="url(#st-hud-glow)"
+        className="hud-dash-flow-rev"
+      />
+
+      {/* Tech blocks (like the reference) */}
+      <g filter="url(#st-hud-glow)">
+        <rect x="262" y="36" width="26" height="12" fill="#a78bfa" opacity="0.9" />
+        <rect x="296" y="36" width="10" height="12" fill="#a78bfa" opacity="0.5" />
+        <rect x="1152" y="36" width="26" height="12" fill="#38bdf8" opacity="0.9" />
+        <rect x="1134" y="36" width="10" height="12" fill="#38bdf8" opacity="0.5" />
+        <rect x="502" y="86" width="44" height="12" fill="#22d3ee" opacity="0.85" />
+        <rect x="894" y="86" width="44" height="12" fill="#c084fc" opacity="0.85" />
+      </g>
+    </svg>
+  );
+}
+
+export default function Screen1Home({ stories, settings, onBack, onSelectStory }) {
+  const [activeIndex, setActiveIndex] = useState(0);
+  const wheelLockRef = useRef(0);
+  const total = stories.length;
+
+  useEffect(() => {
+    if (total > 0 && activeIndex >= total) setActiveIndex(0);
+  }, [total, activeIndex]);
+
+  const stepCarousel = useCallback(
+    (delta) => {
+      if (total <= 1) return;
+      sfx.hover();
+      setActiveIndex((prev) => (prev + delta + total) % total);
+    },
+    [total]
+  );
+
+  const handleWheel = useCallback(
+    (e) => {
+      if (total <= 1) return;
+      const now = Date.now();
+      if (now - wheelLockRef.current < 190) return;
+      const d = Math.abs(e.deltaY) >= Math.abs(e.deltaX) ? e.deltaY : e.deltaX;
+      if (Math.abs(d) < 6) return;
+      wheelLockRef.current = now;
+      stepCarousel(d > 0 ? 1 : -1);
+    },
+    [total, stepCarousel]
+  );
+
+  useEffect(() => {
+    const onKeyDown = (e) => {
+      if (total === 0) return;
+      if (e.key === 'ArrowRight' || e.key === 'ArrowDown') {
+        e.preventDefault();
+        stepCarousel(1);
+      } else if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') {
+        e.preventDefault();
+        stepCarousel(-1);
+      } else if (e.key === 'Enter' && stories[activeIndex]) {
+        e.preventDefault();
+        onSelectStory(stories[activeIndex]);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [total, activeIndex, stories, stepCarousel, onSelectStory]);
+
   return (
     <div
       data-testid="screen-stories"
-      className="min-h-screen relative flex flex-col overflow-x-hidden bg-[#130b33]"
+      onWheel={handleWheel}
+      className="min-h-screen relative flex flex-col overflow-hidden bg-[#070514] select-none"
     >
       <BrandBackground customBackgroundUrl={settings?.customBackgroundUrl} />
 
-      {/* Top-Right Arrow-Only Back to Main Menu (Settings & Fullscreen icons removed per UX spec; use F / Ctrl+Shift+F for fullscreen) */}
+      {/* Cinematic arena lighting */}
+      <div className="pointer-events-none fixed inset-0 z-[1] overflow-hidden">
+        <div
+          className="absolute inset-0"
+          style={{
+            background:
+              'radial-gradient(ellipse 70% 60% at 50% 55%, rgba(8,6,26,0.35) 0%, rgba(4,3,14,0.9) 100%)',
+          }}
+        />
+        <div
+          className="absolute -left-[12%] top-[18%] w-[46vw] h-[46vw] rounded-full blur-[110px] animate-ambient-a"
+          style={{ background: 'radial-gradient(circle, rgba(124,58,237,0.5), transparent 70%)' }}
+        />
+        <div
+          className="absolute -right-[12%] top-[24%] w-[46vw] h-[46vw] rounded-full blur-[110px] animate-ambient-b"
+          style={{ background: 'radial-gradient(circle, rgba(37,99,235,0.48), transparent 70%)' }}
+        />
+      </div>
+
+      <div className="relative z-[2]">
+        <HudTopFrame />
+      </div>
+
+      {/* Corner brackets */}
+      <span className="pointer-events-none fixed bottom-5 left-5 z-[2] w-7 h-7 border-b-2 border-l-2 border-white/35" />
+      <span className="pointer-events-none fixed bottom-5 right-5 z-[2] w-7 h-7 border-b-2 border-r-2 border-white/35" />
+      <span className="pointer-events-none fixed top-5 left-5 z-[2] w-5 h-5 border-t-2 border-l-2 border-white/25" />
+      <span className="pointer-events-none fixed top-5 right-5 z-[2] w-5 h-5 border-t-2 border-r-2 border-white/25" />
+
       {onBack && (
-        <div className="fixed top-6 right-6 z-30">
+        <div className="fixed top-6 right-6 z-40">
           <button
             type="button"
             onClick={onBack}
@@ -31,77 +190,222 @@ export default function Screen1Home({
         </div>
       )}
 
-      {/* Main Content Area */}
-      <main className="relative z-10 flex-1 w-full max-w-6xl mx-auto px-6 sm:px-10 flex flex-col">
-        <div className="pt-12 pb-10 sm:pt-14 sm:pb-12 flex justify-center">
+      {/* Always-lit animated header logo */}
+      <header className="relative z-20 pt-3 sm:pt-4 flex items-center justify-center">
+        <div className="origin-top scale-[0.78] sm:scale-90 drop-shadow-[0_0_30px_rgba(168,85,247,0.7)]">
           <BrandLogo customLogoUrl={settings?.customLogoUrl} size="hero" />
         </div>
+      </header>
 
-        {/* Modern Story Selection Grid (Uses per-story Cover Image when uploaded) */}
-        <section className="pb-16">
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-x-7 gap-y-9">
-            {stories.map((story) => {
-              const coverImage = story.coverImageUrl || '';
-              const coverVideo =
-                story.prologueVideoUrl ||
-                story.scenes?.[0]?.mainVideo ||
-                story.scenes?.[0]?.actionVideoUrl ||
-                '';
+      <main className="relative z-20 flex-1 flex flex-col items-center justify-center pb-10">
+        {total === 0 ? (
+          <div className="text-center text-white/60 font-lobby text-3xl">אין סיפורים עדיין</div>
+        ) : (
+          <div
+            dir="ltr"
+            className="relative w-full flex items-center justify-center"
+            style={{
+              height: STAGE_H,
+              perspective: '1500px',
+              perspectiveOrigin: '50% 45%',
+              ['--cw']: CARD_W,
+            }}
+          >
+            <div className="relative w-full h-full" style={{ transformStyle: 'preserve-3d' }}>
+              {stories.map((story, idx) => {
+                const offset = getWrappedOffset(idx, activeIndex, total);
+                const abs = Math.abs(offset);
+                const isCenter = offset === 0;
+                const isVisible = abs <= 2;
 
-              return (
-                <button
-                  key={story.id}
-                  type="button"
-                  onClick={() => onSelectStory(story)}
-                  data-no-click-sfx="true"
-                  data-testid={`story-card-${story.id}`}
-                  className="group text-right focus:outline-none"
-                >
-                  {/* Clean 16:9 Thumbnail with Purple/Cyan Neon Hover Glow */}
-                  <div className="relative aspect-video w-full rounded-2xl overflow-hidden bg-[#1a1142]/70 transition-all duration-500 ease-out group-hover:scale-[1.03] group-hover:shadow-[0_24px_60px_rgba(10,6,34,0.85),0_0_28px_rgba(34,211,238,0.32)]">
-                    {coverImage ? (
-                      <img
-                        src={coverImage}
-                        alt={story.title}
-                        className="w-full h-full object-cover transition-transform duration-700 group-hover:scale-105"
-                      />
-                    ) : coverVideo ? (
-                      <video
-                        src={coverVideo}
-                        muted
-                        loop
-                        playsInline
-                        preload="metadata"
-                        onMouseEnter={(e) => e.currentTarget.play().catch(() => {})}
-                        onMouseLeave={(e) => {
-                          e.currentTarget.pause();
-                          e.currentTarget.currentTime = 0;
-                        }}
-                        className="w-full h-full object-cover transition-transform duration-700 group-hover:scale-105"
-                      />
-                    ) : (
-                      <div className="w-full h-full studio-canvas-bg" />
+                // Inner edge (facing the center card) is CLOSER/larger; outer edge recedes.
+                // Right card: rotateY(+) => its left (inner) edge comes toward the viewer.
+                // Left card:  rotateY(-) => its right (inner) edge comes toward the viewer.
+                const tilt = isCenter ? 0 : offset > 0 ? 34 : -34;
+                const z = isCenter ? 90 : -90 - (abs - 1) * 110;
+                const scale = isCenter ? 1.06 : abs === 1 ? 0.88 : 0.74;
+                const opacity = isCenter ? 1 : abs === 1 ? 0.92 : isVisible ? 0.55 : 0;
+
+                const cover = story.coverImageUrl || '';
+                const coverVideo =
+                  story.prologueVideoUrl ||
+                  story.scenes?.[0]?.mainVideo ||
+                  story.scenes?.[0]?.actionVideoUrl ||
+                  '';
+
+                return (
+                  <div
+                    key={story.id}
+                    className="absolute left-1/2 top-0 h-full"
+                    style={{
+                      width: 'var(--cw)',
+                      marginLeft: 'calc(var(--cw) / -2)',
+                      transform: `translate3d(calc(var(--cw) * ${offset * 1.02}), 0, ${z}px) rotateY(${tilt}deg) scale(${scale})`,
+                      opacity,
+                      zIndex: 30 - abs * 10,
+                      transition: isVisible
+                        ? 'transform 650ms cubic-bezier(0.22,1,0.36,1), opacity 500ms ease'
+                        : 'none',
+                      pointerEvents: isVisible ? 'auto' : 'none',
+                    }}
+                  >
+                    {/* Outer Cyber Corner Brackets on Active Center Card (Matches Image 3) */}
+                    {isCenter && (
+                      <>
+                        <span className="pointer-events-none absolute -top-2 -left-2 z-30 w-8 h-8 border-t-[3px] border-l-[3px] border-[#67e8f9] drop-shadow-[0_0_10px_#22d3ee]" />
+                        <span className="pointer-events-none absolute -top-2 -right-2 z-30 w-8 h-8 border-t-[3px] border-r-[3px] border-[#c084fc] drop-shadow-[0_0_10px_#c084fc]" />
+                        <span className="pointer-events-none absolute -bottom-2 -left-2 z-30 w-8 h-8 border-b-[3px] border-l-[3px] border-[#c084fc] drop-shadow-[0_0_10px_#c084fc]" />
+                        <span className="pointer-events-none absolute -bottom-2 -right-2 z-30 w-8 h-8 border-b-[3px] border-r-[3px] border-[#67e8f9] drop-shadow-[0_0_10px_#22d3ee]" />
+                      </>
                     )}
+                    <button
+                      type="button"
+                      data-no-click-sfx="true"
+                      data-testid={`story-card-${story.id}`}
+                      data-active-story={String(isCenter)}
+                      onClick={() => (isCenter ? onSelectStory(story) : setActiveIndex(idx))}
+                      className={`group relative w-full h-full rounded-[14px] overflow-hidden focus:outline-none ${
+                        isCenter ? 'animate-story-float' : ''
+                      }`}
+                      style={{
+                        boxShadow: isCenter
+                          ? '0 0 34px rgba(168,85,247,0.65), 0 0 80px rgba(34,211,238,0.35), 0 30px 70px rgba(0,0,0,0.85)'
+                          : '0 24px 50px rgba(0,0,0,0.8)',
+                      }}
+                    >
+                      {/* Animated neon contour (rotating conic gradient) */}
+                      <div className="absolute inset-0 overflow-hidden rounded-[18px]">
+                        <div
+                          className={`absolute -inset-[60%] ${isCenter ? 'story-frame-spin' : ''}`}
+                          style={{
+                            background: isCenter
+                              ? 'conic-gradient(from 0deg, #22d3ee, #a855f7, #22d3ee, #6366f1, #22d3ee)'
+                              : 'conic-gradient(from 0deg, rgba(167,139,250,0.55), rgba(56,189,248,0.45), rgba(167,139,250,0.55))',
+                          }}
+                        />
+                      </div>
 
-                    <div className="pointer-events-none absolute inset-0 ring-1 ring-inset ring-white/15 group-hover:ring-[#22d3ee]/65 rounded-2xl transition-all" />
+                      {/* Card face */}
+                      <div
+                        className="absolute inset-[3px] rounded-[15px] overflow-hidden bg-[#0b0820]"
+                        style={{ filter: isCenter ? 'none' : 'brightness(0.5) saturate(0.8)' }}
+                      >
+                        {cover ? (
+                          <img
+                            src={cover}
+                            alt=""
+                            draggable={false}
+                            className="w-full h-full object-cover transition-transform duration-700 group-hover:scale-105"
+                          />
+                        ) : coverVideo ? (
+                          <video
+                            src={coverVideo}
+                            muted
+                            loop
+                            playsInline
+                            preload="metadata"
+                            className="w-full h-full object-cover"
+                          />
+                        ) : (
+                          <div
+                            className="w-full h-full flex items-center justify-center"
+                            style={{
+                              background:
+                                'radial-gradient(circle at 30% 20%, #3b1d7a 0%, #140c3a 55%, #070514 100%)',
+                            }}
+                          >
+                            <span className="font-lobby font-black text-[9rem] leading-none text-white/10">
+                              {(story.title || '?').trim().charAt(0)}
+                            </span>
+                          </div>
+                        )}
+
+                        <div
+                          className="absolute inset-0"
+                          style={{
+                            background:
+                              'linear-gradient(180deg, rgba(7,5,20,0.05) 0%, rgba(7,5,20,0.1) 52%, rgba(7,5,20,0.88) 100%)',
+                          }}
+                        />
+
+                        {/* Glass glint sweep on the active card */}
+                        {isCenter && (
+                          <div className="pointer-events-none absolute inset-0 overflow-hidden">
+                            <div
+                              className="absolute inset-y-0 w-1/3 animate-story-glint"
+                              style={{
+                                background:
+                                  'linear-gradient(90deg, transparent, rgba(255,255,255,0.22), transparent)',
+                              }}
+                            />
+                          </div>
+                        )}
+
+                        {/* Title plaque — story name only */}
+                        <div className="absolute inset-x-0 bottom-0 p-[7%]">
+                          <div
+                            dir="rtl"
+                            className="relative px-3 py-2.5 text-center backdrop-blur-md"
+                            style={{
+                              clipPath:
+                                'polygon(12px 0, 100% 0, 100% calc(100% - 12px), calc(100% - 12px) 100%, 0 100%, 0 12px)',
+                              background: isCenter
+                                ? 'linear-gradient(180deg, rgba(17,12,52,0.82), rgba(10,8,34,0.92))'
+                                : 'linear-gradient(180deg, rgba(14,12,40,0.7), rgba(8,7,26,0.82))',
+                              boxShadow: isCenter
+                                ? 'inset 0 0 0 1.5px rgba(167,139,250,0.85), inset 0 0 22px rgba(34,211,238,0.22)'
+                                : 'inset 0 0 0 1px rgba(255,255,255,0.18)',
+                            }}
+                          >
+                            <h2
+                              className="font-display font-black leading-tight truncate"
+                              style={{
+                                fontSize: isCenter ? 'clamp(1.35rem, 2.6vh, 1.9rem)' : 'clamp(1.05rem, 2.1vh, 1.45rem)',
+                                color: isCenter ? '#ffffff' : 'rgba(226,232,240,0.8)',
+                                textShadow: isCenter
+                                  ? '0 0 14px rgba(167,139,250,0.95), 0 0 30px rgba(34,211,238,0.55)'
+                                  : '0 1px 6px rgba(0,0,0,0.9)',
+                                letterSpacing: '0.02em',
+                              }}
+                            >
+                              {story.title}
+                            </h2>
+                          </div>
+                        </div>
+                      </div>
+                    </button>
                   </div>
-
-                  {/* Story Title Only */}
-                  <h2 className="mt-3.5 px-1 text-lg sm:text-xl font-display font-bold text-white/90 group-hover:text-white tracking-wide transition-colors truncate clean-shadow">
-                    {story.title}
-                  </h2>
-                </button>
-              );
-            })}
+                );
+              })}
+            </div>
           </div>
-        </section>
+        )}
+
+        {/* Pagination dots */}
+        {total > 1 && (
+          <div dir="ltr" className="mt-6 flex items-center gap-2.5 z-20">
+            {stories.map((s, idx) => (
+              <button
+                key={s.id}
+                type="button"
+                aria-label={s.title}
+                onClick={() => setActiveIndex(idx)}
+                data-no-click-sfx="true"
+                className={`rounded-full transition-all duration-300 ${
+                  idx === activeIndex
+                    ? 'w-3 h-3 bg-transparent ring-2 ring-[#22d3ee] shadow-[0_0_12px_#22d3ee]'
+                    : 'w-2 h-2 bg-white/30 hover:bg-white/60'
+                }`}
+              />
+            ))}
+          </div>
+        )}
       </main>
 
-      {/* Subtle Version Footer (Bottom-Left) */}
       <footer
         dir="ltr"
         data-testid="version-footer"
-        className="pointer-events-none fixed bottom-4 left-5 z-20 select-none text-[11px] font-hud font-medium tracking-wider text-white/35 whitespace-pre"
+        className="pointer-events-none fixed bottom-4 left-14 z-20 select-none text-[11px] font-hud font-medium tracking-wider text-white/30 whitespace-pre"
       >
         ClickFight 2.0  Beekrav©
       </footer>

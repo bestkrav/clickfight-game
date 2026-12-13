@@ -88,6 +88,9 @@ export const api = {
       body: JSON.stringify({ team, choice, count }),
     }),
 
+  // Generic media upload (audio / images / video) — the server accepts any file under the 'video' field
+  uploadMedia: (file, onProgress) => api.uploadVideo(file, onProgress),
+
   uploadVideo: async (file, onProgress) => {
     return new Promise((resolve, reject) => {
       const formData = new FormData();

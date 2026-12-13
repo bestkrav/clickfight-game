@@ -1,6 +1,7 @@
 import React, { useEffect, useState, useCallback, useRef } from 'react';
 import { api, socket } from './api.js';
 import { sfx } from './soundEffects.js';
+import { applyThemeHue } from './themeHue.js';
 import {
   DEFAULT_VIDEO_DISPLAY,
   loadLocalVideoDisplay,
@@ -70,6 +71,13 @@ export default function App() {
     duckingVolume: 0.35,
     clickVolume: 1.0,
     fightVolume: 1.0,
+    gameplayAudioUrl: '',
+    gameplayAudioVolume: 0.45,
+    victoryAudioUrl: '',
+    victoryAudioVolume: 0.8,
+    victoryExpandDelaySec: 0,
+    themeHueShift: 0,
+    themeId: 'classic',
     ...DEFAULT_VIDEO_DISPLAY,
     ...(loadLocalVideoDisplay() || {}),
   }));
@@ -92,6 +100,11 @@ export default function App() {
   // Only hold playback for the INCOMING target screen (never for the departing screen, preventing Prologue frame-0 flash!)
   const holdMediaPlayback =
     loader.active && !loader.fadingOut && loader.targetScreen === screen;
+
+  // Apply saved global theme hue (the Admin editor previews changes live on top of this)
+  useEffect(() => {
+    applyThemeHue(settings.themeHueShift);
+  }, [settings.themeHueShift]);
 
   // Sync global SFX volume from settings
   useEffect(() => {
@@ -698,7 +711,10 @@ export default function App() {
   }
 
   return (
-    <div className="min-h-screen bg-[#0e0a26] overflow-x-hidden">
+    <div
+      data-theme={settings?.themeId || 'classic'}
+      className="min-h-screen bg-[#0e0a26] overflow-x-hidden"
+    >
       {/* Smooth View Wrapper */}
       <div
         key={screen}

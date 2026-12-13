@@ -20,10 +20,14 @@ import {
   HardDriveUpload,
   Database,
   Archive,
+  Music,
+  Palette,
+  Sparkles,
 } from 'lucide-react';
 import { api } from '../api.js';
 import { sfx } from '../soundEffects.js';
 import { saveClientBackup } from '../localBackup.js';
+import { applyThemeHue } from '../themeHue.js';
 import { isVideoAsset, BrandLogo } from './BrandingMedia.jsx';
 import PolygonHighlightEditor from './PolygonHighlightEditor.jsx';
 import {
@@ -252,6 +256,17 @@ export default function AdminEditor({
 
   const [settingsDraft, setSettingsDraft] = useState(settings);
   const [savingSettings, setSavingSettings] = useState(false);
+
+  // LIVE theme hue preview: applies instantly while dragging the slider (no need to press save).
+  // On leaving the editor, App re-applies the last SAVED hue.
+  const savedHueRef = React.useRef(Number(settings?.themeHueShift || 0));
+  savedHueRef.current = Number(settings?.themeHueShift || 0);
+  useEffect(() => {
+    applyThemeHue(settingsDraft?.themeHueShift);
+  }, [settingsDraft?.themeHueShift]);
+  useEffect(() => {
+    return () => applyThemeHue(savedHueRef.current);
+  }, []);
   const [videoDurations, setVideoDurations] = useState({});
   const [storageInfo, setStorageInfo] = useState(null);
   const [importingBackup, setImportingBackup] = useState(false);
@@ -1109,6 +1124,313 @@ export default function AdminEditor({
                   })
                 }
                 className="w-24 px-3 py-2 rounded-xl bg-white/[0.06] ring-1 ring-white/15 text-center font-hud font-bold text-white outline-none focus:ring-[#22d3ee]/60"
+              />
+            </div>
+
+            {/* Delayed Victory Fullscreen Expansion (seconds into ending video before expanding & showing victory overlay) */}
+            <div className="pt-4 border-t border-white/[0.07] space-y-3">
+              <div className="flex items-center justify-between text-sm font-semibold">
+                <span className="text-white/90">
+                  השהיית הגדלת מסך המנצח בסצנה האחרונה (שניות מתוך סרטון הסיום)
+                </span>
+                <span
+                  dir="ltr"
+                  data-testid="advanced-victory-expand-delay-value"
+                  className="tabular-nums font-hud font-bold text-[#c084fc]"
+                >
+                  {Number(settingsDraft.victoryExpandDelaySec ?? 0)}s
+                </span>
+              </div>
+              <input
+                type="range"
+                min={0}
+                max={20}
+                step={0.5}
+                data-testid="advanced-slider-victory-expand-delay"
+                value={Number(settingsDraft.victoryExpandDelaySec ?? 0)}
+                onChange={(e) =>
+                  setSettingsDraft({
+                    ...settingsDraft,
+                    victoryExpandDelaySec: Number(e.target.value),
+                  })
+                }
+                className="w-full accent-[#c084fc] cursor-pointer"
+              />
+              <p className="text-[11px] text-white/45">
+                כשקבוצה מנצחת בסצנה האחרונה, המסך של הקבוצה השנייה יישאר פתוח למשך זמן זה מתוך סרטון הסיום, ורק לאחריו מסך המנצחים יגדל למלוא המסך ויפעיל את אנימציית ואודיו הניצחון. (0 = מיידי).
+              </p>
+            </div>
+          </div>
+
+          {/* Theme Selector Banner & Global Hue Customizer */}
+          <div className="soft-glass rounded-2xl p-6 sm:p-8 space-y-6">
+            <div className="flex items-center gap-3 pb-4 border-b border-white/[0.08]">
+              <div className="w-10 h-10 rounded-xl bg-[#22d3ee]/15 ring-1 ring-[#22d3ee]/35 flex items-center justify-center text-[#22d3ee]">
+                <Palette className="w-5 h-5" />
+              </div>
+              <div>
+                <h2 className="text-lg font-display font-bold text-white">בחירת ערכת נושא וגווני תוכנה</h2>
+                <p className="text-xs text-white/55">
+                  בחרו בין ערכות הנושא של המשחק והתאימו את גווני הצבעים של כל הממשק בזמן אמת
+                </p>
+              </div>
+            </div>
+
+            {/* Theme Selector Banner */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4" data-testid="theme-selector-banner">
+              <button
+                type="button"
+                onClick={() => setSettingsDraft({ ...settingsDraft, themeId: 'classic' })}
+                className={`text-right p-4 rounded-xl transition-all border ${
+                  (settingsDraft.themeId || 'classic') === 'classic'
+                    ? 'bg-gradient-to-br from-[#22d3ee]/20 to-[#c084fc]/20 border-[#22d3ee] shadow-[0_0_24px_rgba(34,211,238,0.22)]'
+                    : 'bg-white/[0.03] border-white/10 hover:bg-white/[0.07]'
+                }`}
+              >
+                <div className="flex items-center justify-between gap-2 mb-1.5">
+                  <span className="text-sm font-display font-bold text-white">
+                    ערכת נושא 1 — קלאסי (סייבר ארנה)
+                  </span>
+                  {(settingsDraft.themeId || 'classic') === 'classic' && (
+                    <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-[#22d3ee] text-[#09061a]">
+                      פעילה
+                    </span>
+                  )}
+                </div>
+                <p className="text-xs text-white/55">
+                  הערכה הנוכחית של המשחק — סגול-נייבי, ציאן ומג&apos;נטה ניאון.
+                </p>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setSettingsDraft({ ...settingsDraft, themeId: 'theme2' })}
+                className={`text-right p-4 rounded-xl transition-all border ${
+                  settingsDraft.themeId === 'theme2'
+                    ? 'bg-gradient-to-br from-[#f59e0b]/20 to-[#ef4444]/20 border-[#f59e0b] shadow-[0_0_24px_rgba(245,158,11,0.22)]'
+                    : 'bg-white/[0.03] border-white/10 hover:bg-white/[0.07]'
+                }`}
+              >
+                <div className="flex items-center justify-between gap-2 mb-1.5">
+                  <span className="text-sm font-display font-bold text-white">
+                    ערכת נושא 2 — (תבנית לשדרוג הבא)
+                  </span>
+                  {settingsDraft.themeId === 'theme2' && (
+                    <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-[#f59e0b] text-[#09061a]">
+                      פעילה
+                    </span>
+                  )}
+                </div>
+                <p className="text-xs text-white/55">
+                  ערוץ נפרד לבניית ערכת הנושא השנייה מבלי לפגוע בערכת הנושא הקיימת.
+                </p>
+              </button>
+            </div>
+
+            {/* Global Hue Shift Customizer */}
+            <div className="pt-4 border-t border-white/[0.07] space-y-3">
+              <div className="flex items-center justify-between text-sm font-semibold">
+                <span className="text-white/90">שינוי גווני התוכנה (Hue Shift)</span>
+                <div className="flex items-center gap-2.5">
+                  <button
+                    type="button"
+                    onClick={() => setSettingsDraft({ ...settingsDraft, themeHueShift: 0 })}
+                    className="px-2.5 py-1 rounded-lg bg-white/10 hover:bg-white/20 text-[11px] font-bold text-white/80 transition-all"
+                  >
+                    איפוס (0°)
+                  </button>
+                  <span dir="ltr" className="tabular-nums font-hud font-bold text-[#22d3ee]">
+                    {Number(settingsDraft.themeHueShift ?? 0)}°
+                  </span>
+                </div>
+              </div>
+              <input
+                type="range"
+                min={-180}
+                max={180}
+                step={5}
+                data-testid="advanced-slider-hue-shift"
+                value={Number(settingsDraft.themeHueShift ?? 0)}
+                onChange={(e) =>
+                  setSettingsDraft({
+                    ...settingsDraft,
+                    themeHueShift: Number(e.target.value),
+                  })
+                }
+                className="w-full accent-[#22d3ee] cursor-pointer"
+              />
+            </div>
+          </div>
+
+          {/* Continuous Gameplay Background Audio + Victory Audio (with Crossfade) */}
+          <div className="soft-glass rounded-2xl p-6 sm:p-8 space-y-6">
+            <div className="flex items-center gap-3 pb-4 border-b border-white/[0.08]">
+              <div className="w-10 h-10 rounded-xl bg-amber-500/15 ring-1 ring-amber-400/35 flex items-center justify-center text-amber-300">
+                <Music className="w-5 h-5" />
+              </div>
+              <div>
+                <h2 className="text-lg font-display font-bold text-white">ערוצי אודיו רציפים (משחק + ניצחון)</h2>
+                <p className="text-xs text-white/55">
+                  פסקול רקע רציף המתנגן במקביל לסרטונים בזמן המשחק, ועובר בפייד חלק לאודיו הניצחון
+                </p>
+              </div>
+            </div>
+
+            {/* Gameplay Continuous Audio */}
+            <div className="space-y-3 pb-5 border-b border-white/[0.07]">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="text-sm font-semibold text-[#67e8f9]">
+                  אודיו רקע למהלך המשחק (מתנגן בלופ רציף במקביל לסרטונים)
+                </span>
+                <div className="flex items-center gap-2">
+                  <label className="cursor-pointer inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#22d3ee]/15 hover:bg-[#22d3ee]/25 text-xs font-bold text-[#67e8f9] ring-1 ring-[#22d3ee]/35 transition-all">
+                    <Upload className="w-3.5 h-3.5" />
+                    <span>העלה אודיו</span>
+                    <input
+                      type="file"
+                      accept="audio/*"
+                      className="hidden"
+                      onChange={async (e) => {
+                        const file = e.target.files?.[0];
+                        if (!file) return;
+                        try {
+                          const res = await api.uploadMedia(file);
+                          if (res?.url) {
+                            setSettingsDraft((prev) => ({ ...prev, gameplayAudioUrl: res.url }));
+                            showToast('אודיו המשחק הועלה — לחצו שמור כדי להחיל');
+                          }
+                        } catch (err) {
+                          console.error('Upload gameplay audio failed:', err);
+                          showToast('העלאת האודיו נכשלה');
+                        }
+                      }}
+                    />
+                  </label>
+                  {settingsDraft.gameplayAudioUrl && (
+                    <button
+                      type="button"
+                      onClick={() => setSettingsDraft({ ...settingsDraft, gameplayAudioUrl: '' })}
+                      className="px-2.5 py-1.5 rounded-lg bg-rose-500/15 hover:bg-rose-500/25 text-xs font-bold text-rose-300"
+                    >
+                      הסר
+                    </button>
+                  )}
+                </div>
+              </div>
+              <input
+                dir="ltr"
+                type="text"
+                placeholder="קישור או נתיב אודיו (MP3 / WAV / OGG)..."
+                value={settingsDraft.gameplayAudioUrl || ''}
+                onChange={(e) => setSettingsDraft({ ...settingsDraft, gameplayAudioUrl: e.target.value })}
+                className="w-full px-3.5 py-2 rounded-xl bg-white/[0.05] ring-1 ring-white/10 text-xs text-white/85 outline-none focus:ring-[#22d3ee]/60"
+              />
+              {settingsDraft.gameplayAudioUrl && (
+                <audio
+                  controls
+                  src={settingsDraft.gameplayAudioUrl}
+                  data-testid="gameplay-audio-preview"
+                  className="w-full h-9"
+                />
+              )}
+              <div className="flex items-center justify-between text-xs font-semibold">
+                <span className="text-white/75">עוצמת אודיו מהלך המשחק</span>
+                <span dir="ltr" className="tabular-nums font-hud font-bold text-white">
+                  {Math.round((settingsDraft.gameplayAudioVolume ?? 0.45) * 100)}%
+                </span>
+              </div>
+              <input
+                type="range"
+                min={0}
+                max={100}
+                step={1}
+                value={Math.round((settingsDraft.gameplayAudioVolume ?? 0.45) * 100)}
+                onChange={(e) =>
+                  setSettingsDraft({
+                    ...settingsDraft,
+                    gameplayAudioVolume: Number(e.target.value) / 100,
+                  })
+                }
+                className="w-full accent-[#22d3ee] cursor-pointer"
+              />
+            </div>
+
+            {/* Victory Screen Audio (Crossfades from Gameplay Audio) */}
+            <div className="space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="text-sm font-semibold text-[#FDE047]">
+                  אודיו למסך הניצחון (נכנס בפייד חלק מול האודיו הקודם)
+                </span>
+                <div className="flex items-center gap-2">
+                  <label className="cursor-pointer inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#FACC15]/15 hover:bg-[#FACC15]/25 text-xs font-bold text-[#FDE047] ring-1 ring-[#FACC15]/35 transition-all">
+                    <Upload className="w-3.5 h-3.5" />
+                    <span>העלה אודיו</span>
+                    <input
+                      type="file"
+                      accept="audio/*"
+                      className="hidden"
+                      onChange={async (e) => {
+                        const file = e.target.files?.[0];
+                        if (!file) return;
+                        try {
+                          const res = await api.uploadMedia(file);
+                          if (res?.url) {
+                            setSettingsDraft((prev) => ({ ...prev, victoryAudioUrl: res.url }));
+                            showToast('אודיו הניצחון הועלה — לחצו שמור כדי להחיל');
+                          }
+                        } catch (err) {
+                          console.error('Upload victory audio failed:', err);
+                          showToast('העלאת האודיו נכשלה');
+                        }
+                      }}
+                    />
+                  </label>
+                  {settingsDraft.victoryAudioUrl && (
+                    <button
+                      type="button"
+                      onClick={() => setSettingsDraft({ ...settingsDraft, victoryAudioUrl: '' })}
+                      className="px-2.5 py-1.5 rounded-lg bg-rose-500/15 hover:bg-rose-500/25 text-xs font-bold text-rose-300"
+                    >
+                      הסר
+                    </button>
+                  )}
+                </div>
+              </div>
+              <input
+                dir="ltr"
+                type="text"
+                placeholder="קישור או נתיב אודיו ניצחון (MP3 / WAV / OGG)..."
+                value={settingsDraft.victoryAudioUrl || ''}
+                onChange={(e) => setSettingsDraft({ ...settingsDraft, victoryAudioUrl: e.target.value })}
+                className="w-full px-3.5 py-2 rounded-xl bg-white/[0.05] ring-1 ring-white/10 text-xs text-white/85 outline-none focus:ring-[#FACC15]/60"
+              />
+              {settingsDraft.victoryAudioUrl && (
+                <audio
+                  controls
+                  src={settingsDraft.victoryAudioUrl}
+                  data-testid="victory-audio-preview"
+                  className="w-full h-9"
+                />
+              )}
+              <div className="flex items-center justify-between text-xs font-semibold">
+                <span className="text-white/75">עוצמת אודיו מסך הניצחון</span>
+                <span dir="ltr" className="tabular-nums font-hud font-bold text-white">
+                  {Math.round((settingsDraft.victoryAudioVolume ?? 0.8) * 100)}%
+                </span>
+              </div>
+              <input
+                type="range"
+                min={0}
+                max={100}
+                step={1}
+                value={Math.round((settingsDraft.victoryAudioVolume ?? 0.8) * 100)}
+                onChange={(e) =>
+                  setSettingsDraft({
+                    ...settingsDraft,
+                    victoryAudioVolume: Number(e.target.value) / 100,
+                  })
+                }
+                className="w-full accent-[#FACC15] cursor-pointer"
               />
             </div>
           </div>

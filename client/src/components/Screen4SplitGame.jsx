@@ -6,6 +6,9 @@ import {
   TimerOff,
   Home,
   RotateCcw,
+  Play,
+  Pause,
+  Layers,
 } from 'lucide-react';
 import TeamViewport from './TeamViewport.jsx';
 import Screen5WinnerOverlay from './Screen5WinnerOverlay.jsx';
@@ -34,15 +37,66 @@ export default function Screen4SplitGame({
   const [manualAudioTeam, setManualAudioTeam] = useState(null); // null = smart auto | 'click' | 'fight'
   const [showSimulator, setShowSimulator] = useState(false); // Hidden by default; toggle with 'D'
   const [showDisplayControls, setShowDisplayControls] = useState(false);
+  const [isPaused, setIsPaused] = useState(false); // Mid-game Pause Menu toggled via Escape or Space
+  const [skipEndingOnWinner, setSkipEndingOnWinner] = useState(false);
   const [gameKey, setGameKey] = useState(1);
   const [simCommand, setSimCommand] = useState(null);
   const [teamStatuses, setTeamStatuses] = useState({ click: null, fight: null });
+  const gameplayAudioRef = useRef(null);
 
   // Respect master mute toggle for gameplay SFX, restoring unmuted on exit
   useEffect(() => {
     sfx.setMuted(masterMuted);
     return () => sfx.setMuted(false);
   }, [masterMuted]);
+
+  // Continuous Gameplay Background Audio (plays alongside videos, pauses on isPaused, crossfades out on winner)
+  const gameplayAudioUrl = settings?.gameplayAudioUrl || '';
+  const gameplayAudioVolume = Math.max(0, Math.min(1, Number(settings?.gameplayAudioVolume ?? 0.45)));
+
+  useEffect(() => {
+    const el = gameplayAudioRef.current;
+    if (!el || !gameplayAudioUrl) return;
+    if (holdPlayback || isPaused || winner) {
+      if (!winner) {
+        try {
+          el.pause();
+        } catch {}
+      }
+      return;
+    }
+    el.muted = masterMuted;
+    el.volume = masterMuted ? 0 : gameplayAudioVolume;
+    el.play().catch(() => {});
+  }, [gameplayAudioUrl, gameplayAudioVolume, holdPlayback, isPaused, masterMuted, winner]);
+
+  // Smoothly fade out Gameplay Audio over 1.4s when Victory triggers (crossfading into Victory Audio)
+  useEffect(() => {
+    const el = gameplayAudioRef.current;
+    if (!el || !winner) return;
+    const startVol = el.volume;
+    if (startVol <= 0.001) {
+      el.pause();
+      return;
+    }
+    const startTime = performance.now();
+    const fadeMs = 1400;
+    let rafId;
+    const step = (now) => {
+      const t = Math.min(1, (now - startTime) / fadeMs);
+      el.volume = Math.max(0, startVol * (1 - t));
+      if (t < 1) {
+        rafId = requestAnimationFrame(step);
+      } else {
+        try {
+          el.pause();
+          el.currentTime = 0;
+        } catch {}
+      }
+    };
+    rafId = requestAnimationFrame(step);
+    return () => cancelAnimationFrame(rafId);
+  }, [winner]);
 
   // Live Audience Vote SFX: crisp, throttled digital pop whenever a live vote arrives
   useEffect(() => {
@@ -403,14 +457,17 @@ export default function Screen4SplitGame({
     };
   }, []);
 
-  // Simultaneous-finish tie detector (350ms window so two lockstep videos ending together result in a fair Tie)
-  const handleTeamWin = useCallback((winningTeam) => {
+  // Simultaneous-finish tie detector + optional Victory Fullscreen Expansion Delay
+  const handleTeamWin = useCallback((winningTeam, opts = {}) => {
     if (winnerRef.current) return;
     const pending = pendingWinRef.current;
+    const delayMs = Math.max(0, Number(opts?.delayExpandSec || 0) * 1000);
+    const waitMs = Math.max(350, delayMs);
 
     if (pending.team && pending.team !== winningTeam) {
       if (pending.timer) clearTimeout(pending.timer);
       pendingWinRef.current = { team: null, timer: null };
+      setSkipEndingOnWinner(Boolean(opts?.playedEndingInViewport));
       setWinner('tie');
       return;
     }
@@ -419,8 +476,9 @@ export default function Screen4SplitGame({
 
     const timer = setTimeout(() => {
       pendingWinRef.current = { team: null, timer: null };
+      setSkipEndingOnWinner(Boolean(opts?.playedEndingInViewport));
       setWinner((prev) => prev || winningTeam);
-    }, 350);
+    }, waitMs);
 
     pendingWinRef.current = { team: winningTeam, timer };
   }, []);
@@ -448,20 +506,33 @@ export default function Screen4SplitGame({
     }
     pendingWinRef.current = { team: null, timer: null };
     setWinner(null);
+    setSkipEndingOnWinner(false);
+    setIsPaused(false);
     setLeadingTeam('click');
     setManualAudioTeam(null);
     syncBarrierRef.current = { click: null, fight: null };
+    if (gameplayAudioRef.current) {
+      try {
+        gameplayAudioRef.current.currentTime = 0;
+      } catch {}
+    }
     socket.emit('team:resetVotes', { team: 'click', sceneIndex: 0 });
     socket.emit('team:resetVotes', { team: 'fight', sceneIndex: 0 });
     setGameKey((k) => k + 1);
   }, []);
 
   // Silent host keyboard shortcuts:
-  // Q/W = Click votes | O/P = Fight votes | D = Dev Simulator | A (or Hebrew ש) = Manual Audio Focus toggle
+  // Escape or Space = Toggle Pause Menu | Q/W = Click votes | O/P = Fight votes | D = Dev Simulator | A (or Hebrew ש) = Manual Audio Focus toggle
   useEffect(() => {
     const onKeyDown = (e) => {
       if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA') return;
       if (winner) return;
+
+      if (e.key === 'Escape' || e.code === 'Space') {
+        e.preventDefault();
+        setIsPaused((p) => !p);
+        return;
+      }
 
       const key = e.key.toLowerCase();
       if (key === 'q' || key === '/') {
@@ -528,6 +599,17 @@ export default function Screen4SplitGame({
       data-audio-mode={manualAudioTeam ? 'manual' : 'auto'}
       className="fixed inset-0 bg-black overflow-hidden"
     >
+      {/* Continuous Gameplay Background Audio Channel */}
+      {gameplayAudioUrl && (
+        <audio
+          ref={gameplayAudioRef}
+          src={gameplayAudioUrl}
+          loop
+          preload="auto"
+          className="hidden"
+        />
+      )}
+
       {/* ===================== PURE EDGE-TO-EDGE SPLIT-SCREEN ARENA ===================== */}
       {/* LTR container guarantees Left = קליק (Click) and Right = פייט (Fight) */}
       <div dir="ltr" className="relative flex w-full h-full overflow-hidden">
@@ -545,6 +627,8 @@ export default function Screen4SplitGame({
             votes={votes.click}
             muted={audioState.clickMuted}
             volume={audioState.clickVolume}
+            isPaused={isPaused}
+            victoryExpandDelaySec={settings?.victoryExpandDelaySec ?? 0}
             videoDisplayStyle={videoDisplayStyle}
             gameWinner={winner}
             simulatorCommand={simCommand}
@@ -560,6 +644,8 @@ export default function Screen4SplitGame({
             <Screen5WinnerOverlay
               winner="click"
               story={story}
+              settings={settings}
+              skipEndingVideo={skipEndingOnWinner}
               videoBlobMap={videoBlobMap}
               muted={masterMuted}
               videoDisplayStyle={videoDisplayStyle}
@@ -569,26 +655,8 @@ export default function Screen4SplitGame({
           )}
         </div>
 
-        {/* MOVING LED SPLIT-SCREEN CENTER DIVIDER */}
-        <div
-          className={`relative z-30 shrink-0 transition-all duration-500 overflow-hidden ${
-            winner ? 'w-0 opacity-0' : 'w-[2px] opacity-100 bg-white/15'
-          }`}
-        >
-          {!winner && (
-            <>
-              <div className="absolute inset-0 bg-gradient-to-b from-[#22d3ee]/40 via-[#c084fc]/55 to-[#22d3ee]/40" />
-              <div
-                className="absolute inset-x-0 top-0 h-1/3 bg-gradient-to-b from-transparent via-[#67e8f9] to-transparent shadow-[0_0_16px_#22d3ee] animate-led-v"
-                style={{ animationDuration: '5.5s' }}
-              />
-              <div
-                className="absolute inset-x-0 top-0 h-1/4 bg-gradient-to-b from-transparent via-[#e879f9] to-transparent shadow-[0_0_16px_#c084fc] animate-led-v"
-                style={{ animationDuration: '5.5s', animationDelay: '2.75s' }}
-              />
-            </>
-          )}
-        </div>
+        {/* center seam: VS line is rendered as an overlay */}
+        <div className="relative z-30 shrink-0 w-0" />
 
         {/* RIGHT HALF: פייט */}
         <div
@@ -604,6 +672,8 @@ export default function Screen4SplitGame({
             votes={votes.fight}
             muted={audioState.fightMuted}
             volume={audioState.fightVolume}
+            isPaused={isPaused}
+            victoryExpandDelaySec={settings?.victoryExpandDelaySec ?? 0}
             videoDisplayStyle={videoDisplayStyle}
             gameWinner={winner}
             simulatorCommand={simCommand}
@@ -619,6 +689,8 @@ export default function Screen4SplitGame({
             <Screen5WinnerOverlay
               winner="fight"
               story={story}
+              settings={settings}
+              skipEndingVideo={skipEndingOnWinner}
               videoBlobMap={videoBlobMap}
               muted={masterMuted}
               videoDisplayStyle={videoDisplayStyle}
@@ -632,6 +704,8 @@ export default function Screen4SplitGame({
           <Screen5WinnerOverlay
             winner="tie"
             story={story}
+            settings={settings}
+            skipEndingVideo={skipEndingOnWinner}
             videoBlobMap={videoBlobMap}
             muted={masterMuted}
             videoDisplayStyle={videoDisplayStyle}
@@ -640,145 +714,120 @@ export default function Screen4SplitGame({
           />
         )}
       </div>
-      {/* ===================== EXACT CYAN/PURPLE DOUBLE-TRIANGLE "VS" SHIELD HIGH ON CENTER DIVIDER ===================== */}
+      {/* ===================== VS SHIELD + THIN NEON ENERGY LINE (matches reference: shield apex flows into a thin glowing line) ===================== */}
       {!winner && (
         <div
           dir="ltr"
           data-testid="center-team-header"
-          className="pointer-events-none fixed top-1.5 sm:top-2.5 left-1/2 -translate-x-1/2 z-40 flex flex-col items-center justify-center select-none"
+          className="pointer-events-none fixed inset-y-0 left-1/2 -translate-x-1/2 z-40 flex flex-col items-center select-none"
         >
           <svg
-            viewBox="0 0 200 168"
+            viewBox="0 0 200 184"
             aria-label="VS"
-            className="w-[132px] sm:w-[156px] md:w-[178px] h-auto overflow-visible animate-vs-shield-glow"
+            className="relative z-10 mt-2 w-[104px] sm:w-[128px] md:w-[148px] h-auto overflow-visible animate-vs-shield-glow shrink-0"
           >
             <defs>
-              {/* Cyan Left -> Purple/Magenta Right Shield Stroke Gradient */}
-              <linearGradient id="vs-shield-stroke" x1="0%" y1="0%" x2="100%" y2="25%">
-                <stop offset="0%" stopColor="#22D3EE" />
-                <stop offset="38%" stopColor="#67E8F9" />
-                <stop offset="65%" stopColor="#A855F7" />
-                <stop offset="100%" stopColor="#D946EF" />
+              <linearGradient id="vs-stroke" x1="0%" y1="0%" x2="100%" y2="0%">
+                <stop offset="0%" stopColor="#22d3ee" />
+                <stop offset="45%" stopColor="#67e8f9" />
+                <stop offset="60%" stopColor="#a855f7" />
+                <stop offset="100%" stopColor="#d946ef" />
               </linearGradient>
-
-              {/* Dark Translucent Shield Interior Fill */}
-              <linearGradient id="vs-shield-bg" x1="0%" y1="0%" x2="100%" y2="100%">
-                <stop offset="0%" stopColor="rgba(8, 26, 44, 0.88)" />
-                <stop offset="50%" stopColor="rgba(12, 12, 32, 0.90)" />
-                <stop offset="100%" stopColor="rgba(34, 12, 56, 0.88)" />
+              <linearGradient id="vs-bg" x1="0%" y1="0%" x2="0%" y2="100%">
+                <stop offset="0%" stopColor="#1b1450" />
+                <stop offset="100%" stopColor="#0a0624" />
               </linearGradient>
-
-              {/* Crisp High-Contrast VS Letter Fill Gradient */}
-              <linearGradient id="vs-text-fill" x1="0%" y1="0%" x2="100%" y2="0%">
-                <stop offset="0%" stopColor="#E0F9FF" />
-                <stop offset="44%" stopColor="#FFFFFF" />
-                <stop offset="58%" stopColor="#F5E8FF" />
-                <stop offset="100%" stopColor="#E9D5FF" />
+              <linearGradient id="vs-letters" x1="0%" y1="0%" x2="0%" y2="100%">
+                <stop offset="0%" stopColor="#ffffff" />
+                <stop offset="55%" stopColor="#dbeafe" />
+                <stop offset="100%" stopColor="#c4b5fd" />
               </linearGradient>
-
-              <filter id="vs-text-glow" x="-25%" y="-35%" width="150%" height="170%">
-                <feGaussianBlur stdDeviation="3" result="blur" />
+              <filter id="vs-glow" x="-30%" y="-30%" width="160%" height="160%">
+                <feGaussianBlur stdDeviation="3.2" result="b" />
                 <feMerge>
-                  <feMergeNode in="blur" />
+                  <feMergeNode in="b" />
                   <feMergeNode in="SourceGraphic" />
                 </feMerge>
               </filter>
             </defs>
 
-            {/* Dark Translucent Shield Backing */}
+            {/* Outer shield (thick gradient border) */}
             <polygon
-              points="14,16 186,16 100,156"
-              fill="url(#vs-shield-bg)"
+              points="12,16 188,16 100,176"
+              fill="url(#vs-bg)"
+              stroke="url(#vs-stroke)"
+              strokeWidth="7"
+              strokeLinejoin="round"
+              filter="url(#vs-glow)"
             />
-
-            {/* Outer Glowing Triangle Shield Frame */}
+            {/* Inner double-outline */}
             <polygon
-              points="14,16 186,16 100,156"
+              points="34,29 166,29 100,150"
               fill="none"
-              stroke="url(#vs-shield-stroke)"
-              strokeWidth="4.2"
-              strokeLinejoin="miter"
+              stroke="url(#vs-stroke)"
+              strokeWidth="2.4"
+              strokeLinejoin="round"
+              opacity="0.9"
             />
+            {/* Top corner flares */}
+            <polyline points="4,8 46,8 54,16" fill="none" stroke="#22d3ee" strokeWidth="3" strokeLinecap="round" />
+            <polyline points="196,8 154,8 146,16" fill="none" stroke="#d946ef" strokeWidth="3" strokeLinecap="round" />
 
-            {/* Animated Laser Pulse Tracing the Outer Shield */}
-            <polygon
-              points="14,16 186,16 100,156"
-              pathLength="1000"
-              fill="none"
-              stroke="#FFFFFF"
-              strokeWidth="2.6"
-              strokeOpacity="0.85"
-              strokeLinecap="round"
-              className="animate-vs-shield-laser"
-            />
-
-            {/* Inner Parallel Double-Triangle Frame */}
-            <polygon
-              points="31,26 169,26 100,138"
-              fill="none"
-              stroke="url(#vs-shield-stroke)"
-              strokeWidth="2.1"
-              strokeOpacity="0.85"
-              strokeLinejoin="miter"
-            />
-
-            {/* Top-Left & Top-Right Notched Cyber Wing Accents (Matching Reference Shield) */}
-            <polyline
-              points="7,10 56,10 64,16"
-              fill="none"
-              stroke="#67E8F9"
-              strokeWidth="2.6"
-              strokeLinecap="square"
-            />
-            <polyline
-              points="193,10 144,10 136,16"
-              fill="none"
-              stroke="#E879F9"
-              strokeWidth="2.6"
-              strokeLinecap="square"
-            />
-
-            {/* Subtle Top Center Horizontal Tech Notch Accent */}
-            <line
-              x1="74"
-              y1="16"
-              x2="126"
-              y2="16"
-              stroke="#FFFFFF"
-              strokeWidth="2.6"
-              strokeOpacity="0.8"
-            />
-
-            {/* Bottom Apex Inner Double-Chevron Highlight */}
-            <polyline
-              points="86,120 100,143 114,120"
-              fill="none"
-              stroke="url(#vs-shield-stroke)"
-              strokeWidth="2.2"
-              strokeOpacity="0.9"
-            />
-
-            {/* Large, Bold, Sharp Futuristic "VS" Emblem */}
-            <text
-              x="100"
-              y="79"
-              textAnchor="middle"
-              dominantBaseline="middle"
-              fill="url(#vs-text-fill)"
-              stroke="url(#vs-shield-stroke)"
-              strokeWidth="1.4"
-              paintOrder="stroke fill"
-              filter="url(#vs-text-glow)"
-              style={{
-                fontFamily: "Orbitron, 'Chakra Petch', sans-serif",
-                fontSize: '58px',
-                fontWeight: 900,
-                letterSpacing: '0.04em',
-              }}
-            >
-              VS
-            </text>
+            {/* Metallic italic VS */}
+            <g transform="translate(100 78) skewX(-10)">
+              <text
+                x="0"
+                y="0"
+                textAnchor="middle"
+                dominantBaseline="middle"
+                fill="none"
+                stroke="#7c3aed"
+                strokeWidth="9"
+                strokeLinejoin="round"
+                opacity="0.85"
+                style={{ fontFamily: "Orbitron, 'Chakra Petch', sans-serif", fontSize: '66px', fontWeight: 900 }}
+              >
+                VS
+              </text>
+              <text
+                x="0"
+                y="0"
+                textAnchor="middle"
+                dominantBaseline="middle"
+                fill="url(#vs-letters)"
+                stroke="#22d3ee"
+                strokeWidth="1.2"
+                paintOrder="stroke fill"
+                style={{ fontFamily: "Orbitron, 'Chakra Petch', sans-serif", fontSize: '66px', fontWeight: 900 }}
+              >
+                VS
+              </text>
+            </g>
           </svg>
+
+          {/* Thin glowing neon line flowing out of the shield apex down the whole screen */}
+          <div className="relative -mt-3 flex-1 w-[3px] animate-vs-line">
+            <div
+              className="absolute -inset-x-[7px] inset-y-0 blur-[9px] opacity-80"
+              style={{
+                background: 'linear-gradient(180deg, #22d3ee 0%, #d946ef 55%, #7c3aed 100%)',
+              }}
+            />
+            <div
+              className="absolute inset-0"
+              style={{
+                background:
+                  'linear-gradient(180deg, #ffffff 0%, #67e8f9 10%, #d946ef 60%, #7c3aed 100%)',
+                boxShadow: '0 0 10px #22d3ee, 0 0 22px rgba(217,70,239,0.85)',
+              }}
+            />
+            <div className="absolute inset-0 overflow-hidden">
+              <div
+                className="absolute inset-x-0 top-0 h-1/4 bg-gradient-to-b from-transparent via-white to-transparent animate-led-v"
+                style={{ animationDuration: '3.2s' }}
+              />
+            </div>
+          </div>
         </div>
       )}
 
@@ -811,6 +860,69 @@ export default function Screen4SplitGame({
                 פייט
               </span>
               <span className="w-28 h-[3px] rounded-full bg-gradient-to-r from-transparent via-[#c084fc] to-transparent shadow-[0_0_16px_#c084fc]" />
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ===================== MID-GAME HIDDEN PAUSE MENU (Escape or Space to toggle) ===================== */}
+      {!winner && isPaused && (
+        <div
+          dir="rtl"
+          data-testid="game-pause-overlay"
+          className="fixed inset-0 z-[60] bg-[#060414]/82 backdrop-blur-xl flex items-center justify-center p-6 animate-fade-in"
+        >
+          <div className="soft-glass-dark rounded-3xl p-8 sm:p-10 w-full max-w-md flex flex-col items-center text-center gap-6 shadow-[0_0_60px_rgba(34,211,238,0.28)] ring-1 ring-[#22d3ee]/40">
+            <div className="w-14 h-14 rounded-2xl bg-gradient-to-br from-[#22d3ee]/25 to-[#c084fc]/25 ring-1 ring-[#22d3ee]/60 flex items-center justify-center text-[#67e8f9]">
+              <Pause className="w-7 h-7" />
+            </div>
+            <div>
+              <h2 className="text-3xl font-display font-black text-white tracking-wide">
+                המשחק מושהה
+              </h2>
+              <p className="mt-1.5 text-xs text-white/55">
+                הקישו Escape או רווח כדי לחזור למשחק
+              </p>
+            </div>
+
+            <div className="w-full flex flex-col gap-3">
+              <button
+                type="button"
+                onClick={() => setIsPaused(false)}
+                data-testid="pause-resume-btn"
+                className="w-full py-3.5 rounded-xl bg-gradient-to-r from-[#22d3ee] to-[#c084fc] text-[#09061a] font-display font-black text-base flex items-center justify-center gap-2 hover:scale-[1.02] transition-transform shadow-[0_0_24px_rgba(34,211,238,0.35)]"
+              >
+                <Play className="w-4 h-4 fill-[#09061a]" />
+                <span>המשך משחק</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={handleRestartGame}
+                data-testid="pause-restart-btn"
+                className="w-full py-3 rounded-xl bg-white/[0.07] hover:bg-white/[0.14] ring-1 ring-white/15 text-white font-display font-bold text-sm flex items-center justify-center gap-2 transition-all"
+              >
+                <RotateCcw className="w-4 h-4 text-[#67e8f9]" />
+                <span>התחל סצנות מחדש</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={onPlayAgain}
+                className="w-full py-3 rounded-xl bg-white/[0.05] hover:bg-white/[0.12] ring-1 ring-white/10 text-white/85 font-display font-bold text-sm flex items-center justify-center gap-2 transition-all"
+              >
+                <Layers className="w-4 h-4 text-[#c084fc]" />
+                <span>חזרה למסך הטלפון (לובי)</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={onBackToHome}
+                className="w-full py-3 rounded-xl bg-rose-500/15 hover:bg-rose-500/25 ring-1 ring-rose-400/35 text-rose-200 font-display font-bold text-sm flex items-center justify-center gap-2 transition-all"
+              >
+                <Home className="w-4 h-4" />
+                <span>יציאה לתפריט הראשי</span>
+              </button>
             </div>
           </div>
         </div>

@@ -71,11 +71,11 @@ function AutoFitQuestionText({ text }) {
     >
       <span
         ref={textRef}
-        className="font-hud-hebrew font-black text-white whitespace-nowrap inline-block leading-none tracking-[-0.01em]"
+        className="font-display font-black text-white whitespace-nowrap inline-block leading-none tracking-[0.02em]"
         style={{
           fontSize: `${fontSize}px`,
           textShadow:
-            '0 2px 10px rgba(0, 0, 0, 0.96), 0 0 18px rgba(34, 211, 238, 0.55), 0 0 34px rgba(103, 232, 249, 0.25)',
+            '0 3px 12px rgba(0, 0, 0, 0.96), 0 0 18px rgba(34, 211, 238, 0.72), 0 0 36px rgba(168, 85, 247, 0.42)',
         }}
       >
         {text}
@@ -91,6 +91,8 @@ export default function TeamViewport({
   votes,
   muted,
   volume = 1,
+  isPaused = false,
+  victoryExpandDelaySec = 0,
   videoDisplayStyle,
   gameWinner,
   simulatorCommand,
@@ -152,6 +154,7 @@ export default function TeamViewport({
   const phaseRef = useRef(phase);
   const votingActiveRef = useRef(votingActive);
   const winnerRef = useRef(gameWinner);
+  const isPausedRef = useRef(isPaused);
   const mutedRef = useRef(muted);
   const lastCmdIdRef = useRef(null);
   const lockedRoundRef = useRef('');
@@ -164,6 +167,7 @@ export default function TeamViewport({
   phaseRef.current = phase;
   votingActiveRef.current = votingActive;
   winnerRef.current = gameWinner;
+  isPausedRef.current = isPaused;
   mutedRef.current = muted;
 
   const scene = scenes[sceneIndex] || null;
@@ -188,7 +192,11 @@ export default function TeamViewport({
   const hasPolygons = choice1Polygon.length >= 3 || choice2Polygon.length >= 3;
 
   const activeVideoUrl =
-    phase === 'main' ? mainVideoUrl : phase === 'outcome' ? outcomeVideoUrl : '';
+    phase === 'main'
+      ? mainVideoUrl
+      : phase === 'outcome' || phase === 'ending'
+      ? outcomeVideoUrl
+      : '';
   const activeClipKey = activeVideoUrl
     ? `${sceneIndex}:${phase}:${runNonce}:${activeVideoUrl}`
     : '';
@@ -433,6 +441,20 @@ export default function TeamViewport({
     };
   }, [muted, volume, gameWinner, phase, sceneIndex, runNonce, deck.activeSlot]);
 
+  // Pause or resume active video when host toggles mid-game Pause Menu
+  useEffect(() => {
+    if (gameWinner) return;
+    const activeEl = slotRefs.current[activeSlotRef.current];
+    if (!activeEl) return;
+    if (isPaused) {
+      try {
+        activeEl.pause();
+      } catch {}
+    } else if (activeEl.paused && activeEl.src && activeEl.readyState >= 2) {
+      activeEl.play().catch(() => {});
+    }
+  }, [isPaused, gameWinner]);
+
   // Pause both video slots immediately if either team wins (keeping final frame frozen underneath winner overlay)
   useEffect(() => {
     if (!gameWinner) return;
@@ -453,15 +475,23 @@ export default function TeamViewport({
     setOutcomeVideoUrl('');
     setProgressPct(0);
     if (nextIdx >= totalScenes) {
-      setPhase('finished');
-      onTeamWin(team);
+      const delaySec = Math.max(0, Number(victoryExpandDelaySec || 0));
+      if (delaySec > 0 && story.winnerVideoUrl) {
+        setOutcomeVideoUrl(story.winnerVideoUrl);
+        setPhase('ending');
+        setRunNonce((n) => n + 1);
+        onTeamWin(team, { delayExpandSec: delaySec, playedEndingInViewport: true });
+      } else {
+        setPhase('finished');
+        onTeamWin(team, { delayExpandSec: 0, playedEndingInViewport: false });
+      }
     } else {
       sfx.sceneTransition();
       setSceneIndex(nextIdx);
       setPhase('main');
       setRunNonce((n) => n + 1);
     }
-  }, [sceneIndex, totalScenes, onTeamWin, team]);
+  }, [sceneIndex, totalScenes, onTeamWin, team, victoryExpandDelaySec, story.winnerVideoUrl]);
 
   const openVotingWindow = useCallback(
     (remaining, effectiveDur) => {
@@ -493,7 +523,14 @@ export default function TeamViewport({
     let chosen;
     if (v.choice1 > v.choice2) chosen = 1;
     else if (v.choice2 > v.choice1) chosen = 2;
-    else chosen = Math.random() < 0.5 ? 1 : 2;
+    else {
+      // 50-50 tie-breaker: always advance along the progressing / winning path!
+      if (sceneMode === 'direct_failure') {
+        chosen = correctChoice;
+      } else {
+        chosen = choice1VideoUrl || !choice2VideoUrl ? 1 : 2;
+      }
+    }
 
     if (sceneMode === 'direct_failure') {
       if (chosen === correctChoice) {
@@ -633,10 +670,10 @@ export default function TeamViewport({
       }
     }
 
-    if (phase === 'outcome') {
+    if (phase === 'outcome' || phase === 'ending') {
       setProgressPct(0);
       if (outcomeVideoUrl && activeEl) {
-        const syncKey = `${sceneIndex}:outcome:${outcomeVideoUrl}`;
+        const syncKey = `${sceneIndex}:${phase}:${outcomeVideoUrl}`;
         safetyRevealRef.current = setTimeout(() => {
           revealSlot(deck.activeSlot, activeClipKey);
         }, 2600);
@@ -652,7 +689,7 @@ export default function TeamViewport({
           }
           cleanupSync?.();
         };
-      } else {
+      } else if (phase === 'outcome') {
         const timer = setTimeout(() => completeOutcome(), 2500);
         return () => clearTimeout(timer);
       }
@@ -1055,13 +1092,22 @@ export default function TeamViewport({
               {/* Frosted Dark Translucent Chamfered Interior (clipped cleanly to exact SVG octagon) */}
               <div
                 aria-hidden="true"
-                className="hud-question-clip pointer-events-none absolute inset-0 backdrop-blur-md"
+                className="hud-question-clip pointer-events-none absolute inset-0 backdrop-blur-xl overflow-hidden"
                 style={{
                   background:
-                    'linear-gradient(180deg, rgba(8, 22, 38, 0.78) 0%, rgba(5, 13, 26, 0.86) 52%, rgba(8, 28, 46, 0.80) 100%)',
-                  boxShadow: 'inset 0 0 28px rgba(34, 211, 238, 0.16)',
+                    'linear-gradient(180deg, rgba(14, 16, 46, 0.84) 0%, rgba(7, 10, 28, 0.92) 55%, rgba(12, 26, 50, 0.86) 100%)',
+                  boxShadow: 'inset 0 0 32px rgba(34, 211, 238, 0.22), inset 0 1px 0 rgba(255,255,255,0.12)',
                 }}
-              />
+              >
+                {/* Animated Glass Shimmer Sweep */}
+                <div
+                  className="absolute inset-y-0 w-1/3 animate-hud-shimmer opacity-25"
+                  style={{
+                    background:
+                      'linear-gradient(90deg, transparent, rgba(103, 232, 249, 0.55), transparent)',
+                  }}
+                />
+              </div>
 
               {/* Exact Angled Cyan Neon Double-Layered SVG Frame (No top header text) */}
               <svg
@@ -1400,6 +1446,15 @@ export default function TeamViewport({
                     <line x1="330" y1="19" x2="336" y2="11" />
                     <line x1="338" y1="19" x2="344" y2="11" />
                   </g>
+                  {/* Animated Cyan Energy Streak along Left Chassis */}
+                  <polyline
+                    points="380,118 20,118 6,102 6,26 20,12 316,12"
+                    pathLength="400"
+                    stroke="#A5F3FC"
+                    strokeWidth="2.6"
+                    className="hud-dash-flow"
+                    filter={`url(#dual-cyan-glow-${team})`}
+                  />
                 </g>
 
                 {/* RIGHT HALF: NEON YELLOW / GOLD (#FACC15) */}
@@ -1439,6 +1494,15 @@ export default function TeamViewport({
                     <line x1="424" y1="11" x2="430" y2="19" />
                     <line x1="432" y1="11" x2="438" y2="19" />
                   </g>
+                  {/* Animated Gold Energy Streak along Right Chassis */}
+                  <polyline
+                    points="380,118 740,118 754,102 754,26 740,12 444,12"
+                    pathLength="400"
+                    stroke="#FEF08A"
+                    strokeWidth="2.6"
+                    className="hud-dash-flow-rev"
+                    filter={`url(#dual-gold-glow-${team})`}
+                  />
                 </g>
               </svg>
 
@@ -1451,35 +1515,63 @@ export default function TeamViewport({
                   onClick={() => onQuickVote?.(team, 1)}
                   aria-label={choice1Label}
                   data-testid={`vote-bar-${team}-1`}
-                  className={`group relative overflow-hidden rounded-[9px] px-3 sm:px-4 py-2 sm:py-2.5 flex items-center justify-between gap-2 text-right transition-all duration-200 focus:outline-none border-[1.5px] ${
+                  className={`group relative overflow-hidden px-3 sm:px-4 py-2 sm:py-2.5 flex items-center justify-between gap-2 text-right transition-all duration-200 focus:outline-none border-[1.5px] ${
                     displayPct1 > displayPct2
-                      ? 'border-[#FDE047] shadow-[0_0_20px_rgba(250,204,21,0.42),inset_0_0_18px_rgba(250,204,21,0.22)]'
-                      : 'border-[#FACC15]/75 hover:border-[#FDE047] shadow-[0_0_10px_rgba(250,204,21,0.18)]'
+                      ? 'border-[#FDE047] shadow-[0_0_24px_rgba(250,204,21,0.48),inset_0_0_20px_rgba(250,204,21,0.25)]'
+                      : 'border-[#FACC15]/75 hover:border-[#FDE047] shadow-[0_0_12px_rgba(250,204,21,0.2)]'
                   }`}
                   style={{
+                    clipPath:
+                      'polygon(0 0, calc(100% - 10px) 0, 100% 10px, 100% 100%, 10px 100%, 0 calc(100% - 10px))',
                     background:
                       displayPct1 > displayPct2
-                        ? 'linear-gradient(270deg, rgba(250,204,21,0.26) 0%, rgba(161,98,7,0.16) 55%, rgba(250,204,21,0.18) 100%)'
-                        : 'linear-gradient(270deg, rgba(250,204,21,0.14) 0%, rgba(30,22,8,0.52) 55%, rgba(250,204,21,0.10) 100%)',
+                        ? 'linear-gradient(270deg, rgba(250,204,21,0.28) 0%, rgba(161,98,7,0.18) 55%, rgba(250,204,21,0.18) 100%)'
+                        : 'linear-gradient(270deg, rgba(250,204,21,0.14) 0%, rgba(26,18,6,0.68) 55%, rgba(250,204,21,0.10) 100%)',
                   }}
                 >
-                  <div className="flex items-center gap-2 sm:gap-2.5 min-w-0">
+                  {/* Live Animated Glass Shimmer */}
+                  <span
+                    aria-hidden="true"
+                    className="pointer-events-none absolute inset-y-0 w-1/3 animate-hud-shimmer opacity-20"
+                    style={{
+                      background:
+                        'linear-gradient(90deg, transparent, rgba(253, 224, 71, 0.7), transparent)',
+                    }}
+                  />
+                  {/* Subtle Live Proportional Fill Glow */}
+                  {totalVotes > 0 && (
                     <span
-                      className="shrink-0 font-hud font-black text-lg sm:text-xl leading-none text-[#FACC15]"
-                      style={{ textShadow: '0 0 10px rgba(250,204,21,0.85)' }}
+                      aria-hidden="true"
+                      className="pointer-events-none absolute inset-y-0 right-0 transition-all duration-300"
+                      style={{
+                        width: `${displayPct1}%`,
+                        background:
+                          'linear-gradient(270deg, rgba(250, 204, 21, 0.24) 0%, rgba(250, 204, 21, 0.04) 100%)',
+                      }}
+                    />
+                  )}
+                  <div className="relative z-10 flex items-center gap-2 sm:gap-2.5 min-w-0">
+                    <span
+                      className="shrink-0 w-7 h-7 sm:w-8 sm:h-8 rounded-md bg-[#FACC15]/20 ring-1 ring-[#FACC15]/75 flex items-center justify-center font-hud font-black text-base sm:text-lg leading-none text-[#FEF08A]"
+                      style={{ textShadow: '0 0 10px rgba(250,204,21,0.9)' }}
                     >
                       1
                     </span>
-                    <span className="w-[1.5px] h-5 bg-[#FACC15]/60 shrink-0 rounded-full" />
-                    <span className="font-hud-hebrew font-bold text-white text-sm sm:text-base leading-tight truncate">
+                    <span className="w-[1.5px] h-5 bg-[#FACC15]/55 shrink-0 rounded-full" />
+                    <span
+                      className="font-display font-black text-white text-base sm:text-lg leading-tight tracking-wide truncate"
+                      style={{
+                        textShadow: '0 2px 8px rgba(0,0,0,0.95), 0 0 12px rgba(250,204,21,0.35)',
+                      }}
+                    >
                       {choice1Label}
                     </span>
                   </div>
                   <span
                     data-testid={`vote-pct-${team}-1`}
                     dir="ltr"
-                    className="shrink-0 font-hud font-black text-base sm:text-lg tabular-nums text-[#FDE047]"
-                    style={{ textShadow: '0 0 10px rgba(250,204,21,0.75)' }}
+                    className="relative z-10 shrink-0 font-hud font-black text-base sm:text-lg tabular-nums text-[#FDE047]"
+                    style={{ textShadow: '0 0 12px rgba(250,204,21,0.85)' }}
                   >
                     {displayPct1}%
                   </span>
@@ -1492,35 +1584,64 @@ export default function TeamViewport({
                   onClick={() => onQuickVote?.(team, 2)}
                   aria-label={choice2Label}
                   data-testid={`vote-bar-${team}-2`}
-                  className={`group relative overflow-hidden rounded-[9px] px-3 sm:px-4 py-2 sm:py-2.5 flex items-center justify-between gap-2 text-right transition-all duration-200 focus:outline-none border-[1.5px] ${
+                  className={`group relative overflow-hidden px-3 sm:px-4 py-2 sm:py-2.5 flex items-center justify-between gap-2 text-right transition-all duration-200 focus:outline-none border-[1.5px] ${
                     displayPct2 > displayPct1
-                      ? 'border-[#67E8F9] shadow-[0_0_20px_rgba(34,211,238,0.42),inset_0_0_18px_rgba(34,211,238,0.22)]'
-                      : 'border-[#22D3EE]/75 hover:border-[#67E8F9] shadow-[0_0_10px_rgba(34,211,238,0.18)]'
+                      ? 'border-[#67E8F9] shadow-[0_0_24px_rgba(34,211,238,0.48),inset_0_0_20px_rgba(34,211,238,0.25)]'
+                      : 'border-[#22D3EE]/75 hover:border-[#67E8F9] shadow-[0_0_12px_rgba(34,211,238,0.2)]'
                   }`}
                   style={{
+                    clipPath:
+                      'polygon(10px 0, 100% 0, 100% calc(100% - 10px), calc(100% - 10px) 100%, 0 100%, 0 10px)',
                     background:
                       displayPct2 > displayPct1
-                        ? 'linear-gradient(270deg, rgba(34,211,238,0.26) 0%, rgba(14,116,144,0.18) 55%, rgba(34,211,238,0.18) 100%)'
-                        : 'linear-gradient(270deg, rgba(34,211,238,0.14) 0%, rgba(8,24,38,0.52) 55%, rgba(34,211,238,0.10) 100%)',
+                        ? 'linear-gradient(270deg, rgba(34,211,238,0.28) 0%, rgba(14,116,144,0.20) 55%, rgba(34,211,238,0.18) 100%)'
+                        : 'linear-gradient(270deg, rgba(34,211,238,0.14) 0%, rgba(6,22,36,0.68) 55%, rgba(34,211,238,0.10) 100%)',
                   }}
                 >
-                  <div className="flex items-center gap-2 sm:gap-2.5 min-w-0">
+                  {/* Live Animated Glass Shimmer */}
+                  <span
+                    aria-hidden="true"
+                    className="pointer-events-none absolute inset-y-0 w-1/3 animate-hud-shimmer opacity-20"
+                    style={{
+                      animationDelay: '1.2s',
+                      background:
+                        'linear-gradient(90deg, transparent, rgba(103, 232, 249, 0.7), transparent)',
+                    }}
+                  />
+                  {/* Subtle Live Proportional Fill Glow */}
+                  {totalVotes > 0 && (
                     <span
-                      className="shrink-0 font-hud font-black text-lg sm:text-xl leading-none text-[#22D3EE]"
-                      style={{ textShadow: '0 0 10px rgba(34,211,238,0.85)' }}
+                      aria-hidden="true"
+                      className="pointer-events-none absolute inset-y-0 left-0 transition-all duration-300"
+                      style={{
+                        width: `${displayPct2}%`,
+                        background:
+                          'linear-gradient(90deg, rgba(34, 211, 238, 0.24) 0%, rgba(34, 211, 238, 0.04) 100%)',
+                      }}
+                    />
+                  )}
+                  <div className="relative z-10 flex items-center gap-2 sm:gap-2.5 min-w-0">
+                    <span
+                      className="shrink-0 w-7 h-7 sm:w-8 sm:h-8 rounded-md bg-[#22D3EE]/20 ring-1 ring-[#22D3EE]/75 flex items-center justify-center font-hud font-black text-base sm:text-lg leading-none text-[#A5F3FC]"
+                      style={{ textShadow: '0 0 10px rgba(34,211,238,0.9)' }}
                     >
                       2
                     </span>
-                    <span className="w-[1.5px] h-5 bg-[#22D3EE]/60 shrink-0 rounded-full" />
-                    <span className="font-hud-hebrew font-bold text-white text-sm sm:text-base leading-tight truncate">
+                    <span className="w-[1.5px] h-5 bg-[#22D3EE]/55 shrink-0 rounded-full" />
+                    <span
+                      className="font-display font-black text-white text-base sm:text-lg leading-tight tracking-wide truncate"
+                      style={{
+                        textShadow: '0 2px 8px rgba(0,0,0,0.95), 0 0 12px rgba(34,211,238,0.35)',
+                      }}
+                    >
                       {choice2Label}
                     </span>
                   </div>
                   <span
                     data-testid={`vote-pct-${team}-2`}
                     dir="ltr"
-                    className="shrink-0 font-hud font-black text-base sm:text-lg tabular-nums text-[#67E8F9]"
-                    style={{ textShadow: '0 0 10px rgba(34,211,238,0.75)' }}
+                    className="relative z-10 shrink-0 font-hud font-black text-base sm:text-lg tabular-nums text-[#67E8F9]"
+                    style={{ textShadow: '0 0 12px rgba(34,211,238,0.85)' }}
                   >
                     {displayPct2}%
                   </span>

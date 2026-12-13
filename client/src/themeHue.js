@@ -1,0 +1,12 @@
+/**
+ * Live global theme hue shift.
+ * Applies `hue-rotate` to the whole document and counter-rotates <video> elements
+ * (see index.css) so game footage always keeps its natural colors.
+ */
+export function applyThemeHue(deg) {
+  if (typeof document === 'undefined') return;
+  const value = Number(deg) || 0;
+  const root = document.documentElement;
+  root.style.setProperty('--hue-inv', `${-value}deg`);
+  root.style.filter = value === 0 ? '' : `hue-rotate(${value}deg)`;
+}

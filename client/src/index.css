@@ -953,3 +953,174 @@
 ::-webkit-scrollbar-thumb:hover {
   background: rgba(192, 132, 252, 0.42);
 }
+
+/* ========================
+   Global theme hue: keep gameplay footage in natural colors while UI hue-shifts
+   ======================== */
+video {
+  filter: hue-rotate(var(--hue-inv, 0deg));
+}
+
+/* ========================
+   Stories Coverflow (modern 3D selector)
+   ======================== */
+@keyframes hudDashFlow {
+  to {
+    stroke-dashoffset: -400;
+  }
+}
+.hud-dash-flow {
+  stroke-dasharray: 60 340;
+  animation: hudDashFlow 3.6s linear infinite;
+}
+.hud-dash-flow-rev {
+  stroke-dasharray: 60 340;
+  animation: hudDashFlow 3.6s linear infinite reverse;
+}
+
+@keyframes storyFrameSpin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+.story-frame-spin {
+  animation: storyFrameSpin 5.5s linear infinite;
+}
+
+@keyframes storyFloat {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-7px);
+  }
+}
+.animate-story-float {
+  animation: storyFloat 4.2s ease-in-out infinite;
+}
+
+@keyframes storyGlint {
+  0% {
+    transform: translateX(-130%) skewX(-18deg);
+  }
+  60%,
+  100% {
+    transform: translateX(260%) skewX(-18deg);
+  }
+}
+.animate-story-glint {
+  animation: storyGlint 4.4s ease-in-out infinite;
+}
+
+/* ========================
+   VS laser divider
+   ======================== */
+@keyframes vsLinePulse {
+  0%,
+  100% {
+    opacity: 0.88;
+    filter: brightness(1);
+  }
+  50% {
+    opacity: 1;
+    filter: brightness(1.35);
+  }
+}
+.animate-vs-line {
+  animation: vsLinePulse 2.4s ease-in-out infinite;
+}
+
+/* ========================
+   Choice HUD (modern glass cards)
+   ======================== */
+@keyframes hudShimmer {
+  0% {
+    transform: translateX(-120%) skewX(-20deg);
+  }
+  100% {
+    transform: translateX(320%) skewX(-20deg);
+  }
+}
+.animate-hud-shimmer {
+  animation: hudShimmer 3.2s ease-in-out infinite;
+}
+
+@keyframes hudBorderFlow {
+  to {
+    background-position: 300% 50%;
+  }
+}
+.hud-flow-border {
+  background-size: 300% 100%;
+  animation: hudBorderFlow 5s linear infinite;
+}
+
+/* ========================
+   Cinematic Winner Screen
+   ======================== */
+@keyframes winnerCineIn {
+  0% {
+    opacity: 0;
+    transform: scale(1.9) translateY(30px);
+    filter: blur(22px);
+    letter-spacing: 0.4em;
+  }
+  55% {
+    opacity: 1;
+    filter: blur(2px);
+  }
+  78% {
+    transform: scale(0.96) translateY(0);
+    filter: blur(0);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+    filter: blur(0);
+  }
+}
+.animate-winner-cine {
+  opacity: 0;
+  animation: winnerCineIn 1.05s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+@keyframes winnerTitleLoop {
+  0%,
+  100% {
+    transform: scale(1) rotate(0deg);
+  }
+  50% {
+    transform: scale(1.035) rotate(-0.4deg);
+  }
+}
+.animate-winner-title-loop {
+  animation: winnerTitleLoop 3.4s ease-in-out infinite;
+}
+
+@keyframes metalSweep {
+  0% {
+    background-position: 160% 0, 0 0;
+  }
+  100% {
+    background-position: -60% 0, 0 0;
+  }
+}
+.metal-sweep {
+  animation: metalSweep 3.6s linear infinite;
+}
+
+@keyframes sparkTwinkle {
+  0%,
+  100% {
+    opacity: 0;
+    transform: scale(0.3) rotate(0deg);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1) rotate(45deg);
+  }
+}
+.animate-spark {
+  animation: sparkTwinkle 1.8s ease-in-out infinite;
+}
