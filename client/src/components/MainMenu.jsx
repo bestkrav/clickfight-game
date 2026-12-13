@@ -254,13 +254,140 @@ export default function MainMenu({
             )}
           </div>
 
-          {/* Interactive Hitboxes Overlaid on Exact Theme Artwork Slots */}
-          {renderSlotButton(slots.play, 'play', onOpenStories, 'menu-stories-btn', 0.05)}
-          {renderSlotButton(slots.stories, 'stories', onOpenStories, 'menu-stories-tile-btn', 0.12)}
-          {renderSlotButton(slots.admin, 'admin', onOpenAdmin, 'home-admin-btn', 0.18)}
-          {renderSlotButton(slots.guide, 'guide', () => openInfoModal('guide'), 'menu-guide-btn', 0.24)}
-          {renderSlotButton(slots.about, 'about', () => openInfoModal('about'), 'menu-about-btn', 0.30)}
-          {renderSlotButton(slots.credits, 'credits', () => openInfoModal('credits'), 'menu-credits-btn', 0.36)}
+          {/* Layered Top Shield Emblem */}
+          {slots.emblem && customTheme.assets.homeEmblem && (
+            <img
+              src={customTheme.assets.homeEmblem}
+              alt=""
+              aria-hidden="true"
+              draggable={false}
+              className="pointer-events-none absolute z-[5] object-fill animate-custom-bg-breathe drop-shadow-[0_10px_28px_rgba(0,0,0,0.85)]"
+              style={{
+                left: slots.emblem.left,
+                top: slots.emblem.top,
+                width: slots.emblem.width,
+                height: slots.emblem.height,
+              }}
+            />
+          )}
+
+          {/* Flanking / Top-Right Theme Banners & Pill Buttons */}
+          {(customTheme.homeBanners || []).map((b, bIdx) => {
+            const onBannerClick =
+              b.action === 'stories'
+                ? onOpenStories
+                : b.action === 'admin'
+                ? onOpenAdmin
+                : b.action === 'fullscreen'
+                ? onToggleFullscreen
+                : undefined;
+            return (
+              <button
+                key={b.key}
+                type="button"
+                onClick={onBannerClick}
+                onMouseEnter={() => onBannerClick && sfx.hover()}
+                data-no-click-sfx="true"
+                className="custom-layer-btn animate-custom-slot-in absolute z-20 flex items-center justify-center px-2 cursor-pointer focus:outline-none rounded-lg"
+                style={{
+                  left: b.left,
+                  top: b.top,
+                  width: b.width,
+                  height: b.height,
+                  animationDelay: `${0.04 * (bIdx + 1)}s`,
+                }}
+              >
+                <span
+                  className="font-display font-black tracking-wider leading-none truncate"
+                  style={{
+                    color: b.color || '#ffffff',
+                    fontSize: b.key.startsWith('pill-')
+                      ? 'clamp(0.7rem, 1.35vw, 1.05rem)'
+                      : 'clamp(1.05rem, 2.2vw, 1.9rem)',
+                    textShadow: `0 2px 8px rgba(0,0,0,0.96), 0 0 16px ${b.color || customTheme.primary}`,
+                  }}
+                >
+                  {b.text}
+                </span>
+              </button>
+            );
+          })}
+
+          {/* Extracted Layered Interactive Artwork Buttons */}
+          {[
+            { slot: slots.play, key: 'play', handler: onOpenStories, testId: 'menu-stories-btn', delay: 0.05 },
+            { slot: slots.stories, key: 'stories', handler: onOpenStories, testId: 'menu-stories-tile-btn', delay: 0.12 },
+            { slot: slots.admin, key: 'admin', handler: onOpenAdmin, testId: 'home-admin-btn', delay: 0.18 },
+            { slot: slots.guide, key: 'guide', handler: () => openInfoModal('guide'), testId: 'menu-guide-btn', delay: 0.24 },
+            { slot: slots.about, key: 'about', handler: () => openInfoModal('about'), testId: 'menu-about-btn', delay: 0.30 },
+            { slot: slots.credits, key: 'credits', handler: () => openInfoModal('credits'), testId: 'menu-credits-btn', delay: 0.36 },
+          ].map(({ slot, key, handler, testId, delay }) => {
+            if (!slot) return null;
+            const layerSrc = slot.layerKey ? customTheme.assets[slot.layerKey] : null;
+            return (
+              <button
+                key={key}
+                type="button"
+                onClick={handler}
+                onMouseEnter={() => sfx.hover()}
+                data-no-click-sfx="true"
+                data-testid={testId}
+                aria-label={slot.label}
+                className="custom-layer-btn animate-custom-slot-in absolute z-20 rounded-xl flex items-center justify-center focus:outline-none cursor-pointer"
+                style={{
+                  left: slot.left,
+                  top: slot.top,
+                  width: slot.width,
+                  height: slot.height,
+                  animationDelay: `${delay}s`,
+                }}
+              >
+                {layerSrc && (
+                  <img
+                    src={layerSrc}
+                    alt=""
+                    aria-hidden="true"
+                    draggable={false}
+                    className="pointer-events-none absolute inset-0 w-full h-full object-fill"
+                  />
+                )}
+                {slot.labelBox ? (
+                  <span
+                    className={`pointer-events-none absolute z-10 flex items-center justify-center font-display font-black tracking-wide leading-tight ${
+                      slot.labelBox.dark ? 'text-[#08070E]' : 'text-white'
+                    }`}
+                    style={{
+                      left: slot.labelBox.left,
+                      top: slot.labelBox.top,
+                      width: slot.labelBox.width,
+                      height: slot.labelBox.height,
+                      fontSize: 'clamp(0.8rem, 1.55vw, 1.25rem)',
+                      textShadow: slot.labelBox.dark ? 'none' : '0 2px 8px rgba(0,0,0,0.95)',
+                    }}
+                  >
+                    {slot.label}
+                  </span>
+                ) : (
+                  <span
+                    className={`pointer-events-none relative z-10 font-display font-black tracking-wider text-white ${
+                      slot.bottomText ? 'self-end pb-[8%]' : ''
+                    }`}
+                    style={{
+                      paddingLeft: slot.padLeft || '0',
+                      fontSize: slot.primary
+                        ? 'clamp(1.2rem, 2.7vw, 2.25rem)'
+                        : 'clamp(0.88rem, 1.65vw, 1.35rem)',
+                      textShadow: `0 2px 10px rgba(0,0,0,0.98), 0 0 18px ${
+                        slot.primary ? customTheme.accent : customTheme.primary
+                      }`,
+                    }}
+                  >
+                    {slot.label}
+                  </span>
+                )}
+              </button>
+            );
+          })}
         </div>
 
         {/* Fullscreen quick toggle corner */}
@@ -284,7 +411,7 @@ export default function MainMenu({
             <div
               dir="rtl"
               onClick={(e) => e.stopPropagation()}
-              className="relative w-full max-w-4xl aspect-[16/10] flex flex-col justify-between p-[8%] sm:p-[7%] animate-custom-badge-in"
+              className="relative w-full max-w-4xl aspect-[16/10] animate-custom-badge-in"
             >
               <img
                 src={customTheme.assets.modalFrame}
@@ -292,24 +419,59 @@ export default function MainMenu({
                 aria-hidden="true"
                 className="pointer-events-none absolute inset-0 w-full h-full object-fill drop-shadow-[0_24px_60px_rgba(0,0,0,0.9)]"
               />
+              {/* Close X Hitbox Positioned Directly Over Artwork 'X' */}
               <button
                 type="button"
-                onClick={closeInfoModal}
+                onClick={() => {
+                  sfx.click();
+                  closeInfoModal();
+                }}
+                onMouseEnter={() => sfx.hover()}
                 data-no-click-sfx="true"
                 aria-label="סגור"
-                className="absolute top-[6%] right-[5%] z-20 w-10 h-10 rounded-xl bg-black/45 hover:bg-rose-500/80 text-white flex items-center justify-center transition-all"
+                className="custom-layer-btn absolute z-20 rounded-xl flex items-center justify-center cursor-pointer focus:outline-none"
+                style={{
+                  left: customTheme.modalSlots?.closeBtn?.left || '88%',
+                  top: customTheme.modalSlots?.closeBtn?.top || '2%',
+                  width: customTheme.modalSlots?.closeBtn?.width || '10%',
+                  height: customTheme.modalSlots?.closeBtn?.height || '11%',
+                }}
               >
-                <X className="w-5 h-5" />
+                <span className="sr-only">סגור</span>
               </button>
-              <div className="relative z-10 text-center">
+
+              {/* Modal Header Aligned Inside Frame Title Bar */}
+              <div
+                className="pointer-events-none absolute z-10 flex items-center justify-center px-3 text-center"
+                style={{
+                  left: customTheme.modalSlots?.headerSlot?.left || '18%',
+                  top: customTheme.modalSlots?.headerSlot?.top || '2.5%',
+                  width: customTheme.modalSlots?.headerSlot?.width || '64%',
+                  height: customTheme.modalSlots?.headerSlot?.height || '10.5%',
+                }}
+              >
                 <h2
-                  className="font-display font-black text-2xl sm:text-4xl text-white"
-                  style={{ textShadow: `0 2px 12px rgba(0,0,0,0.95), 0 0 20px ${customTheme.primary}` }}
+                  className="font-display font-black text-white truncate"
+                  style={{
+                    fontSize: 'clamp(1.1rem, 2.5vw, 2rem)',
+                    textShadow: `0 2px 12px rgba(0,0,0,0.96), 0 0 20px ${customTheme.primary}`,
+                  }}
                 >
                   {INFO_MODALS[activeModal].title}
                 </h2>
               </div>
-              <ul className="relative z-10 my-auto space-y-3 sm:space-y-4 text-sm sm:text-lg text-white/95 font-semibold leading-relaxed bg-black/45 rounded-2xl p-5 sm:p-7 ring-1 ring-white/15 backdrop-blur-sm">
+
+              {/* Modal Body Aligned Inside Frame Console Area */}
+              <div
+                className="absolute z-10 flex items-center justify-center p-4 sm:p-6 overflow-y-auto"
+                style={{
+                  left: customTheme.modalSlots?.bodySlot?.left || '6%',
+                  top: customTheme.modalSlots?.bodySlot?.top || '17%',
+                  width: customTheme.modalSlots?.bodySlot?.width || '88%',
+                  height: customTheme.modalSlots?.bodySlot?.height || '75%',
+                }}
+              >
+              <ul className="w-full space-y-3 sm:space-y-4 text-sm sm:text-lg text-white/95 font-hebrew font-semibold leading-relaxed bg-[#060916]/72 rounded-2xl p-5 sm:p-7 ring-1 ring-white/15 backdrop-blur-sm">
                 {INFO_MODALS[activeModal].items.map((line, i) => (
                   <li key={i} className="flex items-start gap-3">
                     <span
@@ -320,6 +482,7 @@ export default function MainMenu({
                   </li>
                 ))}
               </ul>
+              </div>
             </div>
           </div>
         )}

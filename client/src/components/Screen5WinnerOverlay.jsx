@@ -618,7 +618,8 @@ export default function Screen5WinnerOverlay({
 
           <canvas ref={canvasRef} className="pointer-events-none absolute inset-0 z-40" />
 
-          {/* Top-Left Action Bar: Home + "שחק שוב" (Asphalt Skewed Yellow/White Buttons in Theme 2) */}
+          {/* Top-Left Action Bar (Hidden for Custom Image Themes which render extracted bottom artwork buttons) */}
+          {!customTheme && (
           <div className="fixed top-6 left-6 z-50 flex items-center gap-3">
             {isArcade ? (
               <>
@@ -694,6 +695,104 @@ export default function Screen5WinnerOverlay({
               </>
             )}
           </div>
+          )}
+
+          {/* Custom Image Theme Interactive Bottom Action Layer (playAgain + homeBtn) */}
+          {customTheme && (
+            <div className="pointer-events-none fixed inset-0 z-50 flex items-center justify-center">
+              <div className="relative w-full h-full max-w-full max-h-full aspect-video">
+                {onPlayAgain && customTheme.winnerSlots?.playAgain && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      sfx.click();
+                      onPlayAgain();
+                    }}
+                    onMouseEnter={() => sfx.hover()}
+                    data-no-click-sfx="true"
+                    data-testid="winner-play-again-btn"
+                    className="pointer-events-auto custom-layer-btn animate-custom-slot-in absolute rounded-xl flex items-center justify-center cursor-pointer focus:outline-none"
+                    style={{
+                      left: customTheme.winnerSlots.playAgain.left,
+                      top: customTheme.winnerSlots.playAgain.top,
+                      width: customTheme.winnerSlots.playAgain.width,
+                      height: customTheme.winnerSlots.playAgain.height,
+                      animationDelay: '1.15s',
+                    }}
+                  >
+                    {customTheme.assets[customTheme.winnerSlots.playAgain.layerKey] && (
+                      <img
+                        src={customTheme.assets[customTheme.winnerSlots.playAgain.layerKey]}
+                        alt=""
+                        aria-hidden="true"
+                        draggable={false}
+                        className="pointer-events-none absolute inset-0 w-full h-full object-fill"
+                      />
+                    )}
+                    <span
+                      className={`relative z-10 font-display font-black tracking-wide ${
+                        customTheme.winnerSlots.playAgain.darkText ? 'text-[#08070E]' : 'text-white'
+                      }`}
+                      style={{
+                        paddingLeft: customTheme.winnerSlots.playAgain.padLeft || '0',
+                        fontSize: 'clamp(0.85rem, 1.5vw, 1.35rem)',
+                        textShadow: customTheme.winnerSlots.playAgain.darkText
+                          ? 'none'
+                          : `0 2px 8px rgba(0,0,0,0.96), 0 0 14px ${customTheme.accent}`,
+                      }}
+                    >
+                      שחק שוב
+                    </span>
+                  </button>
+                )}
+
+                {customTheme.winnerSlots?.homeBtn && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      sfx.click();
+                      onBackToHome();
+                    }}
+                    onMouseEnter={() => sfx.hover()}
+                    data-no-click-sfx="true"
+                    aria-label="תפריט ראשי"
+                    title="תפריט ראשי"
+                    data-testid="winner-home-btn"
+                    className="pointer-events-auto custom-layer-btn animate-custom-slot-in absolute rounded-xl flex items-center justify-center cursor-pointer focus:outline-none"
+                    style={{
+                      left: customTheme.winnerSlots.homeBtn.left,
+                      top: customTheme.winnerSlots.homeBtn.top,
+                      width: customTheme.winnerSlots.homeBtn.width,
+                      height: customTheme.winnerSlots.homeBtn.height,
+                      animationDelay: '1.3s',
+                    }}
+                  >
+                    {customTheme.assets[customTheme.winnerSlots.homeBtn.layerKey] && (
+                      <img
+                        src={customTheme.assets[customTheme.winnerSlots.homeBtn.layerKey]}
+                        alt=""
+                        aria-hidden="true"
+                        draggable={false}
+                        className="pointer-events-none absolute inset-0 w-full h-full object-fill"
+                      />
+                    )}
+                    {customTheme.id !== 'custom-3' && (
+                      <span
+                        className="relative z-10 font-display font-black tracking-wide text-white"
+                        style={{
+                          paddingLeft: customTheme.winnerSlots.homeBtn.padLeft || '0',
+                          fontSize: 'clamp(0.82rem, 1.45vw, 1.28rem)',
+                          textShadow: `0 2px 8px rgba(0,0,0,0.96), 0 0 14px ${customTheme.primary}`,
+                        }}
+                      >
+                        תפריט ראשי
+                      </span>
+                    )}
+                  </button>
+                )}
+              </div>
+            </div>
+          )}
 
           {/* Winner Headline (Custom Image Theme vs Arcade 1ST vs Classic 3D Metallic) */}
           {customTheme ? (

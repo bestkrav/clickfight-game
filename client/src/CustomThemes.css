@@ -38,7 +38,7 @@
 
 /* Interactive hitbox button over real theme art: hover lift + specular glare sweep */
 .custom-img-hitbox {
-  position: relative;
+  z-index: 20;
   overflow: hidden;
   transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1),
     filter 0.25s ease,
@@ -73,6 +73,44 @@
 
 .custom-img-hitbox:active {
   transform: scale(0.97);
+}
+
+/* Extracted standalone interactive PNG artwork layers (3D lift, neon glow, glare sweep) */
+.custom-layer-btn {
+  z-index: 20;
+  overflow: hidden;
+  transition: transform 0.26s cubic-bezier(0.22, 1, 0.36, 1),
+    filter 0.24s ease;
+  will-change: transform, filter;
+}
+
+.custom-layer-btn::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    112deg,
+    transparent 25%,
+    rgba(255, 255, 255, 0.34) 50%,
+    transparent 75%
+  );
+  transform: translateX(-145%);
+  transition: transform 0.55s cubic-bezier(0.22, 1, 0.36, 1);
+  pointer-events: none;
+}
+
+.custom-layer-btn:hover {
+  transform: translateY(-4px) scale(1.045);
+  filter: brightness(1.2) drop-shadow(0 8px 22px rgba(0, 229, 255, 0.42));
+}
+
+.custom-layer-btn:hover::after {
+  transform: translateX(145%);
+}
+
+.custom-layer-btn:active {
+  transform: translateY(1px) scale(0.97);
+  filter: brightness(1.05);
 }
 
 /* Slam-in entrance + continuous neon energy pulse on VS image asset */

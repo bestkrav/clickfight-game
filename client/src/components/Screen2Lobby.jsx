@@ -25,6 +25,7 @@ export default function Screen2Lobby({
   onBack,
   onStartGame,
   onResetSession,
+  onOpenAdmin,
 }) {
   const [showSimulator, setShowSimulator] = useState(false);
   const [simLoading, setSimLoading] = useState(false);
@@ -33,6 +34,8 @@ export default function Screen2Lobby({
   const [clickPulse, setClickPulse] = useState(0);
   const [fightPulse, setFightPulse] = useState(0);
   const [joinPopups, setJoinPopups] = useState([]); // [{ uid, team, label, dx }]
+  const [clickCallers, setClickCallers] = useState([]);
+  const [fightCallers, setFightCallers] = useState([]);
 
   const popupSeqRef = useRef(0);
   const popupTimersRef = useRef(new Set());
@@ -44,14 +47,19 @@ export default function Screen2Lobby({
     if (team !== 'click' && team !== 'fight') return;
 
     sfx.callerJoin(team);
-    if (team === 'click') setClickPulse((n) => n + 1);
-    else setFightPulse((n) => n + 1);
+    const label = formatCallerPhone(callerId);
+    if (team === 'click') {
+      setClickPulse((n) => n + 1);
+      setClickCallers((prev) => [...prev.slice(-23), label]);
+    } else {
+      setFightPulse((n) => n + 1);
+      setFightCallers((prev) => [...prev.slice(-23), label]);
+    }
 
     const uid = ++popupSeqRef.current;
     // Slight alternating horizontal spread so rapid concurrent callers fan out cleanly without overlap
     const lanes = [-52, 0, 52, -28, 28, -72, 72];
     const dx = lanes[uid % lanes.length];
-    const label = formatCallerPhone(callerId);
 
     setJoinPopups((prev) => {
       const sameTeam = prev.filter((p) => p.team === team);
@@ -89,7 +97,7 @@ export default function Screen2Lobby({
     };
   }, [triggerCallerJoinEffect]);
 
-  // Fallback pulse when count jumps without an accompanying ivr:event
+  // Fallback pulse & reset caller roster when counts reset to 0
   useEffect(() => {
     const prev = prevCountsRef.current;
     if (lobby.click > prev.click) {
@@ -98,6 +106,8 @@ export default function Screen2Lobby({
     if (lobby.fight > prev.fight) {
       setFightPulse((n) => n + 1);
     }
+    if (lobby.click === 0) setClickCallers([]);
+    if (lobby.fight === 0) setFightCallers([]);
     prevCountsRef.current = { click: lobby.click, fight: lobby.fight };
   }, [lobby.click, lobby.fight]);
 
@@ -137,6 +147,89 @@ export default function Screen2Lobby({
 
   if (customTheme) {
     const ls = customTheme.lobbySlots;
+    const isT1 = customTheme.id === 'custom-1';
+    const isT2 = customTheme.id === 'custom-2';
+    const slotPadLeft = isT1 ? '34%' : isT2 ? '20%' : '22%';
+
+    const renderTeamRoster = (teamKey, panel, count, callersList, popups, teamColor) => {
+      const totalCells = (panel.cols || 1) * (panel.rows || 6);
+      const cells = Array.from({ length: totalCells }, (_, i) => i);
+      const overflow = Math.max(0, count - totalCells);
+
+      return (
+        <div
+          dir="ltr"
+          className="absolute"
+          style={{
+            left: panel.left,
+            top: panel.top,
+            width: panel.width,
+            height: panel.height,
+          }}
+        >
+          <div
+            className="w-full h-full grid gap-[3%]"
+            style={{
+              gridTemplateColumns: `repeat(${panel.cols || 1}, minmax(0, 1fr))`,
+              gridTemplateRows: `repeat(${panel.rows || 6}, minmax(0, 1fr))`,
+            }}
+          >
+            {cells.map((idx) => {
+              const callerNum = callersList[idx];
+              const isFilled = idx < count;
+              const isOverflowCell = overflow > 0 && idx === totalCells - 1;
+              return (
+                <div
+                  key={idx}
+                  className="relative flex items-center justify-center rounded-md overflow-hidden"
+                  style={{ paddingLeft: slotPadLeft, paddingRight: '6%' }}
+                >
+                  {isFilled ? (
+                    <span
+                      dir="ltr"
+                      className={`font-lobby font-black tracking-wide truncate animate-custom-badge-in ${
+                        isOverflowCell ? 'text-[#FFE600]' : 'text-white'
+                      }`}
+                      style={{
+                        fontSize: panel.cols >= 3 ? 'clamp(0.55rem, 1vw, 0.88rem)' : 'clamp(0.65rem, 1.15vw, 0.98rem)',
+                        textShadow: `0 1px 6px rgba(0,0,0,0.98), 0 0 10px ${teamColor}`,
+                      }}
+                    >
+                      {isOverflowCell ? `+${overflow + 1}` : callerNum || `#${idx + 1}`}
+                    </span>
+                  ) : (
+                    <span className="font-lobby text-[9px] sm:text-[11px] text-white/25 tracking-widest">
+                      {String(idx + 1).padStart(2, '0')}
+                    </span>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+
+          {/* Floating Incoming Caller Join Popups */}
+          <div className="pointer-events-none absolute -bottom-7 inset-x-0 flex flex-wrap items-center justify-center gap-1.5 z-20">
+            {popups.map((popup) => (
+              <div
+                key={popup.uid}
+                dir="ltr"
+                data-testid={`caller-join-popup-${teamKey}`}
+                className="animate-custom-badge-in px-2.5 py-0.5 rounded-full bg-[#060916]/95 ring-1 text-xs font-lobby font-bold text-white shadow-lg"
+                style={{
+                  borderColor: teamColor,
+                  boxShadow: `0 0 14px ${teamColor}`,
+                }}
+              >
+                +{popup.label}
+              </div>
+            ))}
+          </div>
+        </div>
+      );
+    };
+
+    const totalConnected = lobby.total ?? lobby.click + lobby.fight;
+
     return (
       <div
         data-testid="screen-lobby"
@@ -158,9 +251,9 @@ export default function Screen2Lobby({
             className="pointer-events-none w-full h-full object-fill"
           />
 
-          {/* Live Phone Number Inside Top Artwork Frame with Pulsing Live Signal */}
+          {/* Live Phone Number Inside Top Artwork Frame */}
           <div
-            className="animate-custom-signal absolute rounded-xl flex items-center justify-center px-3 text-center"
+            className="animate-custom-signal absolute z-10 rounded-xl flex items-center justify-center px-3 text-center"
             style={{
               left: ls.phone.left,
               top: ls.phone.top,
@@ -171,8 +264,9 @@ export default function Screen2Lobby({
             <span
               dir="ltr"
               data-testid="lobby-phone-number"
-              className="font-hud font-black text-2xl sm:text-4xl md:text-5xl text-white tracking-[0.08em] tabular-nums select-all"
+              className="font-lobby font-black led-text-white tracking-[0.07em] tabular-nums select-all leading-none"
               style={{
+                fontSize: isT2 ? 'clamp(1.1rem, 2.5vw, 2.3rem)' : 'clamp(1.3rem, 3.1vw, 2.85rem)',
                 textShadow: `0 2px 12px rgba(0,0,0,0.98), 0 0 22px ${customTheme.primary}`,
               }}
             >
@@ -182,7 +276,7 @@ export default function Screen2Lobby({
 
           {ls.phoneSub && (
             <div
-              className="pointer-events-none absolute flex items-center justify-center text-center"
+              className="pointer-events-none absolute z-10 flex items-center justify-center text-center"
               style={{
                 left: ls.phoneSub.left,
                 top: ls.phoneSub.top,
@@ -190,104 +284,135 @@ export default function Screen2Lobby({
                 height: ls.phoneSub.height,
               }}
             >
-              <span className="text-[10px] sm:text-xs font-display font-bold text-white/90 truncate">
-                חייגו עכשיו
+              <span className="font-display font-bold text-white/95 truncate" style={{ fontSize: 'clamp(0.68rem, 1.25vw, 0.98rem)' }}>
+                סה״כ מחוברים: {totalConnected}
               </span>
             </div>
           )}
 
-          {/* LEFT TEAM (קליק): Live Counter + Incoming Caller Spring Badges */}
-          <div
-            dir="rtl"
-            className="absolute flex flex-col items-center justify-center gap-2 p-4 text-center"
-            style={{
-              left: ls.clickPanel.left,
-              top: ls.clickPanel.top,
-              width: ls.clickPanel.width,
-              height: ls.clickPanel.height,
-            }}
-          >
-            <div className="bg-[#050814]/75 backdrop-blur-md rounded-2xl px-6 py-4 ring-1 ring-[#22d3ee]/50 shadow-[0_0_32px_rgba(34,211,238,0.28)] flex flex-col items-center gap-1">
-              <span className="font-display font-black text-2xl sm:text-4xl text-[#67e8f9]">
+          {/* CLICK TEAM HEADER (Name + Live Counter) */}
+          {ls.clickHeader && (
+            <div
+              dir="rtl"
+              className="pointer-events-none absolute z-10 flex items-center justify-center gap-2 sm:gap-3 px-2"
+              style={{
+                left: ls.clickHeader.left,
+                top: ls.clickHeader.top,
+                width: ls.clickHeader.width,
+                height: ls.clickHeader.height,
+              }}
+            >
+              <span
+                className="font-display font-black tracking-wide"
+                style={{
+                  color: customTheme.primary,
+                  fontSize: isT2 ? 'clamp(0.9rem, 1.7vw, 1.45rem)' : 'clamp(1.1rem, 2.2vw, 1.9rem)',
+                  textShadow: `0 2px 8px rgba(0,0,0,0.98), 0 0 14px ${customTheme.primary}`,
+                }}
+              >
                 קליק
               </span>
               <span
                 key={`count-click-${clickPulse}`}
                 data-testid="lobby-click-count"
-                className={`font-hud font-black text-5xl sm:text-7xl md:text-8xl text-white tabular-nums leading-none ${
+                className={`font-lobby font-black text-white tabular-nums leading-none ${
                   clickPulse > 0 ? 'animate-counter-pop' : ''
                 }`}
+                style={{
+                  fontSize: isT2 ? 'clamp(1.05rem, 2.0vw, 1.75rem)' : 'clamp(1.3rem, 2.6vw, 2.3rem)',
+                  textShadow: `0 2px 10px rgba(0,0,0,0.98), 0 0 16px ${customTheme.primary}`,
+                }}
               >
                 {lobby.click}
               </span>
             </div>
+          )}
 
-            <div className="flex flex-wrap items-center justify-center gap-1.5 max-w-full">
-              {clickPopups.map((popup) => (
-                <div
-                  key={popup.uid}
-                  dir="ltr"
-                  data-testid="caller-join-popup-click"
-                  className="animate-custom-badge-in px-3 py-1 rounded-full bg-[#061826]/90 ring-1 ring-[#22d3ee] text-xs font-hud font-bold text-[#a5f3fc] shadow-[0_0_14px_rgba(34,211,238,0.65)]"
-                >
-                  +{popup.label}
-                </div>
-              ))}
-            </div>
-          </div>
-
-          {/* RIGHT TEAM (פייט): Live Counter + Incoming Caller Spring Badges */}
-          <div
-            dir="rtl"
-            className="absolute flex flex-col items-center justify-center gap-2 p-4 text-center"
-            style={{
-              left: ls.fightPanel.left,
-              top: ls.fightPanel.top,
-              width: ls.fightPanel.width,
-              height: ls.fightPanel.height,
-            }}
-          >
-            <div className="bg-[#14071d]/75 backdrop-blur-md rounded-2xl px-6 py-4 ring-1 ring-white/25 shadow-[0_0_32px_rgba(244,63,94,0.28)] flex flex-col items-center gap-1">
+          {/* FIGHT TEAM HEADER (Name + Live Counter) */}
+          {ls.fightHeader && (
+            <div
+              dir="rtl"
+              className="pointer-events-none absolute z-10 flex items-center justify-center gap-2 sm:gap-3 px-2"
+              style={{
+                left: ls.fightHeader.left,
+                top: ls.fightHeader.top,
+                width: ls.fightHeader.width,
+                height: ls.fightHeader.height,
+              }}
+            >
               <span
-                className="font-display font-black text-2xl sm:text-4xl"
-                style={{ color: customTheme.secondary }}
+                className="font-display font-black tracking-wide"
+                style={{
+                  color: customTheme.secondary,
+                  fontSize: isT2 ? 'clamp(0.9rem, 1.7vw, 1.45rem)' : 'clamp(1.1rem, 2.2vw, 1.9rem)',
+                  textShadow: `0 2px 8px rgba(0,0,0,0.98), 0 0 14px ${customTheme.secondary}`,
+                }}
               >
                 פייט
               </span>
               <span
                 key={`count-fight-${fightPulse}`}
                 data-testid="lobby-fight-count"
-                className={`font-hud font-black text-5xl sm:text-7xl md:text-8xl text-white tabular-nums leading-none ${
+                className={`font-lobby font-black text-white tabular-nums leading-none ${
                   fightPulse > 0 ? 'animate-counter-pop' : ''
                 }`}
+                style={{
+                  fontSize: isT2 ? 'clamp(1.05rem, 2.0vw, 1.75rem)' : 'clamp(1.3rem, 2.6vw, 2.3rem)',
+                  textShadow: `0 2px 10px rgba(0,0,0,0.98), 0 0 16px ${customTheme.secondary}`,
+                }}
               >
                 {lobby.fight}
               </span>
             </div>
+          )}
 
-            <div className="flex flex-wrap items-center justify-center gap-1.5 max-w-full">
-              {fightPopups.map((popup) => (
-                <div
-                  key={popup.uid}
-                  dir="ltr"
-                  data-testid="caller-join-popup-fight"
-                  className="animate-custom-badge-in px-3 py-1 rounded-full bg-[#220a18]/90 ring-1 ring-white/40 text-xs font-hud font-bold text-white shadow-[0_0_14px_rgba(244,63,94,0.65)]"
-                >
-                  +{popup.label}
-                </div>
-              ))}
-            </div>
-          </div>
+          {/* Live Caller Slot Grids Overlaid on Team Panels */}
+          {renderTeamRoster('click', ls.clickPanel, lobby.click, clickCallers, clickPopups, customTheme.primary)}
+          {renderTeamRoster('fight', ls.fightPanel, lobby.fight, fightCallers, fightPopups, customTheme.secondary)}
 
-          {/* Interactive Start Game Hitbox Overlaid on Artwork Button */}
+          {/* Bottom Interactive Controls (Extracted Artwork Layers): Gear -> Settings, Start -> Game, Back -> Stories */}
+          {ls.gearBtn && onOpenAdmin && (
+            <button
+              type="button"
+              onClick={() => {
+                sfx.click();
+                onOpenAdmin();
+              }}
+              onMouseEnter={() => sfx.hover()}
+              data-no-click-sfx="true"
+              aria-label="הגדרות"
+              data-testid="lobby-admin-btn"
+              className="custom-layer-btn absolute z-20 rounded-xl flex items-center justify-center cursor-pointer focus:outline-none"
+              style={{
+                left: ls.gearBtn.left,
+                top: ls.gearBtn.top,
+                width: ls.gearBtn.width,
+                height: ls.gearBtn.height,
+              }}
+            >
+              {customTheme.assets[ls.gearBtn.layerKey] && (
+                <img
+                  src={customTheme.assets[ls.gearBtn.layerKey]}
+                  alt=""
+                  aria-hidden="true"
+                  draggable={false}
+                  className="pointer-events-none absolute inset-0 w-full h-full object-fill"
+                />
+              )}
+            </button>
+          )}
+
           <button
             type="button"
-            onClick={onStartGame}
+            onClick={() => {
+              sfx.click();
+              onStartGame();
+            }}
             onMouseEnter={() => sfx.hover()}
             data-no-click-sfx="true"
             aria-label="התחל משחק"
             data-testid="start-game-btn"
-            className="custom-img-hitbox absolute rounded-xl flex items-center justify-center cursor-pointer focus:outline-none"
+            className="custom-layer-btn absolute z-20 rounded-xl flex items-center justify-center cursor-pointer focus:outline-none"
             style={{
               left: ls.startBtn.left,
               top: ls.startBtn.top,
@@ -295,22 +420,42 @@ export default function Screen2Lobby({
               height: ls.startBtn.height,
             }}
           >
+            {customTheme.assets[ls.startBtn.layerKey] && (
+              <img
+                src={customTheme.assets[ls.startBtn.layerKey]}
+                alt=""
+                aria-hidden="true"
+                draggable={false}
+                className="pointer-events-none absolute inset-0 w-full h-full object-fill"
+              />
+            )}
             <span
-              className="font-display font-black text-xl sm:text-2xl md:text-3xl text-white tracking-wider drop-shadow-[0_2px_10px_rgba(0,0,0,0.98)]"
-              style={{ textShadow: `0 2px 10px rgba(0,0,0,0.96), 0 0 18px ${customTheme.accent}` }}
+              className={`relative z-10 font-display font-black tracking-wider ${
+                customTheme.id === 'custom-3' ? 'text-[#08070E]' : 'text-white'
+              }`}
+              style={{
+                fontSize: 'clamp(1rem, 2.1vw, 1.85rem)',
+                textShadow:
+                  customTheme.id === 'custom-3'
+                    ? 'none'
+                    : `0 2px 10px rgba(0,0,0,0.96), 0 0 18px ${customTheme.accent}`,
+              }}
             >
               התחל משחק
             </span>
           </button>
 
-          {/* Back Hitbox */}
           <button
             type="button"
-            onClick={onBack}
+            onClick={() => {
+              sfx.click();
+              onBack();
+            }}
+            onMouseEnter={() => sfx.hover()}
             data-no-click-sfx="true"
             aria-label="חזרה"
             data-testid="lobby-back-btn"
-            className="custom-img-hitbox absolute rounded-xl flex items-center justify-center cursor-pointer focus:outline-none"
+            className="custom-layer-btn absolute z-20 rounded-xl flex items-center justify-center cursor-pointer focus:outline-none"
             style={{
               left: ls.backBtn.left,
               top: ls.backBtn.top,
@@ -318,7 +463,15 @@ export default function Screen2Lobby({
               height: ls.backBtn.height,
             }}
           >
-            <ArrowRight className="w-5 h-5 text-white/0" />
+            {customTheme.assets[ls.backBtn.layerKey] && (
+              <img
+                src={customTheme.assets[ls.backBtn.layerKey]}
+                alt=""
+                aria-hidden="true"
+                draggable={false}
+                className="pointer-events-none absolute inset-0 w-full h-full object-fill"
+              />
+            )}
           </button>
         </div>
 

@@ -688,6 +688,8 @@ export default function App() {
         onBack={handleBackToStories}
         onStartGame={handleStartGame}
         onResetSession={handleResetSession}
+        onOpenAdmin={handleOpenAdmin}
+        onToggleFullscreen={handleToggleFullscreen}
       />
     );
   } else if (screen === 'game' && selectedStory) {

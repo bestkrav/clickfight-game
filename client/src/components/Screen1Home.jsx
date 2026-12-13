@@ -375,15 +375,75 @@ export default function Screen1Home({ stories, settings, onBack, onSelectStory }
                             }}
                           >
                             <h2
-                              className="font-display font-black text-white truncate"
+                              className={`font-display font-black truncate ${
+                                customTheme.storyCardTitle.darkText ? 'text-[#08070E]' : 'text-white'
+                              }`}
                               style={{
-                                fontSize: isCenter ? 'clamp(1.2rem, 2.4vh, 1.7rem)' : 'clamp(0.95rem, 1.9vh, 1.3rem)',
-                                textShadow: `0 2px 8px rgba(0,0,0,0.96), 0 0 16px ${customTheme.primary}`,
+                                fontSize: isCenter ? 'clamp(1.1rem, 2.2vh, 1.6rem)' : 'clamp(0.9rem, 1.8vh, 1.25rem)',
+                                textShadow: customTheme.storyCardTitle.darkText
+                                  ? 'none'
+                                  : `0 2px 8px rgba(0,0,0,0.96), 0 0 16px ${customTheme.primary}`,
                               }}
                             >
                               {story.title}
                             </h2>
                           </div>
+
+                          {/* Real Live Meta (Scene Count) Inside Frame Stat Window */}
+                          {customTheme.storyCardMeta?.metaSlot && (
+                            <div
+                              dir="rtl"
+                              className="pointer-events-none absolute z-20 flex items-center justify-around px-2 text-center"
+                              style={{
+                                left: customTheme.storyCardMeta.metaSlot.left,
+                                top: customTheme.storyCardMeta.metaSlot.top,
+                                width: customTheme.storyCardMeta.metaSlot.width,
+                                height: customTheme.storyCardMeta.metaSlot.height,
+                              }}
+                            >
+                              <span
+                                className={`font-display font-bold truncate ${
+                                  customTheme.storyCardMeta.metaSlot.darkText ? 'text-[#08070E]' : 'text-white/95'
+                                }`}
+                                style={{
+                                  fontSize: 'clamp(0.72rem, 1.35vh, 0.95rem)',
+                                  textShadow: customTheme.storyCardMeta.metaSlot.darkText
+                                    ? 'none'
+                                    : '0 1px 6px rgba(0,0,0,0.95)',
+                                }}
+                              >
+                                {story.scenes?.length || 0} סצנות
+                              </span>
+                            </div>
+                          )}
+
+                          {/* Action Label Inside Card CTA Banner */}
+                          {customTheme.storyCardMeta?.ctaSlot && (
+                            <div
+                              dir="rtl"
+                              className="pointer-events-none absolute z-20 flex items-center justify-center px-2 text-center"
+                              style={{
+                                left: customTheme.storyCardMeta.ctaSlot.left,
+                                top: customTheme.storyCardMeta.ctaSlot.top,
+                                width: customTheme.storyCardMeta.ctaSlot.width,
+                                height: customTheme.storyCardMeta.ctaSlot.height,
+                              }}
+                            >
+                              <span
+                                className={`font-display font-black tracking-wide ${
+                                  customTheme.storyCardMeta.ctaSlot.darkText ? 'text-[#08070E]' : 'text-white'
+                                }`}
+                                style={{
+                                  fontSize: 'clamp(0.85rem, 1.65vh, 1.15rem)',
+                                  textShadow: customTheme.storyCardMeta.ctaSlot.darkText
+                                    ? 'none'
+                                    : `0 2px 8px rgba(0,0,0,0.96), 0 0 12px ${customTheme.accent}`,
+                                }}
+                              >
+                                {customTheme.storyCardMeta.ctaSlot.label}
+                              </span>
+                            </div>
+                          )}
                         </div>
                       ) : (
                         <>
