@@ -169,6 +169,284 @@ export default function MainMenu({
   const isArcade = settings?.themeId === 'theme2';
   const isGlass3D = settings?.themeId === '3d-glass';
 
+  if (customTheme?.isNativeLayered) {
+    const v2ModalImg =
+      activeModal === 'about'
+        ? customTheme.assets.modalAbout
+        : activeModal === 'guide'
+        ? customTheme.assets.modalGuide
+        : activeModal === 'credits'
+        ? customTheme.assets.modalCredits
+        : null;
+
+    return (
+      <div
+        data-testid="screen-main-menu"
+        data-custom-theme={customTheme.id}
+        className="relative w-full h-screen overflow-hidden select-none bg-[#050812] flex flex-col justify-between"
+      >
+        {/* Arena Background from Theme Assets */}
+        <div className="pointer-events-none fixed inset-0 z-0 overflow-hidden">
+          <img
+            src={customTheme.assets.arenaBg}
+            alt=""
+            aria-hidden="true"
+            className="w-full h-full object-cover scale-[1.03] animate-custom-bg-breathe"
+          />
+          <div
+            className="absolute inset-0"
+            style={{
+              background:
+                'radial-gradient(ellipse 68% 58% at 50% 48%, rgba(8,14,28,0.22) 0%, rgba(4,7,16,0.78) 100%)',
+            }}
+          />
+        </div>
+
+        {/* Classic-Style Clean Top Bar: Left Subtle Gear + Fullscreen, Right Text Nav */}
+        <header className="relative z-20 flex items-center justify-between px-7 sm:px-12 pt-7 sm:pt-9">
+          <div dir="ltr" className="flex items-center gap-4">
+            <button
+              type="button"
+              onClick={onOpenAdmin}
+              onMouseEnter={() => sfx.hover()}
+              data-no-click-sfx="true"
+              aria-label="הגדרות"
+              title="הגדרות"
+              data-testid="home-admin-btn"
+              className="group text-white/60 hover:text-[#22d3ee] transition-colors cursor-pointer focus:outline-none"
+            >
+              <CrispGearIcon />
+            </button>
+            {onToggleFullscreen && (
+              <button
+                type="button"
+                onClick={onToggleFullscreen}
+                onMouseEnter={() => sfx.hover()}
+                aria-label="מסך מלא"
+                title="מסך מלא (F)"
+                className="text-white/60 hover:text-[#22d3ee] transition-colors cursor-pointer focus:outline-none"
+              >
+                <Maximize2 className="w-6 h-6" strokeWidth={1.7} />
+              </button>
+            )}
+          </div>
+
+          <nav dir="rtl" className="flex items-center gap-6 sm:gap-10">
+            {[
+              { key: 'stories', label: 'סיפורים', testId: 'menu-stories-btn', onClick: onOpenStories },
+              { key: 'guide', label: 'הדרכה', testId: 'menu-guide-btn', onClick: () => openInfoModal('guide') },
+              { key: 'about', label: 'אודות', testId: 'menu-about-btn', onClick: () => openInfoModal('about') },
+              { key: 'credits', label: 'קרדיטים', testId: 'menu-credits-btn', onClick: () => openInfoModal('credits') },
+            ].map((item) => (
+              <button
+                key={item.key}
+                type="button"
+                onClick={item.onClick}
+                onMouseEnter={() => sfx.hover()}
+                data-no-click-sfx="true"
+                data-testid={item.testId}
+                className="group relative font-display font-bold text-base sm:text-lg md:text-xl text-white/85 hover:text-white tracking-wider transition-all duration-200 cursor-pointer focus:outline-none"
+                style={{ textShadow: '0 2px 12px rgba(0,0,0,0.9)' }}
+              >
+                <span>{item.label}</span>
+                <span className="block h-[2px] w-0 group-hover:w-full bg-gradient-to-r from-[#22d3ee] to-[#f43f5e] transition-all duration-300 mt-1 shadow-[0_0_10px_#22d3ee]" />
+              </button>
+            ))}
+          </nav>
+        </header>
+
+        {/* Center Hero: Animated Standalone Logo (Click to Enter Stories) */}
+        <main className="relative z-10 flex-1 flex items-center justify-center px-6">
+          <button
+            type="button"
+            onClick={onOpenStories}
+            onMouseEnter={() => sfx.hover()}
+            data-no-click-sfx="true"
+            aria-label="התחל משחק — בחר סיפור"
+            className="native-contour-btn cursor-pointer focus:outline-none flex items-center justify-center"
+          >
+            <img
+              src={customLogo && !isVideoAsset(customLogo) ? customLogo : customTheme.assets.logoOnly}
+              alt="FIGHT CLICK"
+              draggable={false}
+              className="w-[min(74vw,620px)] sm:w-[min(56vw,700px)] h-auto object-contain animate-custom-logo-float"
+            />
+          </button>
+        </main>
+
+        {/* Classic-Style Minimal Footer Accents */}
+        <footer
+          dir="ltr"
+          className="relative z-20 flex items-center justify-between px-7 sm:px-12 pb-6 sm:pb-8 text-xs sm:text-sm font-hud tracking-[0.22em] text-white/60"
+        >
+          <span>JKS GAMING</span>
+          <AnimatedChevrons color="#22d3ee" />
+          <span>CLICKFIGHT-GAME.ONRENDER.COM</span>
+        </footer>
+
+        {/* Decomposed Transparent Info Modals (Guide / About / Credits) — Icon-Aligned */}
+        {activeModal && INFO_MODALS[activeModal] && v2ModalImg && (
+          <div
+            onClick={closeInfoModal}
+            className="fixed inset-0 z-50 bg-black/78 backdrop-blur-md flex items-center justify-center p-4 sm:p-8 animate-fade-in"
+          >
+            <div
+              dir="rtl"
+              onClick={(e) => e.stopPropagation()}
+              className="relative w-full max-w-4xl aspect-[1817/1159] animate-custom-badge-in"
+            >
+              <img
+                src={v2ModalImg}
+                alt=""
+                aria-hidden="true"
+                className="pointer-events-none absolute inset-0 w-full h-full object-fill drop-shadow-[0_24px_60px_rgba(0,0,0,0.92)]"
+              />
+              {/* Close X Hitbox directly on artwork X */}
+              <button
+                type="button"
+                onClick={() => {
+                  sfx.click();
+                  closeInfoModal();
+                }}
+                onMouseEnter={() => sfx.hover()}
+                data-no-click-sfx="true"
+                aria-label="סגור"
+                className="native-contour-btn absolute z-20 cursor-pointer focus:outline-none"
+                style={{
+                  left: customTheme.modalSlots.closeBtn.left,
+                  top: customTheme.modalSlots.closeBtn.top,
+                  width: customTheme.modalSlots.closeBtn.width,
+                  height: customTheme.modalSlots.closeBtn.height,
+                }}
+              >
+                <span className="sr-only">סגור</span>
+              </button>
+
+              {/* Modal Header */}
+              <div
+                className="pointer-events-none absolute z-10 flex items-center justify-center px-3 text-center"
+                style={{
+                  left: customTheme.modalSlots.headerSlot.left,
+                  top: customTheme.modalSlots.headerSlot.top,
+                  width: customTheme.modalSlots.headerSlot.width,
+                  height: customTheme.modalSlots.headerSlot.height,
+                }}
+              >
+                <h2
+                  className="font-display font-black text-white truncate"
+                  style={{
+                    fontSize: 'clamp(1.1rem, 2.5vw, 2rem)',
+                    textShadow: '0 2px 12px rgba(0,0,0,0.96), 0 0 20px #22d3ee',
+                  }}
+                >
+                  {INFO_MODALS[activeModal].title}
+                </h2>
+              </div>
+
+              {activeModal === 'about' && (
+                <div className="pointer-events-none absolute inset-0 z-10">
+                  {[
+                    {
+                      top: '22.8%',
+                      title: 'חוויית במה אינטראקטיבית חיה',
+                      desc: 'שתי קבוצות מתחרות זו בזו על המסך הגדול בזמן אמת — כל בחירה משנה את העלילה.',
+                    },
+                    {
+                      top: '45.5%',
+                      title: 'חיבור טלפוני מיידי לקהל',
+                      desc: 'המשתתפים מחייגים מהנייד, משויכים אוטומטית ומאוזנים בין קבוצת קליק לפייט.',
+                    },
+                    {
+                      top: '68.0%',
+                      title: 'עלילות מסתעפות ודרמטיות',
+                      desc: 'עשרות סצנות, דרכים קצרות וארוכות ומסלולי הפתעה עד לניצחון הסופי.',
+                    },
+                  ].map((row, idx) => (
+                    <div
+                      key={idx}
+                      dir="rtl"
+                      className="absolute flex flex-col justify-center px-4 sm:px-6 text-right"
+                      style={{ left: '6.5%', top: row.top, width: '67.5%', height: '18.5%' }}
+                    >
+                      <div
+                        className="font-display font-black text-[#a5f3fc] leading-tight"
+                        style={{ fontSize: 'clamp(0.85rem, 1.75vw, 1.35rem)', textShadow: '0 2px 8px rgba(0,0,0,0.95)' }}
+                      >
+                        {row.title}
+                      </div>
+                      <div
+                        className="font-hebrew font-semibold text-white/90 leading-snug mt-0.5"
+                        style={{ fontSize: 'clamp(0.68rem, 1.25vw, 0.98rem)' }}
+                      >
+                        {row.desc}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+
+              {activeModal === 'guide' && (
+                <div className="pointer-events-none absolute inset-0 z-10">
+                  {[
+                    { left: '8.5%', top: '44.5%', text: '1. חייגו למספר הטלפון שעל המסך' },
+                    { left: '51.8%', top: '44.5%', text: '2. שיוך אוטומטי לקליק או לפייט' },
+                    { left: '8.5%', top: '79.2%', text: '3. הקישו 1 או 2 בנייד בכל שאלה' },
+                    { left: '51.8%', top: '79.2%', text: '4. הרוב מכריע — הראשונים מנצחים!' },
+                  ].map((card, idx) => (
+                    <div
+                      key={idx}
+                      dir="rtl"
+                      className="absolute flex items-center justify-center px-3 text-center"
+                      style={{ left: card.left, top: card.top, width: '39.6%', height: '8.2%' }}
+                    >
+                      <span
+                        className="font-display font-black text-white truncate"
+                        style={{ fontSize: 'clamp(0.68rem, 1.35vw, 1.05rem)', textShadow: '0 2px 8px rgba(0,0,0,0.96)' }}
+                      >
+                        {card.text}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              )}
+
+              {activeModal === 'credits' && (
+                <div className="pointer-events-none absolute inset-0 z-10">
+                  {[
+                    { left: '8.2%', top: '38.8%', role: 'הפקה ובימוי סיפורים', name: 'צוות התוכן של ClickFight' },
+                    { left: '52.0%', top: '38.8%', role: 'פיתוח ומנוע המשחק', name: 'JKS GAMING • ClickFight Engine' },
+                    { left: '8.2%', top: '73.5%', role: 'עיצוב גרפי ואנימציה', name: 'סטודיו עיצוב ClickFight' },
+                    { left: '52.0%', top: '73.5%', role: 'סאונד, קריינות ומוזיקה', name: 'אולפן סאונד אינטראקטיבי' },
+                  ].map((card, idx) => (
+                    <div
+                      key={idx}
+                      dir="rtl"
+                      className="absolute flex flex-col items-center justify-center px-3 text-center gap-0.5"
+                      style={{ left: card.left, top: card.top, width: '39.8%', height: '14.5%' }}
+                    >
+                      <span
+                        className="font-display font-black text-[#a5f3fc] leading-none"
+                        style={{ fontSize: 'clamp(0.68rem, 1.25vw, 0.98rem)', textShadow: '0 1px 6px rgba(0,0,0,0.95)' }}
+                      >
+                        {card.role}
+                      </span>
+                      <span
+                        className="font-hebrew font-bold text-white/95 leading-tight"
+                        style={{ fontSize: 'clamp(0.66rem, 1.2vw, 0.94rem)' }}
+                      >
+                        {card.name}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          </div>
+        )}
+      </div>
+    );
+  }
+
   if (customTheme) {
     const slots = customTheme.homeSlots;
 

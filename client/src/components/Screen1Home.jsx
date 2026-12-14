@@ -229,13 +229,21 @@ export default function Screen1Home({ stories, settings, onBack, onSelectStory }
           data-no-click-sfx="true"
           aria-label="חזרה לתפריט הראשי"
           data-testid="stories-back-btn"
-          className="custom-layer-btn fixed top-[2.6%] left-[2.2%] z-40 w-[clamp(56px,6.8vw,108px)] aspect-[258/185] flex items-center justify-center cursor-pointer focus:outline-none"
+          className={`${
+            customTheme.isNativeLayered ? 'native-contour-btn' : 'custom-layer-btn'
+          } fixed z-40 flex items-center justify-center cursor-pointer focus:outline-none`}
+          style={{
+            left: '0.74%',
+            top: '1.76%',
+            width: 'clamp(64px, 8.9vw, 130px)',
+            aspectRatio: '258 / 185',
+          }}
         >
           <img
             src={customTheme.assets.storiesBack}
             alt="חזרה"
             draggable={false}
-            className="pointer-events-none w-full h-full object-contain drop-shadow-[0_0_14px_rgba(34,211,238,0.65)]"
+            className="pointer-events-none w-full h-full object-contain"
           />
         </button>
       ) : onBack ? (
@@ -277,13 +285,21 @@ export default function Screen1Home({ stories, settings, onBack, onSelectStory }
             onClick={() => stepCarousel(-1)}
             onMouseEnter={() => sfx.hover()}
             aria-label="סיפור קודם"
-            className="custom-layer-btn fixed left-[2.2%] top-1/2 -translate-y-1/2 z-40 w-[clamp(36px,4.2vw,68px)] aspect-[123/182] flex items-center justify-center cursor-pointer focus:outline-none"
+            className={`${
+              customTheme.isNativeLayered ? 'native-contour-btn' : 'custom-layer-btn'
+            } fixed z-40 flex items-center justify-center cursor-pointer focus:outline-none`}
+            style={{
+              left: '2.61%',
+              top: '52.35%',
+              width: 'clamp(36px, 3.8vw, 66px)',
+              aspectRatio: '123 / 182',
+            }}
           >
             <img
               src={customTheme.assets.storiesArrowLeft}
               alt=""
               draggable={false}
-              className="pointer-events-none w-full h-full object-contain drop-shadow-[0_0_16px_rgba(34,211,238,0.8)]"
+              className="pointer-events-none w-full h-full object-contain"
             />
           </button>
           <button
@@ -291,13 +307,21 @@ export default function Screen1Home({ stories, settings, onBack, onSelectStory }
             onClick={() => stepCarousel(1)}
             onMouseEnter={() => sfx.hover()}
             aria-label="סיפור הבא"
-            className="custom-layer-btn fixed right-[2.2%] top-1/2 -translate-y-1/2 z-40 w-[clamp(36px,4.2vw,68px)] aspect-[123/183] flex items-center justify-center cursor-pointer focus:outline-none"
+            className={`${
+              customTheme.isNativeLayered ? 'native-contour-btn' : 'custom-layer-btn'
+            } fixed z-40 flex items-center justify-center cursor-pointer focus:outline-none`}
+            style={{
+              left: '93.64%',
+              top: '52.35%',
+              width: 'clamp(36px, 3.8vw, 66px)',
+              aspectRatio: '123 / 183',
+            }}
           >
             <img
               src={customTheme.assets.storiesArrowRight}
               alt=""
               draggable={false}
-              className="pointer-events-none w-full h-full object-contain drop-shadow-[0_0_16px_rgba(34,211,238,0.8)]"
+              className="pointer-events-none w-full h-full object-contain"
             />
           </button>
         </>
@@ -355,8 +379,8 @@ export default function Screen1Home({ stories, settings, onBack, onSelectStory }
                       pointerEvents: isVisible ? 'auto' : 'none',
                     }}
                   >
-                    {/* Outer Cyber Corner Brackets on Active Center Card (Matches Image 3) */}
-                    {isCenter && !isArcade && (
+                    {/* Outer Cyber Corner Brackets on Active Center Card (Disabled on Native Layered Contour Theme) */}
+                    {isCenter && !isArcade && !customTheme?.isNativeLayered && (
                       <>
                         <span className="pointer-events-none absolute -top-2 -left-2 z-30 w-8 h-8 border-t-[3px] border-l-[3px] border-[#67e8f9] drop-shadow-[0_0_10px_#22d3ee]" />
                         <span className="pointer-events-none absolute -top-2 -right-2 z-30 w-8 h-8 border-t-[3px] border-r-[3px] border-[#c084fc] drop-shadow-[0_0_10px_#c084fc]" />
@@ -370,23 +394,30 @@ export default function Screen1Home({ stories, settings, onBack, onSelectStory }
                       data-testid={`story-card-${story.id}`}
                       data-active-story={String(isCenter)}
                       onClick={() => (isCenter ? onSelectStory(story) : setActiveIndex(idx))}
-                      className={`group relative w-full h-full overflow-hidden focus:outline-none ${
-                        customTheme
-                          ? `rounded-2xl transition-all duration-300 ${isCenter ? 'animate-story-float' : 'hover:scale-[1.03]'}`
+                      onMouseEnter={() => sfx.hover()}
+                      className={`group relative w-full h-full focus:outline-none cursor-pointer ${
+                        customTheme?.isNativeLayered
+                          ? `bg-transparent border-0 overflow-visible ${
+                              isCenter ? 'native-card-active-glow' : 'native-card-side-glow'
+                            }`
+                          : customTheme
+                          ? `overflow-hidden rounded-2xl transition-all duration-300 ${isCenter ? 'animate-story-float' : 'hover:scale-[1.03]'}`
                           : isArcade
                           ? isCenter
-                            ? 'rounded-[2px] ring-[3px] ring-white'
-                            : 'rounded-[2px] ring-1 ring-white/25'
+                            ? 'overflow-hidden rounded-[2px] ring-[3px] ring-white'
+                            : 'overflow-hidden rounded-[2px] ring-1 ring-white/25'
                           : isGlass3D
-                          ? `rounded-3xl ${
+                          ? `overflow-hidden rounded-3xl ${
                               isCenter
                                 ? 'ring-1 ring-white/40 shadow-[0_32px_70px_rgba(0,0,0,0.85),0_0_42px_rgba(34,211,238,0.32)] animate-story-float'
                                 : 'ring-1 ring-white/15'
                             }`
-                          : `rounded-[14px] ${isCenter ? 'animate-story-float' : ''}`
+                          : `overflow-hidden rounded-[14px] ${isCenter ? 'animate-story-float' : ''}`
                       }`}
                       style={{
-                        boxShadow: customTheme
+                        boxShadow: customTheme?.isNativeLayered
+                          ? 'none'
+                          : customTheme
                           ? isCenter
                             ? `0 0 42px ${customTheme.primary}75, 0 26px 65px rgba(0,0,0,0.9)`
                             : '0 22px 50px rgba(0,0,0,0.82)'
@@ -395,20 +426,32 @@ export default function Screen1Home({ stories, settings, onBack, onSelectStory }
                           : '0 24px 50px rgba(0,0,0,0.8)',
                       }}
                     >
-                      {customTheme ? (
+                      {customTheme ? (() => {
+                        const coverBox = customTheme.isNativeLayered
+                          ? isCenter
+                            ? customTheme.storyCardActiveCover
+                            : customTheme.storyCardSideCover
+                          : customTheme.storyCardCover;
+                        return (
                         <div
                           className="relative w-full h-full"
-                          style={{ filter: isCenter ? 'none' : 'brightness(0.55) saturate(0.8)' }}
+                          style={{
+                            filter: customTheme.isNativeLayered
+                              ? 'none'
+                              : isCenter
+                              ? 'none'
+                              : 'brightness(0.55) saturate(0.8)',
+                          }}
                         >
-                          {/* User's Real Story Cover Positioned Inside the Extracted Window */}
+                          {/* User's Real Story Cover Positioned Strictly Behind the Transparent Artwork Window */}
                           <div
-                            className="absolute overflow-hidden bg-[#0a0c18]"
+                            className="absolute overflow-hidden bg-[#070b14]"
                             style={{
-                              left: customTheme.storyCardCover.left,
-                              top: customTheme.storyCardCover.top,
-                              width: customTheme.storyCardCover.width,
-                              height: customTheme.storyCardCover.height,
-                              borderRadius: customTheme.storyCardCover.radius,
+                              left: coverBox.left,
+                              top: coverBox.top,
+                              width: coverBox.width,
+                              height: coverBox.height,
+                              borderRadius: coverBox.radius || '8px',
                             }}
                           >
                             {cover ? (
@@ -500,8 +543,8 @@ export default function Screen1Home({ stories, settings, onBack, onSelectStory }
                             </div>
                           )}
 
-                          {/* Action Label Inside Card CTA Banner */}
-                          {customTheme.storyCardMeta?.ctaSlot && (
+                          {/* Action Label Inside Card CTA Banner (Active Center Card Only in Native Layered Theme) */}
+                          {customTheme.storyCardMeta?.ctaSlot && (!customTheme.isNativeLayered || isCenter) && (
                             <div
                               dir="rtl"
                               className="pointer-events-none absolute z-20 flex items-center justify-center px-2 text-center"
@@ -528,7 +571,8 @@ export default function Screen1Home({ stories, settings, onBack, onSelectStory }
                             </div>
                           )}
                         </div>
-                      ) : (
+                        );
+                      })() : (
                         <>
                       {/* Animated neon contour (rotating conic gradient) */}
                       <div className="absolute inset-0 overflow-hidden rounded-[18px]">

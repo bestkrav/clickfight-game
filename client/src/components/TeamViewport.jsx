@@ -1375,7 +1375,9 @@ export default function TeamViewport({
                 onMouseEnter={() => sfx.hover()}
                 aria-label={leftOpt.label}
                 data-testid={`vote-bar-${team}-${leftOpt.num}`}
-                className="custom-layer-btn absolute left-[15.5%] top-[16%] w-[27.5%] h-[68%] rounded-lg flex flex-col justify-center px-2 sm:px-3 gap-1 cursor-pointer focus:outline-none"
+                className={`${
+                  customTheme.isNativeLayered ? 'native-contour-btn' : 'custom-layer-btn rounded-lg'
+                } absolute left-[15.5%] top-[16%] w-[27.5%] h-[68%] flex flex-col justify-center px-2 sm:px-3 gap-1 cursor-pointer focus:outline-none`}
               >
                 <div dir="rtl" className="flex items-center justify-between gap-1.5 w-full">
                   <span className="font-display font-black text-white text-xs sm:text-sm md:text-base leading-tight truncate drop-shadow-[0_2px_6px_rgba(0,0,0,0.98)]">
@@ -1445,7 +1447,9 @@ export default function TeamViewport({
                 onMouseEnter={() => sfx.hover()}
                 aria-label={rightOpt.label}
                 data-testid={`vote-bar-${team}-${rightOpt.num}`}
-                className="custom-layer-btn absolute right-[15.5%] top-[16%] w-[27.5%] h-[68%] rounded-lg flex flex-col justify-center px-2 sm:px-3 gap-1 cursor-pointer focus:outline-none"
+                className={`${
+                  customTheme.isNativeLayered ? 'native-contour-btn' : 'custom-layer-btn rounded-lg'
+                } absolute right-[15.5%] top-[16%] w-[27.5%] h-[68%] flex flex-col justify-center px-2 sm:px-3 gap-1 cursor-pointer focus:outline-none`}
               >
                 <div dir="rtl" className="flex items-center justify-between gap-1.5 w-full">
                   <span className="font-display font-black text-white text-xs sm:text-sm md:text-base leading-tight truncate drop-shadow-[0_2px_6px_rgba(0,0,0,0.98)]">

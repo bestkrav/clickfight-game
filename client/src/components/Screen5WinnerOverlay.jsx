@@ -711,7 +711,9 @@ export default function Screen5WinnerOverlay({
                     onMouseEnter={() => sfx.hover()}
                     data-no-click-sfx="true"
                     data-testid="winner-play-again-btn"
-                    className="pointer-events-auto custom-layer-btn animate-custom-slot-in absolute rounded-xl flex items-center justify-center cursor-pointer focus:outline-none"
+                    className={`pointer-events-auto ${
+                      customTheme.isNativeLayered ? 'native-contour-btn' : 'custom-layer-btn rounded-xl'
+                    } animate-custom-slot-in absolute flex items-center justify-center cursor-pointer focus:outline-none`}
                     style={{
                       left: customTheme.winnerSlots.playAgain.left,
                       top: customTheme.winnerSlots.playAgain.top,
@@ -758,7 +760,9 @@ export default function Screen5WinnerOverlay({
                     aria-label="תפריט ראשי"
                     title="תפריט ראשי"
                     data-testid="winner-home-btn"
-                    className="pointer-events-auto custom-layer-btn animate-custom-slot-in absolute rounded-xl flex items-center justify-center cursor-pointer focus:outline-none"
+                    className={`pointer-events-auto ${
+                      customTheme.isNativeLayered ? 'native-contour-btn' : 'custom-layer-btn rounded-xl'
+                    } animate-custom-slot-in absolute flex items-center justify-center cursor-pointer focus:outline-none`}
                     style={{
                       left: customTheme.winnerSlots.homeBtn.left,
                       top: customTheme.winnerSlots.homeBtn.top,

@@ -302,3 +302,83 @@
   border-color: #22d3ee;
   box-shadow: 0 0 0 2px rgba(34, 211, 238, 0.22);
 }
+
+/* ==================== NATIVE LAYERED CONTOUR BUTTONS & CARDS (cyber-native) ==================== */
+/* Zero rectangular boxes/borders/box-shadows: glow hugs the exact alpha silhouette of the PNG! */
+.native-contour-btn {
+  background: transparent;
+  border: none;
+  box-shadow: none;
+  overflow: visible;
+  transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1),
+    filter 0.24s ease;
+  will-change: transform, filter;
+}
+
+.native-contour-btn:hover {
+  transform: translateY(-2px) scale(1.055);
+  filter: brightness(1.18) drop-shadow(0 0 14px rgba(34, 211, 238, 0.85)) drop-shadow(0 0 28px rgba(168, 85, 247, 0.55));
+}
+
+.native-contour-btn:active {
+  transform: scale(0.96);
+  filter: brightness(1.05) drop-shadow(0 0 10px rgba(34, 211, 238, 0.7));
+}
+
+@keyframes nativeCardContourPulse {
+  0%,
+  100% {
+    filter: drop-shadow(0 18px 34px rgba(0, 0, 0, 0.82)) drop-shadow(0 0 16px rgba(168, 85, 247, 0.55)) drop-shadow(0 0 26px rgba(34, 211, 238, 0.35));
+  }
+  50% {
+    filter: drop-shadow(0 22px 42px rgba(0, 0, 0, 0.86)) drop-shadow(0 0 26px rgba(168, 85, 247, 0.9)) drop-shadow(0 0 40px rgba(34, 211, 238, 0.65));
+  }
+}
+
+.native-card-active-glow {
+  animation: nativeCardContourPulse 3.2s ease-in-out infinite;
+  transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.native-card-active-glow:hover {
+  transform: translateY(-4px) scale(1.025);
+}
+
+.native-card-side-glow {
+  filter: brightness(0.76) saturate(0.88) drop-shadow(0 16px 32px rgba(0, 0, 0, 0.78));
+  transition: filter 0.28s ease, transform 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.native-card-side-glow:hover {
+  filter: brightness(1.08) saturate(1.08) drop-shadow(0 0 18px rgba(34, 211, 238, 0.7)) drop-shadow(0 18px 34px rgba(0, 0, 0, 0.82));
+}
+
+/* Admin studio skin also applies to cyber-native */
+[data-theme="cyber-native"] [data-testid="screen-admin"] {
+  background-color: #070d16;
+  background-image:
+    radial-gradient(ellipse 80% 55% at 50% 0%, rgba(34, 211, 238, 0.14), transparent 60%),
+    linear-gradient(180deg, rgba(8, 16, 28, 0.88) 0%, rgba(5, 9, 18, 0.96) 100%),
+    url('/custom-themes/cyber-native/arena-bg.jpg');
+  background-size: cover;
+  background-position: center;
+  background-attachment: fixed;
+}
+
+[data-theme="cyber-native"] [data-testid="screen-admin"] header,
+[data-theme="cyber-native"] [data-testid="screen-admin"] nav {
+  background: linear-gradient(180deg, rgba(16, 30, 46, 0.92), rgba(10, 20, 34, 0.92));
+  border-color: rgba(56, 189, 248, 0.28);
+  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(125, 211, 252, 0.2);
+}
+
+[data-theme="cyber-native"] [data-testid="screen-admin"] .soft-glass,
+[data-theme="cyber-native"] [data-testid="screen-admin"] .soft-glass-dark,
+[data-theme="cyber-native"] [data-testid="screen-admin"] .bg-slate-900\/80,
+[data-theme="cyber-native"] [data-testid="screen-admin"] .bg-white\/5,
+[data-theme="cyber-native"] [data-testid="screen-admin"] .bg-white\/\[0\.04\],
+[data-theme="cyber-native"] [data-testid="screen-admin"] .bg-black\/30 {
+  background: linear-gradient(180deg, rgba(18, 32, 48, 0.84), rgba(11, 21, 34, 0.9));
+  border: 1px solid rgba(56, 189, 248, 0.24);
+  box-shadow: inset 0 1px 0 rgba(186, 230, 253, 0.12), 0 10px 30px rgba(0, 0, 0, 0.45);
+}

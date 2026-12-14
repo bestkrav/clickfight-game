@@ -148,9 +148,13 @@ export default function Screen2Lobby({
   if (customTheme) {
     const ls = customTheme.lobbySlots;
     const isLayeredV2 = Boolean(customTheme.hasLayeredV2);
-    const isT1 = customTheme.id === 'custom-1';
+    const isNative = Boolean(customTheme.isNativeLayered);
+    const isT1 = customTheme.id === 'custom-1' || customTheme.id === 'cyber-native';
     const isT2 = customTheme.id === 'custom-2';
     const slotPadLeft = isT1 ? '34%' : isT2 ? '20%' : '22%';
+    const btnCls = isNative
+      ? 'native-contour-btn absolute z-20 flex items-center justify-center cursor-pointer focus:outline-none'
+      : 'custom-layer-btn absolute z-20 rounded-xl flex items-center justify-center cursor-pointer focus:outline-none';
 
     const renderTeamRoster = (teamKey, panel, count, callersList, popups, teamColor) => {
       const totalCells = (panel.cols || 1) * (panel.rows || 6);
@@ -312,7 +316,12 @@ export default function Screen2Lobby({
                 alt=""
                 aria-hidden="true"
                 className="pointer-events-none absolute z-[4] object-fill drop-shadow-[0_10px_28px_rgba(0,0,0,0.85)]"
-                style={{ left: '30.9%', top: '1.6%', width: '38.2%', height: '20.6%' }}
+                style={{
+                  left: ls.topBanner?.left || '31.25%',
+                  top: ls.topBanner?.top || '2.16%',
+                  width: ls.topBanner?.width || '37.46%',
+                  height: ls.topBanner?.height || '19.48%',
+                }}
               />
             </>
           ) : (
@@ -325,7 +334,7 @@ export default function Screen2Lobby({
 
           {/* Live Phone Number Inside Top Artwork Frame */}
           <div
-            className="animate-custom-signal absolute z-10 rounded-xl flex items-center justify-center px-3 text-center"
+            className={`${isNative ? '' : 'animate-custom-signal rounded-xl'} absolute z-10 flex items-center justify-center px-3 text-center`}
             style={{
               left: ls.phone.left,
               top: ls.phone.top,
@@ -454,7 +463,7 @@ export default function Screen2Lobby({
               data-no-click-sfx="true"
               aria-label="הגדרות"
               data-testid="lobby-admin-btn"
-              className="custom-layer-btn absolute z-20 rounded-xl flex items-center justify-center cursor-pointer focus:outline-none"
+              className={btnCls}
               style={{
                 left: ls.gearBtn.left,
                 top: ls.gearBtn.top,
@@ -484,7 +493,7 @@ export default function Screen2Lobby({
             data-no-click-sfx="true"
             aria-label="התחל משחק"
             data-testid="start-game-btn"
-            className="custom-layer-btn absolute z-20 rounded-xl flex items-center justify-center cursor-pointer focus:outline-none"
+            className={btnCls}
             style={{
               left: ls.startBtn.left,
               top: ls.startBtn.top,
@@ -527,7 +536,7 @@ export default function Screen2Lobby({
             data-no-click-sfx="true"
             aria-label="חזרה"
             data-testid="lobby-back-btn"
-            className="custom-layer-btn absolute z-20 rounded-xl flex items-center justify-center cursor-pointer focus:outline-none"
+            className={btnCls}
             style={{
               left: ls.backBtn.left,
               top: ls.backBtn.top,
